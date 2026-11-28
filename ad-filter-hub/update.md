@@ -1,5 +1,11 @@
 # 更新日志
 
+## v1.0.7（2026-11-28）
+
+增加页面根节点与大 iframe 防白屏保护：`html`、`body`、`main`、`#app`、`#root` 等根节点不参与隐藏；大尺寸 iframe 只在强广告标记命中时处理。
+将 iframe 广告识别改为内容优先，避免真实视频 srcdoc 被误杀。
+测试提升至 104 断言全绿。
+
 ## v1.0.6（2026-11-28）
 
 移除 lozhy 下“所有 srcdoc iframe 都隐藏”的死规则。改为通用 iframe 内容识别：含 video/m3u8/mp4/dplayer/videojs/jwplayer/hls 的 srcdoc 保留；含广告域名、弹窗、点击跳转或外部 href 的 srcdoc 才隐藏。

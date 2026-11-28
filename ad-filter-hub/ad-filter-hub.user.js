@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.6
+// @version      1.0.7
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
 // @license      MIT
@@ -26,7 +26,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.6';
+    var VERSION = '1.0.7';
     var STYLE_ID = 'afh-style';
     var MARK = 'data-afh-hidden';
 
@@ -246,6 +246,20 @@
         return fixed && z >= 100 && /^广告\s*[×x]?$/i.test(label);
     }
 
+    function isContentRoot(el) {
+        if (!el || typeof el.matches !== 'function') return false;
+        try {
+            const doc = el.ownerDocument;
+            if (doc && (el === doc.documentElement || el === doc.body)) return true;
+            if (el.matches('main, #app, #root, [data-reactroot], #__next, #__nuxt, .app, .app-root, .layout, .page, .site')) return true;
+            if (el.querySelector && el.querySelector('main, nav, form')) return true;
+            const text = labelText(el);
+            const interactive = el.querySelectorAll ? el.querySelectorAll('a, button, input, textarea, select').length : 0;
+            if (text.length >= 300 && interactive >= 5) return true;
+        } catch (e) { return false; }
+        return false;
+    }
+
     function isIframeAd(el, env) {
         if (!el || String(el.tagName || '').toLowerCase() !== 'iframe') return false;
         const src = el.getAttribute && el.getAttribute('src') || '';
@@ -254,11 +268,14 @@
         if (!srcdoc) return false;
         const lower = srcdoc.toLowerCase();
         if (/(<video|m3u8|\.mp4|dplayer|videojs|jwplayer|hls|source\b|blob:)/i.test(lower)) return false;
-        if (/(clickadu|juicyads|tsyndicate|advert|adsbygoogle|window\.open|popup|popunder|sponsor|click\.php|target=["']_blank|href=["']?https?:\/\/)/i.test(lower)) return true;
-        if (env && typeof env.getComputedStyle === 'function' && el.getBoundingClientRect) {
-            const rect = el.getBoundingClientRect();
-            if (rect.height > 0 && rect.height <= 140) return true;
-        }
+        const viewport = env && env.innerWidth || 0;
+        const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+        const large = viewport && rect && rect.width >= viewport * 0.8 && rect.height >= viewport * 0.5;
+        const strong = /(clickadu|juicyads|tsyndicate|adsbygoogle|doubleclick|window\.open|popunder|click\.php)/i.test(lower);
+        if (large && !strong) return false;
+        if (strong) return true;
+        if (/(advert|popup|sponsor|target=["']_blank|href=["']?https?:\/\/)/i.test(lower)) return true;
+        if (env && typeof env.getComputedStyle === 'function' && rect && rect.height > 0 && rect.height <= 140) return true;
         return false;
     }
 
@@ -323,7 +340,7 @@
 
     function isFloatingAdOverlay(el, env) {
         if (!el || typeof env?.getComputedStyle !== 'function') return false;
-        if (isProtectedContent(el) || hasProtectedContent(el)) return false;
+        if (isProtectedContent(el) || hasProtectedContent(el) || isContentRoot(el)) return false;
         let style;
         try { style = env.getComputedStyle(el); }
         catch (e) { return false; }
@@ -379,6 +396,7 @@
         if (!el || typeof el.matches !== 'function') return 'none';
 
         const rules = getRules(host);
+        if (isContentRoot(el)) return 'content';
         if (hasProtectedContent(el)) return 'content';
         for (const rule of rules) {
             if (matchesAny(el, rule.protect)) return 'content';
@@ -553,6 +571,7 @@
         matchesAny: matchesAny,
         isAdUrl: isAdUrl,
         isProtectedContent: isProtectedContent,
+        isContentRoot: isContentRoot,
         isIframeAd: isIframeAd,
         isIframeContent: isIframeContent,
         hasProtectedContent: hasProtectedContent,

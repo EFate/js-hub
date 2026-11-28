@@ -16,7 +16,7 @@
 | **网盘直链下载助手** | `1.5.15` | 百度 / 夸克 / UC 网盘直链、IDM / Aria2 下载调度 | [`netdisk-hub.user.js`](./netdisk-hub/netdisk-hub.user.js) | [README](./netdisk-hub/README.md) |
 | **贴吧清爽净化助手** | `1.0.0` | 贴吧广告净化、侧栏精简、阅读增强 | [`tieba-enhance.user.js`](./tieba-enhance/tieba-enhance.user.js) | [README](./tieba-enhance/README.md) |
 | **知乎阅读增强助手** | `1.5.2` | 知乎净化、阅读宽度、图片增强、夜间模式 | [`zhihu-enhance.user.js`](./zhihu-enhance/zhihu-enhance.user.js) | [README](./zhihu-enhance/README.md) |
-| **通用广告无感过滤助手** | `1.0.6` | 高置信广告无感过滤、保留正常内容、站点规则包 | [`ad-filter-hub.user.js`](./ad-filter-hub/ad-filter-hub.user.js) | [README](./ad-filter-hub/README.md) |
+| **通用广告无感过滤助手** | `1.0.7` | 高置信广告无感过滤、保留正常内容、站点规则包 | [`ad-filter-hub.user.js`](./ad-filter-hub/ad-filter-hub.user.js) | [README](./ad-filter-hub/README.md) |
 
 ## 安装
 
