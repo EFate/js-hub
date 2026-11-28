@@ -39,9 +39,9 @@ ok(SRC.includes('// @match        *://*/*'), '@match 全站');
 ok(!SRC.includes('// @noframes'), '覆盖子 frame');
 ok(SRC.includes('// @match        https://bxs.lozhy.top/*'), '显式匹配 bxs');
 ok(SRC.includes('// @match        https://cn8.91short.com/*'), '显式匹配 cn8');
-ok(SRC.includes("var VERSION = '1.0.3'"), 'VERSION 常量 1.0.0');
-ok(SRC.includes('// @version      1.0.3'), 'Meta 版本 1.0.0');
-eq(api.VERSION, '1.0.3', '导出 VERSION = 1.0.3');
+ok(SRC.includes("var VERSION = '1.0.4'"), 'VERSION 常量 1.0.0');
+ok(SRC.includes('// @version      1.0.4'), 'Meta 版本 1.0.0');
+eq(api.VERSION, '1.0.4', '导出 VERSION = 1.0.4');
 ok(!SRC.includes(':has('), '无 :has()');
 ok(!SRC.includes('setInterval('), '无 setInterval');
 ok(!SRC.includes('@require'), '零依赖');
@@ -263,6 +263,13 @@ group('混合内容与 Shadow DOM');
   api.sweep(d, 'example.com', env);
   eq(d.getElementById('mixed').getAttribute('data-afh-hidden'), null, '混合容器 sweep 后保留');
   eq(d.getElementById('only-ad').getAttribute('data-afh-hidden'), '1', '纯广告容器 sweep 后隐藏');
+  const mixedAd = d.createElement('img');
+  mixedAd.className = 'ad-placement';
+  mixedAd.setAttribute('src', 'https://ads.example/banner.gif');
+  d.getElementById('mixed').appendChild(mixedAd);
+  api.sweep(d, 'example.com', env);
+  eq(d.getElementById('mixed').getAttribute('data-afh-hidden'), null, '混合容器仍保留');
+  eq(mixedAd.getAttribute('data-afh-hidden'), '1', '混合容器内的广告子节点被隐藏');
 }
 {
   const dom = makeDom('<div id="host"></div>');
@@ -284,6 +291,14 @@ group('混合内容与 Shadow DOM');
   const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
   eq(api.classify(wide, 'example.com', env), 'ad', '跨站宽幅绝对 JPG 广告兜底');
   eq(api.classify(thumb, 'example.com', env), 'none', '静态 JPG 封面保留');
+  const overlay = d.createElement('div');
+  overlay.className = 'player-overlay';
+  overlay.innerHTML = '<img src="https://ads.example/popup.jpg">';
+  overlay.style.position = 'fixed';
+  overlay.style.zIndex = '9999';
+  overlay.getBoundingClientRect = function () { return { width: 390, height: 300 }; };
+  d.body.appendChild(overlay);
+  eq(api.classify(overlay, 'example.com', env), 'ad', '高覆盖外链媒体浮层判为广告');
 }
 
 group('QPv 桌面与手机广告');
