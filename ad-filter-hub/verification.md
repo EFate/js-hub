@@ -3,7 +3,7 @@
 ## 自动化
 
 - `node --check ad-filter-hub/ad-filter-hub.user.js`：通过。
-- `node ad-filter-hub/test/test.js`：PASS 80 / FAIL 0。
+- `node ad-filter-hub/test/test.js`：PASS 90 / FAIL 0。
 - `node .skills/js-design-system/scripts/check_svg.js .archify/ad-filter-hub-architecture.svg`：通过，无文字溢出。
 
 ## Chrome DevTools 页面验证
@@ -46,3 +46,10 @@ Chrome DevTools 对已渲染页面逐站注入站点规则并统计可见节点�
 - 根因：广告 GIF 被隐藏后，外层 `/000/flink/url.php` 链接锚点仍占据布局，形成白色空块。
 - 桌面首页：36 个广告占位锚点可见数归零，35 个外部 GIF 可见数归零，12 张 JPG 内容图保留；空白白块只剩搜索输入框。
 - 手机首页 390px：36 个广告占位锚点可见数归零，35 个外部 GIF 可见数归零，37 张 JPG 内容图保留；空白白块只剩搜索输入框。
+
+## 混合内容与不可达站点说明
+
+- bxs.lozhy.top 在本机浏览器与 curl 均返回 nginx 403，无法直接读取页面 DOM。
+- cn8.91short.com 在本机浏览器返回 HTTP2 协议错误，curl 连接被重置，无法直接读取页面 DOM。
+- 针对这两个站点的同类结构，`1.0.3` 增加：含 video/播放器的广告容器不整块隐藏、Shadow DOM 遍历、跨站宽幅绝对定位图片兜底、广告占位锚点 `/flink/url.php` 清理，以及子 frame 注入覆盖。
+- 单元与 jsdom 验证：90 断言全绿，覆盖混合容器保留、Shadow DOM 广告隐藏、静态 JPG 封面保留。
