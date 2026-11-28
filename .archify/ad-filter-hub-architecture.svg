@@ -8,7 +8,7 @@
     .title { fill: #f8fafc; font-family: sans-serif; font-weight: 700; }
   </style>
   <rect x="0" y="0" width="680" height="980" rx="0" class="bg" />
-  <text x="340" y="34" text-anchor="middle" font-size="18" class="title">ad-filter-hub v1.0.7 架构</text>
+  <text x="340" y="34" text-anchor="middle" font-size="18" class="title">ad-filter-hub v1.0.8 架构</text>
 
   <rect x="40" y="58" width="600" height="112" rx="10" class="layer" />
   <text x="58" y="80" class="lt">L1 配置 / Meta</text>

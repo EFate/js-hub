@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.7
+// @version      1.0.8
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
 // @license      MIT
@@ -26,7 +26,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.7';
+    var VERSION = '1.0.8';
     var STYLE_ID = 'afh-style';
     var MARK = 'data-afh-hidden';
 
@@ -255,7 +255,9 @@
             if (el.querySelector && el.querySelector('main, nav, form')) return true;
             const text = labelText(el);
             const interactive = el.querySelectorAll ? el.querySelectorAll('a, button, input, textarea, select').length : 0;
-            if (text.length >= 300 && interactive >= 5) return true;
+            if (interactive >= 5) return true;
+            if (el.querySelectorAll && el.querySelectorAll('header, nav, main, section, article, form').length >= 2) return true;
+            if (text.length >= 300 && interactive >= 3) return true;
         } catch (e) { return false; }
         return false;
     }
@@ -355,7 +357,9 @@
         catch (e) { media = false; }
         if (!media) return false;
         const name = String(el.id || '') + ' ' + String(el.className || '');
-        return (parseInt(style.zIndex, 10) || 0) >= 1000 || /(^|[-_\s])(ad|ads|advert|banner|popup|pop|modal|overlay|float|sponsor|promo)([-_\s]|$)/i.test(name);
+        const adName = /(^|[-_\s])(ad|ads|advert|banner|popup|pop|modal|overlay|float|sponsor|promo)([-_\s]|$)/i.test(name);
+        const adLabel = /广告|赞助|关闭|close|skip|跳过/i.test(labelText(el));
+        return adName || adLabel;
     }
 
     function isWideExternalImageAd(el, env) {

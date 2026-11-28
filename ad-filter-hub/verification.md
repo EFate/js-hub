@@ -3,7 +3,7 @@
 ## 自动化
 
 - `node --check ad-filter-hub/ad-filter-hub.user.js`：通过。
-- `node ad-filter-hub/test/test.js`：PASS 104 / FAIL 0。
+- `node ad-filter-hub/test/test.js`：PASS 107 / FAIL 0。
 - `node .skills/js-design-system/scripts/check_svg.js .archify/ad-filter-hub-architecture.svg`：通过，无文字溢出。
 
 ## Chrome DevTools 页面验证
@@ -80,3 +80,10 @@ Chrome DevTools 对已渲染页面逐站注入站点规则并统计可见节点�
 - 参考 AdGuard ExtendedCss：复杂广告识别需要内容、属性和上下文组合，而不是单一属性死规则。
 - 新增大 iframe 保护：覆盖大部分视口的 iframe 只有强广告域或强弹窗标记时才隐藏。
 - jsdom 回归：104 断言全绿，包含 app 根节点保留、大 iframe 弱链接保留、小 iframe 广告隐藏。
+
+## v1.0.8 应用外壳保护
+
+- `isContentRoot` 现在识别多导航、多区块、多交互控件的应用外壳；此类节点不参与广告隐藏。
+- `isFloatingAdOverlay` 不再仅凭高 z-index 和外部图片判定，必须同时具备广告命名或广告/关闭标签。
+- 覆盖：app 外壳保留、无标签高层浮层不误杀、有广告标签浮层仍隐藏。
+- 参考 uBlock Origin 的根节点保护、Brave 的内容/第三方广告区分、AdGuard ExtendedCss 的多信号组合思路。
