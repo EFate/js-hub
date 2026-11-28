@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.8
+// @version      1.0.9
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
 // @license      MIT
@@ -26,7 +26,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.8';
+    var VERSION = '1.0.9';
     var STYLE_ID = 'afh-style';
     var MARK = 'data-afh-hidden';
 
@@ -273,8 +273,8 @@
         const viewport = env && env.innerWidth || 0;
         const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
         const large = viewport && rect && rect.width >= viewport * 0.8 && rect.height >= viewport * 0.5;
+        if (large) return false;
         const strong = /(clickadu|juicyads|tsyndicate|adsbygoogle|doubleclick|window\.open|popunder|click\.php)/i.test(lower);
-        if (large && !strong) return false;
         if (strong) return true;
         if (/(advert|popup|sponsor|target=["']_blank|href=["']?https?:\/\/)/i.test(lower)) return true;
         if (env && typeof env.getComputedStyle === 'function' && rect && rect.height > 0 && rect.height <= 140) return true;

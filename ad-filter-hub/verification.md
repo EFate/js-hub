@@ -3,7 +3,7 @@
 ## 自动化
 
 - `node --check ad-filter-hub/ad-filter-hub.user.js`：通过。
-- `node ad-filter-hub/test/test.js`：PASS 107 / FAIL 0。
+- `node ad-filter-hub/test/test.js`：PASS 108 / FAIL 0。
 - `node .skills/js-design-system/scripts/check_svg.js .archify/ad-filter-hub-architecture.svg`：通过，无文字溢出。
 
 ## Chrome DevTools 页面验证
@@ -87,3 +87,9 @@ Chrome DevTools 对已渲染页面逐站注入站点规则并统计可见节点�
 - `isFloatingAdOverlay` 不再仅凭高 z-index 和外部图片判定，必须同时具备广告命名或广告/关闭标签。
 - 覆盖：app 外壳保留、无标签高层浮层不误杀、有广告标签浮层仍隐藏。
 - 参考 uBlock Origin 的根节点保护、Brave 的内容/第三方广告区分、AdGuard ExtendedCss 的多信号组合思路。
+
+## v1.0.9 frame 白屏兜底
+
+- 用户反馈内容与广告共存在同一个 frame 内；旧逻辑会在 frame 层整块隐藏，导致白屏。
+- 现在大尺寸 iframe（宽度不低于视口 80%、高度不低于视口 50%）永不整块隐藏，即使 srcdoc 内出现广告脚本。
+- 广告过滤继续在 frame 内部节点层执行；小尺寸广告 iframe 仍可隐藏。
