@@ -1,0 +1,302 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const SCRIPT = path.join(__dirname, '../ad-filter-hub.user.js');
+const SRC = fs.existsSync(SCRIPT) ? fs.readFileSync(SCRIPT, 'utf8') : '';
+
+let JSDOM;
+try { JSDOM = require('../../.tmp/node_modules/jsdom').JSDOM; }
+catch (e) { JSDOM = null; }
+
+let pass = 0;
+let fail = 0;
+function ok(cond, msg) {
+  if (cond) { pass++; }
+  else { fail++; console.error('  FAIL: ' + msg); }
+}
+function eq(actual, expected, msg) {
+  ok(actual === expected, msg + '（期望 ' + JSON.stringify(expected) + '，实际 ' + JSON.stringify(actual) + '）');
+}
+function group(name) { console.log('== ' + name + ' =='); }
+
+const api = require('../ad-filter-hub.user.js');
+
+// ---------------------------------------------------------------------------
+// 1. Meta and source guards
+// ---------------------------------------------------------------------------
+group('Meta 与护栏');
+ok(SRC.includes('// @name         '), '@name 存在');
+ok(SRC.includes('// @namespace    js-hub/ad-filter-hub'), '@namespace 正确');
+ok(SRC.includes('// @author       EFate'), '@author EFate');
+ok(SRC.includes('// @license      MIT'), '@license MIT');
+ok(SRC.includes('// @updateURL'), '@updateURL 存在');
+ok(SRC.includes('// @downloadURL'), '@downloadURL 存在');
+ok(SRC.includes('// @run-at       document-start'), '@run-at document-start');
+ok(SRC.includes('// @match        *://*/*'), '@match 全站');
+ok(SRC.includes('// @noframes'), '@noframes');
+ok(SRC.includes("var VERSION = '1.0.2'"), 'VERSION 常量 1.0.0');
+ok(SRC.includes('// @version      1.0.2'), 'Meta 版本 1.0.0');
+eq(api.VERSION, '1.0.2', '导出 VERSION = 1.0.2');
+ok(!SRC.includes(':has('), '无 :has()');
+ok(!SRC.includes('setInterval('), '无 setInterval');
+ok(!SRC.includes('@require'), '零依赖');
+ok(!SRC.includes('GM_xmlhttpRequest'), '零网络请求');
+ok(!SRC.includes("addEventListener('keydown'") && !SRC.includes('addEventListener("keydown"'), '无全局 keydown');
+ok(!SRC.includes("addEventListener('keyup'") && !SRC.includes('addEventListener("keyup"'), '无全局 keyup');
+
+// ---------------------------------------------------------------------------
+// 2. Host normalization and rules
+// ---------------------------------------------------------------------------
+group('主机归一与站点规则');
+eq(api.normalizeHost('https://d2jj9xdphpyf9i.cloudfront.net/'), 'd2jj9xdphpyf9i.cloudfront.net', '归一 bare host');
+eq(api.normalizeHost('www.wwwlameicom1.com'), 'wwwlameicom1.com', '去掉 www');
+eq(api.normalizeHost('m.rousewu.cc'), 'rousewu.cc', '归一小说站');
+ok(api.getRules('d2jj9xdphpyf9i.cloudfront.net').some(r => r.id === '51-video'), '51 视频规则命中');
+ok(api.getRules('liz04.com').some(r => r.id === 'liz-drama'), '荔枝规则命中');
+ok(api.getRules('qinav.com').some(r => r.id === 'qinav'), 'Qinav 规则命中');
+ok(api.getRules('example.com').length === 0, '普通站点无站点规则');
+
+// ---------------------------------------------------------------------------
+// 3. Pure classification
+// ---------------------------------------------------------------------------
+group('纯函数分类');
+function makeDom(html, url) {
+  if (!JSDOM) { throw new Error('jsdom missing'); }
+  return new JSDOM(html, { url: url || 'https://example.com/' });
+}
+{
+  const dom = makeDom('<article class="post-card">普通视频卡</article><article class="post-card ad-item">广告</article><video></video><a rel="sponsored" href="https://ad.example">广告</a>');
+  const d = dom.window.document;
+  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window) };
+  eq(api.classify(d.querySelector('.post-card:not(.ad-item)'), 'example.com', env), 'content', '普通内容卡判为内容');
+  eq(api.classify(d.querySelector('video'), 'example.com', env), 'content', 'video 判为内容');
+  eq(api.classify(d.querySelector('.ad-item'), 'example.com', env), 'ad', 'ad-item 判为广告');
+  eq(api.classify(d.querySelector('a[rel=sponsored]'), 'example.com', env), 'ad', 'sponsored 链接判为广告');
+}
+{
+  const dom = makeDom('<iframe srcdoc="<a href=https://x>ad</a>"></iframe><iframe src="/embed/952394.html"></iframe>', 'https://www.qinav.com/');
+  const d = dom.window.document;
+  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window) };
+  eq(api.classify(d.querySelectorAll('iframe')[0], 'qinav.com', env), 'ad', 'Qinav srcdoc 广告 iframe');
+  eq(api.classify(d.querySelectorAll('iframe')[1], 'qinav.com', env), 'content', 'Qinav embed 播放 iframe 保留');
+}
+{
+  const dom = makeDom('<div class="ad-configured ad-configured--1">海报广告</div><div class="home-banner-carousel">轮播</div>');
+  const d = dom.window.document;
+  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window) };
+  eq(api.classify(d.querySelector('.ad-configured'), 'liz04.com', env), 'ad', '荔枝海报广告');
+  eq(api.classify(d.querySelector('.home-banner-carousel'), 'wwwlameicom1.com', env), 'ad', '辣妹轮播广告');
+}
+
+// ---------------------------------------------------------------------------
+// 4. URL guard
+// ---------------------------------------------------------------------------
+group('URL 拦截');
+ok(api.isAdUrl('https://adv1.clickadu.io/get/2062499'), 'clickadu URL 命中');
+ok(api.isAdUrl('https://js.juicyads.com/jp.php'), 'juicyads URL 命中');
+ok(api.isAdUrl('https://tsyndicate.com/iframes2/x.html'), 'tsyndicate URL 命中');
+ok(api.isAdUrl('https://sexymeet.tv/video-chat/free-coins-video-chat?utm_source=trackdesk'), 'popunder URL 命中');
+ok(!api.isAdUrl('https://d2jj9xdphpyf9i.cloudfront.net/category/rdsj/'), '正常栏目 URL 保留');
+ok(!api.isAdUrl('https://xanimu.ws/389625-video/'), '正常视频 URL 保留');
+ok(api.isAdUrl('//tsyndicate.com/iframes2/x.html'), '协议相对广告 URL 命中');
+
+// ---------------------------------------------------------------------------
+// 5. CSS output
+// ---------------------------------------------------------------------------
+group('CSS 输出');
+const cssGlobal = api.buildStyle('example.com');
+ok(cssGlobal.includes('article.ad-item'), '全局 CSS 包含 ad-item');
+ok(cssGlobal.includes('a[rel~="sponsored"]'), '全局 CSS 包含 sponsored');
+ok(!cssGlobal.includes(':has('), 'CSS 无 :has');
+const cssLiz = api.buildStyle('liz04.com');
+ok(cssLiz.includes('.ad-configured'), '荔枝站点 CSS 包含 ad-configured');
+const cssQpv = api.buildStyle('qpv.yzfnb8.pics');
+ok(cssQpv.includes('a.btn-danger.btn-lg'), 'QPv 外链按钮规则进前置 CSS');
+ok(cssQpv.includes('img[src^="http"][src$=".gif"]'), 'QPv 外部 GIF 广告进前置 CSS');
+ok(cssQpv.includes('.ua220d.TypeB_u0d6fc'), 'QPv 手机广告容器进前置 CSS');
+ok(cssQpv.includes('a[href*="/000/flink/url.php"]'), 'QPv 广告占位锚点进前置 CSS');
+ok(!api.buildStyle('qinav.com').includes('iframe[srcdoc]'), '弱语义 srcdoc iframe 不进前置 CSS');
+ok(!api.buildStyle('rousewu.cc').includes('#banner'), '弱语义 #banner 不进前置 CSS');
+
+// ---------------------------------------------------------------------------
+// 6. jsdom e2e install
+// ---------------------------------------------------------------------------
+group('document-start 就绪重试');
+{
+  let handler = null;
+  let appended = false;
+  const fakeDoc = {
+    documentElement: null,
+    head: null,
+    createElement: function () { return { style: {}, setAttribute: function () {} }; },
+    getElementById: function () { return null; },
+    addEventListener: function (name, fn) { if (name === 'readystatechange') handler = fn; },
+    querySelectorAll: function () { return []; }
+  };
+  const env = {
+    window: { location: { hostname: 'example.com' }, addEventListener: function () {}, open: function () {} },
+    document: fakeDoc,
+    location: { hostname: 'example.com' },
+    MutationObserver: null
+  };
+  eq(api.mountWhenReady(env), false, 'documentElement 未就绪时返回 false');
+  fakeDoc.documentElement = { appendChild: function (node) { if (node.id === 'afh-style') appended = true; } };
+  ok(typeof handler === 'function', '注册 readystatechange 重试');
+  handler();
+  ok(appended, 'documentElement 就绪后样式挂载');
+}
+group('document-start 早期观察器');
+{
+  let appended = false;
+  let earlyCallback = null;
+  let observedRoot = null;
+  const fakeDoc = {
+    documentElement: null,
+    head: null,
+    createElement: function () { return { style: {}, setAttribute: function () {} }; },
+    getElementById: function () { return null; },
+    addEventListener: function () {},
+    removeEventListener: function () {},
+    querySelectorAll: function () { return []; }
+  };
+  function FakeObserver(cb) { earlyCallback = cb; }
+  FakeObserver.prototype.observe = function (root) { observedRoot = root; };
+  FakeObserver.prototype.disconnect = function () {};
+  const env = {
+    window: { location: { hostname: 'example.com' }, addEventListener: function () {}, open: function () {} },
+    document: fakeDoc,
+    location: { hostname: 'example.com' },
+    MutationObserver: FakeObserver
+  };
+  eq(api.mountWhenReady(env), false, '根节点未就绪时返回 false');
+  eq(observedRoot, fakeDoc, '早期观察器观察 document');
+  fakeDoc.documentElement = { appendChild: function (node) { if (node.id === 'afh-style') appended = true; } };
+  earlyCallback();
+  ok(appended, '根节点创建后由早期观察器挂载样式');
+}
+group('jsdom 端到端');
+if (!JSDOM) {
+  ok(false, 'jsdom 可用');
+} else {
+  const dom = makeDom(`
+    <html><head></head><body>
+      <div class="xqbj-component-ssp-float-icon">广告</div>
+      <article class="post-card">正常视频卡</article>
+      <video></video>
+      <a rel="sponsored" href="https://ad.example">广告</a>
+    </body></html>`, 'https://d2jj9xdphpyf9i.cloudfront.net/');
+  const w = dom.window;
+  let opened = 'NO_CALL';
+  w.open = function (url) { opened = 'CALLED:' + url; return 'native'; };
+  const installed = api.install({ window: w, document: w.document, location: w.location, getComputedStyle: w.getComputedStyle.bind(w), MutationObserver: w.MutationObserver });
+  eq(installed, true, 'install 返回 true');
+  const style = w.document.getElementById('afh-style');
+  ok(style && style.textContent.includes('article.ad-item'), 'document-start 样式已注入');
+
+  const ad = w.document.querySelector('.xqbj-component-ssp-float-icon');
+  const normal = w.document.querySelector('.post-card');
+  const video = w.document.querySelector('video');
+  eq(ad.getAttribute('data-afh-hidden'), '1', '广告节点被标记隐藏');
+  eq(normal.getAttribute('data-afh-hidden'), null, '正常内容卡未标记');
+  eq(video.getAttribute('data-afh-hidden'), null, 'video 未标记');
+
+  const late = w.document.createElement('div');
+  late.className = 'ad-placement';
+  w.document.body.appendChild(late);
+  // MutationObserver callback is async in jsdom; run a direct sweep for deterministic assertion.
+  api.sweep(w.document, 'd2jj9xdphpyf9i.cloudfront.net', { getComputedStyle: w.getComputedStyle.bind(w) });
+  eq(late.getAttribute('data-afh-hidden'), '1', '动态插入广告被 sweep 隐藏');
+
+  eq(api.install({ window: w, document: w.document, location: w.location, getComputedStyle: w.getComputedStyle.bind(w), MutationObserver: w.MutationObserver }), false, '重复 install 幂等');
+
+  const link = w.document.querySelector('a[rel=sponsored]');
+  const evt = new w.MouseEvent('click', { bubbles: true, cancelable: true });
+  link.dispatchEvent(evt);
+  ok(evt.defaultPrevented, '广告链接点击被拦截');
+
+  eq(w.open('https://adv1.clickadu.io/get/1'), null, '广告弹窗 URL 返回 null');
+  eq(opened, 'NO_CALL', '广告 URL 未调用原生 open');
+  eq(w.open('https://example.com/video/1'), 'native', '正常 URL 调用原生 open');
+  ok(opened.includes('https://example.com/video/1'), '正常 URL 未被拦截');
+}
+
+// ---------------------------------------------------------------------------
+// 7. Mutation tests
+// ---------------------------------------------------------------------------
+group('变异反证');
+{
+  const dom = makeDom('<article class="post-card ad-item">广告</article><video></video>');
+  const d = dom.window.document;
+  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window) };
+  const savedGlobal = api.GLOBAL_SELECTORS.slice();
+  api.GLOBAL_SELECTORS.length = 0;
+  eq(api.classify(d.querySelector('.ad-item'), 'example.com', env), 'none', '全局广告选择器移除后 ad-item 不再命中');
+  api.GLOBAL_SELECTORS.push(...savedGlobal);
+  eq(api.classify(d.querySelector('.ad-item'), 'example.com', env), 'ad', '恢复后 ad-item 再次命中');
+
+  const savedContent = api.CONTENT_SELECTORS.slice();
+  const videoIndex = api.CONTENT_SELECTORS.indexOf('video');
+  api.CONTENT_SELECTORS.splice(videoIndex, 1);
+  eq(api.classify(d.querySelector('video'), 'example.com', env), 'none', '内容白名单移除后 video 不再受保护');
+  api.CONTENT_SELECTORS.push(...savedContent);
+  eq(api.classify(d.querySelector('video'), 'example.com', env), 'content', '恢复后 video 再次受保护');
+
+  const savedPatterns = api.URL_BLOCK_PATTERNS.slice();
+  api.URL_BLOCK_PATTERNS.length = 0;
+  ok(!api.isAdUrl('https://adv1.clickadu.io/get/1'), 'URL 模式移除后广告 URL 不再命中');
+  api.URL_BLOCK_PATTERNS.push(...savedPatterns);
+  ok(api.isAdUrl('https://adv1.clickadu.io/get/1'), '恢复后广告 URL 再次命中');
+}
+
+group('QPv 桌面与手机广告');
+{
+  const dom = makeDom('<img src="https://6y8j.sspic.net/a.gif"><img src="https://pic.havzy1.com/pic/1.jpg"><a class="btn btn-danger btn-lg" href="https://ahy.ydjp8.beauty/ydjp/">入口</a>', 'https://qpv.yzfnb8.pics/cn/home/web/');
+  const d = dom.window.document;
+  const env = {
+    innerWidth: 390,
+    getComputedStyle: function (el) {
+      const gif = (el.getAttribute('src') || '').endsWith('.gif');
+      return { position: gif ? 'absolute' : 'static', zIndex: 'auto' };
+    }
+  };
+  const fakeRect = function (w, h) { return function () { return { width: w, height: h, top: 0, left: 0, right: w, bottom: h, x: 0, y: 0 }; }; };
+  d.querySelectorAll('img')[0].getBoundingClientRect = fakeRect(390, 49);
+  eq(api.classify(d.querySelectorAll('img')[0], 'qpv.yzfnb8.pics', env), 'ad', 'QPv 外部 GIF 判为广告');
+  eq(api.classify(d.querySelectorAll('img')[1], 'qpv.yzfnb8.pics', env), 'none', 'QPv 内容 JPG 保留');
+  eq(api.classify(d.querySelector('a.btn-danger'), 'qpv.yzfnb8.pics', env), 'ad', 'QPv 外链按钮判为广告');
+  const flink = d.createElement('a');
+  flink.setAttribute('href', '/000/flink/url.php?id=2099&type=1');
+  d.body.appendChild(flink);
+  eq(api.classify(flink, 'qpv.yzfnb8.pics', env), 'ad', 'QPv flink 广告占位锚点判为广告');
+  const wide = d.createElement('img');
+  wide.setAttribute('src', 'https://img.alicdn.com/ad.gif');
+  wide.getBoundingClientRect = fakeRect(390, 49);
+  d.body.appendChild(wide);
+  eq(api.classify(wide, 'example.com', env), 'ad', '跨站宽幅绝对 GIF 兜底判为广告');
+}
+
+const asyncChecks = [];
+if (JSDOM) {
+  asyncChecks.push((async function () {
+    const dom = makeDom('<html><head></head><body><div class="post-card">内容</div></body></html>', 'https://example.com/');
+    const w = dom.window;
+    api.install({ window: w, document: w.document, location: w.location, getComputedStyle: w.getComputedStyle.bind(w), MutationObserver: w.MutationObserver });
+    const late = w.document.createElement('div');
+    late.className = 'ad-placement';
+    w.document.body.appendChild(late);
+    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    eq(late.getAttribute('data-afh-hidden'), '1', '真实 MutationObserver 自动隐藏动态广告');
+  })());
+}
+
+Promise.all(asyncChecks).then(function () {
+  console.log('\nPASS ' + pass + ' / FAIL ' + fail);
+  process.exit(fail ? 1 : 0);
+});
+
+
+
+
