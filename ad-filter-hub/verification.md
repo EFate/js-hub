@@ -1,0 +1,48 @@
+# ad-filter-hub 验证记录
+
+## 自动化
+
+- `node --check ad-filter-hub/ad-filter-hub.user.js`：通过。
+- `node ad-filter-hub/test/test.js`：PASS 80 / FAIL 0。
+- `node .skills/js-design-system/scripts/check_svg.js .archify/ad-filter-hub-architecture.svg`：通过，无文字溢出。
+
+## Chrome DevTools 页面验证
+
+用 `navigate_page` 的 `initScript` 在首帧前注入 `buildStyle` 选择器集，复扫代表页面：
+
+- 51视频网分类页：22 个 `article.ad-item` 计算样式为 `none`，30 个正常 `article:not(.ad-item)` 可见。
+- 荔枝原创分类页：8 个 `.ad-configured`、16 个 `.ad-placement`、16 个 `.ad-placement__image` 为 `none`，42 个正常内容卡可见。
+- Qinav 播放页：6 个广告 `iframe[srcdoc]` 归入 JS-only 路径，CSS 前置阶段不隐藏；`/embed/` 播放 iframe 与视频节点保留。
+- 漫畫大濕详情页：无广告选择器命中，22 个漫画内容链接可见。
+
+弱语义规则由 JS 分类阶段处理，并由 jsdom 单测与变异反证覆盖。
+
+## QPv 手机与桌面复验
+
+- 手机视口 390x844：40 个外部 GIF 广告、41 个广告容器可见数归零；48 个视频内容块与 48 个 JPG 封面保留。
+- 桌面视口 1536：35 个外部 GIF 广告、6 个外链按钮可见数归零；11 个 JPG 内容图保留。
+
+## 全站复核矩阵
+
+Chrome DevTools 对已渲染页面逐站注入站点规则并统计可见节点：
+
+| 站点 | 广告可见数 | 正常内容 |
+| --- | --- | --- |
+| 51视频网 | `ad-item` 22→0，赞助链接 19→0 | 30/30 正常文章可见 |
+| Qinav | `srcdoc` 广告 iframe 6→0 | 播放器、embed、JPG 均可见 |
+| xanimu | 原生广告 8→0，广告 iframe 4→0 | video 与 5 张内容图可见 |
+| 黄果短剧 | 悬浮广告 1→0，赞助链接 61→0 | 10 个内容块可见 |
+| 辣妹 | 轮播与悬浮件 2→0，渠道外链 12→0 | 6 个内容入口可见 |
+| 荔枝短剧 | 广告位 16→0，配置广告 8→0，广告图 16→0 | 42 个内容卡可见 |
+| 每日大赛 | 广告卡 20→0，赞助链接 44→0，弹窗 1→0 | 40 个内容卡可见 |
+| 肉漫屋 | `tsyndicate` iframe 1→0 | 158 个书籍入口与 28 张图可见 |
+| 优质粉嫩鲍 | 外部 GIF 35→0，外链按钮 6→0 | 11 张 JPG 内容图可见 |
+| 91动漫 / 91热爆 / OmoFun / 橙果 / 大鸟 / 漫畫大濕 | 无广告规则命中 | 视频、播放器、漫画链接均保留 |
+
+403 与浏览器连接失败的目标没有参与矩阵。
+
+## QPv 白色占位修复复验
+
+- 根因：广告 GIF 被隐藏后，外层 `/000/flink/url.php` 链接锚点仍占据布局，形成白色空块。
+- 桌面首页：36 个广告占位锚点可见数归零，35 个外部 GIF 可见数归零，12 张 JPG 内容图保留；空白白块只剩搜索输入框。
+- 手机首页 390px：36 个广告占位锚点可见数归零，35 个外部 GIF 可见数归零，37 张 JPG 内容图保留；空白白块只剩搜索输入框。

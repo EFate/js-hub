@@ -98,5 +98,8 @@ node_modules/
 # 忽略所有以点开头的隐藏文件/目录（.ref / .archify / .skills 等）
 # ─────────────────────────────────────────────
 .*
+!.archify/
+!.archify/*-architecture.svg
 !.gitignore
 !.env.example
+
