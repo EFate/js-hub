@@ -3,7 +3,7 @@
 ## 自动化
 
 - `node --check ad-filter-hub/ad-filter-hub.user.js`：通过。
-- `node ad-filter-hub/test/test.js`：PASS 90 / FAIL 0。
+- `node ad-filter-hub/test/test.js`：PASS 93 / FAIL 0。
 - `node .skills/js-design-system/scripts/check_svg.js .archify/ad-filter-hub-architecture.svg`：通过，无文字溢出。
 
 ## Chrome DevTools 页面验证
@@ -53,3 +53,9 @@ Chrome DevTools 对已渲染页面逐站注入站点规则并统计可见节点�
 - cn8.91short.com 在本机浏览器返回 HTTP2 协议错误，curl 连接被重置，无法直接读取页面 DOM。
 - 针对这两个站点的同类结构，`1.0.3` 增加：含 video/播放器的广告容器不整块隐藏、Shadow DOM 遍历、跨站宽幅绝对定位图片兜底、广告占位锚点 `/flink/url.php` 清理，以及子 frame 注入覆盖。
 - 单元与 jsdom 验证：90 断言全绿，覆盖混合容器保留、Shadow DOM 广告隐藏、静态 JPG 封面保留。
+
+## v1.0.4 混合视频广告兜底
+
+- 新增高覆盖外链媒体浮层识别：高层级、覆盖大面积视口、包含跨站图片或 iframe 的浮层按广告处理。
+- 含 `video`、播放器或播放 iframe 的容器继续受保护，只清理其中的广告子节点。
+- bxs.lozhy.top 本机仍返回 403，无法读取真实 DOM；该规则用于覆盖无法直接抓取的混合播放器广告结构。

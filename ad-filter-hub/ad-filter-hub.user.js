@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.3
+// @version      1.0.4
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
 // @license      MIT
@@ -26,7 +26,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.3';
+    var VERSION = '1.0.4';
     var STYLE_ID = 'afh-style';
     var MARK = 'data-afh-hidden';
 
@@ -295,6 +295,26 @@
         }
     }
 
+    function isFloatingAdOverlay(el, env) {
+        if (!el || typeof env?.getComputedStyle !== 'function') return false;
+        if (isProtectedContent(el) || hasProtectedContent(el)) return false;
+        let style;
+        try { style = env.getComputedStyle(el); }
+        catch (e) { return false; }
+        if (!style || (style.position !== 'fixed' && style.position !== 'absolute')) return false;
+        if ((parseInt(style.zIndex, 10) || 0) < 100) return false;
+        const viewport = env.innerWidth || (typeof window !== 'undefined' ? window.innerWidth : 0);
+        if (!viewport || !el.getBoundingClientRect) return false;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < viewport * 0.5 || rect.height < 80) return false;
+        let media = false;
+        try { media = !!el.querySelector('img[src^="http"], iframe[src^="http"]'); }
+        catch (e) { media = false; }
+        if (!media) return false;
+        const name = String(el.id || '') + ' ' + String(el.className || '');
+        return (parseInt(style.zIndex, 10) || 0) >= 1000 || /(^|[-_\s])(ad|ads|advert|banner|popup|pop|modal|overlay|float|sponsor|promo)([-_\s]|$)/i.test(name);
+    }
+
     function isWideExternalImageAd(el, env) {
         if (!el || String(el.tagName || '').toLowerCase() !== 'img') return false;
         const src = el.getAttribute && el.getAttribute('src') || '';
@@ -345,6 +365,7 @@
         if (isAdUrl(el.getAttribute && el.getAttribute('href'))) return 'ad';
         if (isProtectedContent(el)) return 'content';
         if (isWideExternalImageAd(el, env)) return 'ad';
+        if (isFloatingAdOverlay(el, env)) return 'ad';
         if (hasOverlayAdStyle(el, env)) return 'ad';
         return 'none';
     }
@@ -508,6 +529,7 @@
         allSelectors: allSelectors,
         collectElements: collectElements,
         revealProtectedAncestors: revealProtectedAncestors,
+        isFloatingAdOverlay: isFloatingAdOverlay,
         isWideExternalImageAd: isWideExternalImageAd,
         isWideExternalGifAd: isWideExternalGifAd,
         classify: classify,
