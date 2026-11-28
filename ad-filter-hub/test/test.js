@@ -39,9 +39,9 @@ ok(SRC.includes('// @match        *://*/*'), '@match 全站');
 ok(!SRC.includes('// @noframes'), '覆盖子 frame');
 ok(SRC.includes('// @match        https://bxs.lozhy.top/*'), '显式匹配 bxs');
 ok(SRC.includes('// @match        https://cn8.91short.com/*'), '显式匹配 cn8');
-ok(SRC.includes("var VERSION = '1.0.6'"), 'VERSION 常量 1.0.0');
-ok(SRC.includes('// @version      1.0.6'), 'Meta 版本 1.0.0');
-eq(api.VERSION, '1.0.6', '导出 VERSION = 1.0.6');
+ok(SRC.includes("var VERSION = '1.0.7'"), 'VERSION 常量 1.0.0');
+ok(SRC.includes('// @version      1.0.7'), 'Meta 版本 1.0.0');
+eq(api.VERSION, '1.0.7', '导出 VERSION = 1.0.7');
 ok(!SRC.includes(':has('), '无 :has()');
 ok(!SRC.includes('setInterval('), '无 setInterval');
 ok(!SRC.includes('@require'), '零依赖');
@@ -313,6 +313,27 @@ group('cn8 与 lozhy 精确规则');
   eq(api.classify(d.getElementById('player'), 'lso.lozhy.top', env), 'content', 'lozhy embed 播放 iframe 保留');
   const css = api.buildStyle('cn8.91short.com');
   ok(css.includes('img[class*="imgad"]'), '通用 imgad 规则进前置 CSS');
+}
+
+group('页面根节点与大 iframe 防白屏');
+{
+  const dom = makeDom('<main id="app"><img src="https://ads.example/banner.jpg"><a href="https://example.com">内容</a></main><iframe id="big" srcdoc="<a href=\'https://example.com\'>app</a>"></iframe><iframe id="small" srcdoc="<a href=\'https://ads.example/click\'>ad</a>"></iframe>');
+  const d = dom.window.document;
+  const app = d.getElementById('app');
+  app.style.position = 'fixed';
+  app.style.zIndex = '9999';
+  app.getBoundingClientRect = function () { return { width: 390, height: 700 }; };
+  const big = d.getElementById('big');
+  big.getBoundingClientRect = function () { return { width: 390, height: 600 }; };
+  const small = d.getElementById('small');
+  small.getBoundingClientRect = function () { return { width: 300, height: 90 }; };
+  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
+  eq(api.isContentRoot(app), true, 'main/app 根节点受保护');
+  eq(api.classify(app, 'example.com', env), 'content', '高层级 app 根节点不判广告');
+  eq(api.classify(big, 'example.com', env), 'none', '大 iframe 弱链接不判广告');
+  eq(api.classify(small, 'example.com', env), 'ad', '小 iframe 广告链接仍判广告');
+  api.sweep(d, 'example.com', env);
+  eq(app.getAttribute('data-afh-hidden'), null, 'sweep 不隐藏 app 根节点');
 }
 
 group('QPv 桌面与手机广告');

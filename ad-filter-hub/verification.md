@@ -3,7 +3,7 @@
 ## 自动化
 
 - `node --check ad-filter-hub/ad-filter-hub.user.js`：通过。
-- `node ad-filter-hub/test/test.js`：PASS 99 / FAIL 0。
+- `node ad-filter-hub/test/test.js`：PASS 104 / FAIL 0。
 - `node .skills/js-design-system/scripts/check_svg.js .archify/ad-filter-hub-architecture.svg`：通过，无文字溢出。
 
 ## Chrome DevTools 页面验证
@@ -72,3 +72,11 @@ Chrome DevTools 对已渲染页面逐站注入站点规则并统计可见节点�
 - 先识别 iframe 内容：含 `video`、`m3u8`、`.mp4`、`dplayer`、`videojs`、`jwplayer`、`hls`、`source` 或 `blob:` 的 srcdoc 判为内容。
 - 仅在 srcdoc 含广告/弹窗/点击跳转/外部 href 标记，或小尺寸无内容标记时判为广告。
 - `img[class*="imgad"]` 与 `img[data-id^="ad"]` 改为通用规则。
+
+## v1.0.7 通用性与防白屏
+
+- 参考 uBlock Origin：通用 cosmetic filter 不应命中 `html` / `body`，否则整页白屏；本版加入根节点保护。
+- 参考 Brave third-party cosmetic filtering：隐藏前区分内容与第三方广告，避免隐藏第一方正常界面。
+- 参考 AdGuard ExtendedCss：复杂广告识别需要内容、属性和上下文组合，而不是单一属性死规则。
+- 新增大 iframe 保护：覆盖大部分视口的 iframe 只有强广告域或强弹窗标记时才隐藏。
+- jsdom 回归：104 断言全绿，包含 app 根节点保留、大 iframe 弱链接保留、小 iframe 广告隐藏。
