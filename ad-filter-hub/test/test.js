@@ -39,9 +39,9 @@ ok(SRC.includes('// @match        *://*/*'), '@match 全站');
 ok(!SRC.includes('// @noframes'), '覆盖子 frame');
 ok(SRC.includes('// @match        https://bxs.lozhy.top/*'), '显式匹配 bxs');
 ok(SRC.includes('// @match        https://cn8.91short.com/*'), '显式匹配 cn8');
-ok(SRC.includes("var VERSION = '1.0.5'"), 'VERSION 常量 1.0.0');
-ok(SRC.includes('// @version      1.0.5'), 'Meta 版本 1.0.0');
-eq(api.VERSION, '1.0.5', '导出 VERSION = 1.0.5');
+ok(SRC.includes("var VERSION = '1.0.6'"), 'VERSION 常量 1.0.0');
+ok(SRC.includes('// @version      1.0.6'), 'Meta 版本 1.0.0');
+eq(api.VERSION, '1.0.6', '导出 VERSION = 1.0.6');
 ok(!SRC.includes(':has('), '无 :has()');
 ok(!SRC.includes('setInterval('), '无 setInterval');
 ok(!SRC.includes('@require'), '零依赖');
@@ -303,15 +303,16 @@ group('混合内容与 Shadow DOM');
 
 group('cn8 与 lozhy 精确规则');
 {
-  const dom = makeDom('<img id="ad" class="lazy imgad33" data-id="ad33" data-cover="https://cdn2.dd.frcfwb.cn/imc/2js-s.gif"><img id="normal" class="lazy cover" src="/cover.jpg"><iframe id="ad-frame" srcdoc="<div>ad</div>"></iframe><iframe id="player" src="/embed/1.html"></iframe>', 'https://cn8.91short.com/short/home_category_list/hd');
+  const dom = makeDom('<img id="ad" class="lazy imgad33" data-id="ad33" data-cover="https://cdn2.dd.frcfwb.cn/imc/2js-s.gif"><img id="normal" class="lazy cover" src="/cover.jpg"><iframe id="ad-frame" srcdoc="<a target=\'_blank\' href=\'https://ads.example/click.php\'>ad</a>"></iframe><iframe id="video-frame" srcdoc="<video src=\'https://cdn.example/video.m3u8\'></video>"></iframe><iframe id="player" src="/embed/1.html"></iframe>', 'https://cn8.91short.com/short/home_category_list/hd');
   const d = dom.window.document;
   const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
   eq(api.classify(d.getElementById('ad'), 'cn8.91short.com', env), 'ad', 'cn8 imgad33 判为广告');
   eq(api.classify(d.getElementById('normal'), 'cn8.91short.com', env), 'none', 'cn8 普通封面保留');
-  eq(api.classify(d.getElementById('ad-frame'), 'lso.lozhy.top', env), 'ad', 'lozhy srcdoc 广告 iframe 判为广告');
+  eq(api.classify(d.getElementById('ad-frame'), 'lso.lozhy.top', env), 'ad', '带跳转链接的 srcdoc 广告 iframe 判为广告');
+  eq(api.classify(d.getElementById('video-frame'), 'lso.lozhy.top', env), 'content', '含真实视频的 srcdoc iframe 保留');
   eq(api.classify(d.getElementById('player'), 'lso.lozhy.top', env), 'content', 'lozhy embed 播放 iframe 保留');
   const css = api.buildStyle('cn8.91short.com');
-  ok(css.includes('img.imgad33'), 'cn8 imgad33 进前置 CSS');
+  ok(css.includes('img[class*="imgad"]'), '通用 imgad 规则进前置 CSS');
 }
 
 group('QPv 桌面与手机广告');

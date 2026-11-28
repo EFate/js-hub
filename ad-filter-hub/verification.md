@@ -3,7 +3,7 @@
 ## 自动化
 
 - `node --check ad-filter-hub/ad-filter-hub.user.js`：通过。
-- `node ad-filter-hub/test/test.js`：PASS 98 / FAIL 0。
+- `node ad-filter-hub/test/test.js`：PASS 99 / FAIL 0。
 - `node .skills/js-design-system/scripts/check_svg.js .archify/ad-filter-hub-architecture.svg`：通过，无文字溢出。
 
 ## Chrome DevTools 页面验证
@@ -65,3 +65,10 @@ Chrome DevTools 对已渲染页面逐站注入站点规则并统计可见节点�
 - cn8 广告样本：`img.lazy.imgad33[data-id="ad33"][data-cover*="dd.frcfwb.cn"]`，由 `img.imgad33` 与 `img[data-id^="ad"]` 前置隐藏。
 - lozhy 广告样本：无 src 的 `iframe[srcdoc]`，由 `lozhy.top` 子域规则隐藏；`/embed/` 播放 iframe 保留。
 - 对应的 jsdom 测试覆盖广告图命中、普通封面保留、srcdoc 广告 iframe 命中、embed 播放 iframe 保留。
+
+## v1.0.6 iframe 通用识别修正
+
+- 移除 lozhy 子域对全部 `iframe[srcdoc]` 的死规则，解决真实视频 iframe 被隐藏导致全屏白屏。
+- 先识别 iframe 内容：含 `video`、`m3u8`、`.mp4`、`dplayer`、`videojs`、`jwplayer`、`hls`、`source` 或 `blob:` 的 srcdoc 判为内容。
+- 仅在 srcdoc 含广告/弹窗/点击跳转/外部 href 标记，或小尺寸无内容标记时判为广告。
+- `img[class*="imgad"]` 与 `img[data-id^="ad"]` 改为通用规则。
