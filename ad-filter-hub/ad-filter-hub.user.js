@@ -1,14 +1,15 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.2
+// @version      1.0.3
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
 // @license      MIT
 // @match        *://*/*
+// @match        https://bxs.lozhy.top/*
+// @match        https://cn8.91short.com/*
 // @include      *://*/*
 // @run-at       document-start
-// @noframes
 // @grant        none
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/ad-filter-hub/ad-filter-hub.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/ad-filter-hub/ad-filter-hub.user.js
@@ -25,7 +26,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.2';
+    var VERSION = '1.0.3';
     var STYLE_ID = 'afh-style';
     var MARK = 'data-afh-hidden';
 
@@ -243,6 +244,76 @@
         return fixed && z >= 100 && /^广告\s*[×x]?$/i.test(label);
     }
 
+    function hasProtectedContent(el) {
+        if (!el || typeof el.querySelector !== 'function') return false;
+        try { return !!el.querySelector('video, .dplayer, .player, #player, [data-player], iframe[src^="/embed/"]'); }
+        catch (e) { return false; }
+    }
+
+    function allSelectors(host) {
+        const selectors = GLOBAL_SELECTORS.slice();
+        for (const rule of getRules(host)) {
+            for (const selector of rule.selectors) {
+                if (!selectors.includes(selector)) selectors.push(selector);
+            }
+        }
+        return selectors;
+    }
+
+    function collectElements(root) {
+        const result = [];
+        const queue = [root];
+        while (queue.length) {
+            const current = queue.shift();
+            if (!current || typeof current.querySelectorAll !== 'function') continue;
+            let nodes;
+            try { nodes = current.querySelectorAll('*'); }
+            catch (e) { continue; }
+            for (const el of nodes) {
+                result.push(el);
+                if (el.shadowRoot) queue.push(el.shadowRoot);
+            }
+        }
+        return result;
+    }
+
+    function revealProtectedAncestors(root, host) {
+        const elements = collectElements(root);
+        for (const el of elements) {
+            if (!isProtectedContent(el)) continue;
+            let node = el.parentElement;
+            while (node && node !== (root.ownerDocument && root.ownerDocument.documentElement)) {
+                if (node.getAttribute(MARK) === '1' || matchesAny(node, allSelectors(host))) {
+                    node.setAttribute('data-afh-protected', '1');
+                    node.style.setProperty('display', 'block', 'important');
+                    node.style.setProperty('visibility', 'visible', 'important');
+                    node.style.setProperty('opacity', '1', 'important');
+                    node.style.setProperty('pointer-events', 'auto', 'important');
+                }
+                node = node.parentElement;
+            }
+        }
+    }
+
+    function isWideExternalImageAd(el, env) {
+        if (!el || String(el.tagName || '').toLowerCase() !== 'img') return false;
+        const src = el.getAttribute && el.getAttribute('src') || '';
+        if (!/^https?:\/\//i.test(src)) return false;
+        if (!env || typeof env.getComputedStyle !== 'function') return false;
+        let style;
+        try { style = env.getComputedStyle(el); }
+        catch (e) { return false; }
+        if (!style || (style.position !== 'absolute' && style.position !== 'fixed')) return false;
+        const viewport = env.innerWidth || (typeof window !== 'undefined' ? window.innerWidth : 0);
+        if (!viewport || !el.getBoundingClientRect) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width >= viewport * 0.6 && rect.height >= 20 && rect.height <= 240;
+    }
+
+    function isWideExternalGifAd(el, env) {
+        return isWideExternalImageAd(el, env);
+    }
+
     function isWideExternalGifAd(el, env) {
         if (!el || String(el.tagName || '').toLowerCase() !== 'img') return false;
         const src = el.getAttribute && el.getAttribute('src') || '';
@@ -262,6 +333,7 @@
         if (!el || typeof el.matches !== 'function') return 'none';
 
         const rules = getRules(host);
+        if (hasProtectedContent(el)) return 'content';
         for (const rule of rules) {
             if (matchesAny(el, rule.protect)) return 'content';
         }
@@ -272,19 +344,14 @@
         if (isAdUrl(el.getAttribute && el.getAttribute('src'))) return 'ad';
         if (isAdUrl(el.getAttribute && el.getAttribute('href'))) return 'ad';
         if (isProtectedContent(el)) return 'content';
-        if (isWideExternalGifAd(el, env)) return 'ad';
+        if (isWideExternalImageAd(el, env)) return 'ad';
         if (hasOverlayAdStyle(el, env)) return 'ad';
         return 'none';
     }
 
     function buildStyle(host) {
         const skip = new Set(JS_ONLY_SELECTORS);
-        const selectors = GLOBAL_SELECTORS.filter(function (selector) { return !skip.has(selector); });
-        for (const rule of getRules(host)) {
-            for (const selector of rule.selectors) {
-                if (!skip.has(selector) && !selectors.includes(selector)) selectors.push(selector);
-            }
-        }
+        const selectors = allSelectors(host).filter(function (selector) { return !skip.has(selector); });
         return selectors.map(function (selector) {
             return selector + '{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}';
         }).join('\n');
@@ -292,6 +359,7 @@
 
     function hideElement(el) {
         if (!el || !el.style || el.getAttribute(MARK) === '1') return false;
+        if (isProtectedContent(el) || hasProtectedContent(el)) return false;
         el.style.setProperty('display', 'none', 'important');
         el.style.setProperty('visibility', 'hidden', 'important');
         el.style.setProperty('opacity', '0', 'important');
@@ -312,10 +380,12 @@
         const doc = root && root.nodeType === 9 ? root : (root && root.ownerDocument);
         if (!doc || typeof doc.querySelectorAll !== 'function') return 0;
         let count = 0;
-        const all = doc.querySelectorAll('*');
+        revealProtectedAncestors(doc, host);
+        const all = collectElements(doc);
         for (let i = 0; i < all.length; i++) {
             if (classify(all[i], host, env) === 'ad' && hideElement(all[i])) count++;
         }
+        revealProtectedAncestors(doc, host);
         return count;
     }
 
@@ -434,6 +504,11 @@
         matchesAny: matchesAny,
         isAdUrl: isAdUrl,
         isProtectedContent: isProtectedContent,
+        hasProtectedContent: hasProtectedContent,
+        allSelectors: allSelectors,
+        collectElements: collectElements,
+        revealProtectedAncestors: revealProtectedAncestors,
+        isWideExternalImageAd: isWideExternalImageAd,
         isWideExternalGifAd: isWideExternalGifAd,
         classify: classify,
         buildStyle: buildStyle,

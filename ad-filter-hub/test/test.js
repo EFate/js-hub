@@ -36,10 +36,12 @@ ok(SRC.includes('// @updateURL'), '@updateURL 存在');
 ok(SRC.includes('// @downloadURL'), '@downloadURL 存在');
 ok(SRC.includes('// @run-at       document-start'), '@run-at document-start');
 ok(SRC.includes('// @match        *://*/*'), '@match 全站');
-ok(SRC.includes('// @noframes'), '@noframes');
-ok(SRC.includes("var VERSION = '1.0.2'"), 'VERSION 常量 1.0.0');
-ok(SRC.includes('// @version      1.0.2'), 'Meta 版本 1.0.0');
-eq(api.VERSION, '1.0.2', '导出 VERSION = 1.0.2');
+ok(!SRC.includes('// @noframes'), '覆盖子 frame');
+ok(SRC.includes('// @match        https://bxs.lozhy.top/*'), '显式匹配 bxs');
+ok(SRC.includes('// @match        https://cn8.91short.com/*'), '显式匹配 cn8');
+ok(SRC.includes("var VERSION = '1.0.3'"), 'VERSION 常量 1.0.0');
+ok(SRC.includes('// @version      1.0.3'), 'Meta 版本 1.0.0');
+eq(api.VERSION, '1.0.3', '导出 VERSION = 1.0.3');
 ok(!SRC.includes(':has('), '无 :has()');
 ok(!SRC.includes('setInterval('), '无 setInterval');
 ok(!SRC.includes('@require'), '零依赖');
@@ -251,6 +253,39 @@ group('变异反证');
   ok(api.isAdUrl('https://adv1.clickadu.io/get/1'), '恢复后广告 URL 再次命中');
 }
 
+group('混合内容与 Shadow DOM');
+{
+  const dom = makeDom('<article id="mixed" class="ad-item"><video></video><span>广告</span></article><article id="only-ad" class="ad-item">广告</article>');
+  const d = dom.window.document;
+  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
+  eq(api.classify(d.getElementById('mixed'), 'example.com', env), 'content', '含 video 的广告容器不整块隐藏');
+  eq(api.classify(d.getElementById('only-ad'), 'example.com', env), 'ad', '纯广告容器仍判广告');
+  api.sweep(d, 'example.com', env);
+  eq(d.getElementById('mixed').getAttribute('data-afh-hidden'), null, '混合容器 sweep 后保留');
+  eq(d.getElementById('only-ad').getAttribute('data-afh-hidden'), '1', '纯广告容器 sweep 后隐藏');
+}
+{
+  const dom = makeDom('<div id="host"></div>');
+  const shadow = dom.window.document.getElementById('host').attachShadow({ mode: 'open' });
+  shadow.innerHTML = '<div class="ad-placement">广告</div><article class="post-card">内容</article>';
+  api.sweep(dom.window.document, 'example.com', { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 });
+  eq(shadow.querySelector('.ad-placement').getAttribute('data-afh-hidden'), '1', 'Shadow DOM 广告被 sweep 隐藏');
+  eq(shadow.querySelector('.post-card').getAttribute('data-afh-hidden'), null, 'Shadow DOM 内容保留');
+}
+{
+  const dom = makeDom('<img id="wide" src="https://ads.example/banner.jpg"><img id="thumb" src="https://pic.example/cover.jpg">');
+  const d = dom.window.document;
+  const wide = d.getElementById('wide');
+  wide.style.position = 'absolute';
+  wide.getBoundingClientRect = function () { return { width: 390, height: 120 }; };
+  const thumb = d.getElementById('thumb');
+  thumb.style.position = 'static';
+  thumb.getBoundingClientRect = function () { return { width: 203, height: 143 }; };
+  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
+  eq(api.classify(wide, 'example.com', env), 'ad', '跨站宽幅绝对 JPG 广告兜底');
+  eq(api.classify(thumb, 'example.com', env), 'none', '静态 JPG 封面保留');
+}
+
 group('QPv 桌面与手机广告');
 {
   const dom = makeDom('<img src="https://6y8j.sspic.net/a.gif"><img src="https://pic.havzy1.com/pic/1.jpg"><a class="btn btn-danger btn-lg" href="https://ahy.ydjp8.beauty/ydjp/">入口</a>', 'https://qpv.yzfnb8.pics/cn/home/web/');
@@ -296,6 +331,7 @@ Promise.all(asyncChecks).then(function () {
   console.log('\nPASS ' + pass + ' / FAIL ' + fail);
   process.exit(fail ? 1 : 0);
 });
+
 
 
 
