@@ -83,13 +83,20 @@ result*.txt
 
 
 
-_snip/
-test/
-ref/
-design-system/
+/_snip/
+/test/
+/ref/
+/design-system/
 test01.js
 test02.js
 test03.js
 # 临时验证目录（jsdom 端到端）
 video-interface-redesign/.tmp/
 node_modules/
+
+# ─────────────────────────────────────────────
+# 忽略所有以点开头的隐藏文件/目录（.ref / .archify / .skills 等）
+# ─────────────────────────────────────────────
+.*
+!.gitignore
+!.env.example

@@ -1,0 +1,85 @@
+# js-hub
+
+一组面向日常网页体验的 Tampermonkey / Violentmonkey 用户脚本。
+
+**先看脚本目录：** [打开可视化脚本页](./index.html)
+
+---
+
+## 脚本一览
+
+| 脚本 | 版本 | 用途 | 脚本文件 | 说明 |
+| --- | ---: | --- | --- | --- |
+| **Copilot 增强助手** | `1.2.4` | Microsoft Copilot 地区标记处理、附件上传重试 | [`copilot-enhance.user.js`](./copilot-enhance/copilot-enhance.user.js) | [README](./copilot-enhance/README.md) |
+| **GitHub 加速 & 增强助手** | `1.5.6` | GitHub 镜像加速、Release 文件分组与信息增强 | [`github-accelerate.js`](./github-accelerate/github-accelerate.js) | [README](./github-accelerate/README.md) |
+| **链接直跳助手** | `1.3.6` | 跳过中转页、网盘提取码联动、新标签页直达 | [`jump-hub.user.js`](./jump-hub/jump-hub.user.js) | [README](./jump-hub/README.md) |
+| **网盘直链下载助手** | `1.5.15` | 百度 / 夸克 / UC 网盘直链、IDM / Aria2 下载调度 | [`netdisk-hub.user.js`](./netdisk-hub/netdisk-hub.user.js) | [README](./netdisk-hub/README.md) |
+| **贴吧清爽净化助手** | `1.0.0` | 贴吧广告净化、侧栏精简、阅读增强 | [`tieba-enhance.user.js`](./tieba-enhance/tieba-enhance.user.js) | [README](./tieba-enhance/README.md) |
+| **知乎阅读增强助手** | `1.5.2` | 知乎净化、阅读宽度、图片增强、夜间模式 | [`zhihu-enhance.user.js`](./zhihu-enhance/zhihu-enhance.user.js) | [README](./zhihu-enhance/README.md) |
+
+## 安装
+
+1. 浏览器安装 [Tampermonkey](https://www.tampermonkey.net/)；Violentmonkey 等兼容管理器也可以。
+2. 在上表中打开需要的脚本文件。
+3. 脚本管理器识别用户脚本头后选择安装；若打开的是源码页，复制全文到“新建脚本”保存。
+4. 回到目标网站刷新一次。
+
+已安装脚本会通过各自文件头中的 `@updateURL` / `@downloadURL` 检查更新。
+
+## 开发参考脚本
+
+外部参考脚本按目标脚本放在 `.ref/` 对应目录中，不混入 js-hub 自有脚本：
+
+- 参考目录：[`.ref/README.md`](./.ref/README.md)
+- 参考地址表：[`.ref/sources.tsv`](./.ref/sources.tsv)
+- 一键更新：双击 `.ref/update.cmd`
+- 开发前更新指定脚本：`.\.ref\update.ps1 zhihu-enhance`
+
+同一目标有多个参考时，直接在该目标目录放多个 `.user.js`。
+
+## 仓库结构
+
+```text
+js-hub/
+├─ README.md                         # 总目录：安装、版本、导航
+├─ index.html                        # 可视化脚本页：搜索、分类、快速入口
+├─ .ref/                            # 外部参考脚本：按目标分组，一键更新
+├─ copilot-enhance/                  # 单个脚本的独立发布单元
+│  ├─ copilot-enhance.user.js        # 可安装脚本（raw 更新地址基准）
+│  ├─ README.md                      # 面向使用者的功能说明
+│  ├─ update.md                      # 版本与变更记录
+│  └─ test/                          # 回归测试
+├─ github-accelerate/
+├─ jump-hub/
+├─ netdisk-hub/
+├─ tieba-enhance/
+├─ zhihu-enhance/
+├─ .archify/                         # 新架构图统一目录（相对路径）
+├─ .skills/js-design-system/         # 当前设计规范、UI、测试与交付流程
+├─ architecture-diagram-svg/         # 历史架构图
+└─ js-hub-design-system/             # 历史规范镜像
+```
+
+一个脚本目录就是一个独立发布单元。脚本文件不搬到根目录，是为了保持既有 `@updateURL` / `@downloadURL` 地址稳定，避免已安装用户失去更新；根目录用 README 和可视化页面承担统一导航。
+
+## 新增脚本约定
+
+```text
+<脚本名>/
+├─ <脚本名>.user.js
+├─ README.md
+├─ update.md
+└─ test/
+```
+
+- 目录、命名统一使用 kebab-case。
+- 脚本头必须包含 `@name`、`@namespace js-hub/<目录名>`、`@version`、`@author EFate`、`@license MIT`、`@updateURL`、`@downloadURL`。
+- 新架构图放在 `.archify/<脚本名>-architecture.svg`，所有引用使用相对路径。
+- 新增或改名后同步更新根 README、`index.html` 和脚本自己的文档。
+- 详细设计流程见 [`.skills/js-design-system/SKILL.md`](./.skills/js-design-system/SKILL.md)。
+
+---
+
+## Author
+
+**EFate**
