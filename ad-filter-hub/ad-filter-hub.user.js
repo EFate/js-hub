@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.4
+// @version      1.0.5
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
 // @license      MIT
@@ -26,7 +26,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.4';
+    var VERSION = '1.0.5';
     var STYLE_ID = 'afh-style';
     var MARK = 'data-afh-hidden';
 
@@ -103,6 +103,18 @@
         {
             id: 'qinav',
             hosts: ['qinav.com'],
+            selectors: ['iframe[srcdoc]'],
+            protect: ['iframe[src^="/embed/"]']
+        },
+        {
+            id: '91short',
+            hosts: ['91short.com'],
+            selectors: ['img.imgad33', 'img[data-id^="ad"]'],
+            protect: []
+        },
+        {
+            id: 'lozhy',
+            hosts: ['lozhy.top'],
             selectors: ['iframe[srcdoc]'],
             protect: ['iframe[src^="/embed/"]']
         },

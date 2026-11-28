@@ -3,7 +3,7 @@
 ## 自动化
 
 - `node --check ad-filter-hub/ad-filter-hub.user.js`：通过。
-- `node ad-filter-hub/test/test.js`：PASS 93 / FAIL 0。
+- `node ad-filter-hub/test/test.js`：PASS 98 / FAIL 0。
 - `node .skills/js-design-system/scripts/check_svg.js .archify/ad-filter-hub-architecture.svg`：通过，无文字溢出。
 
 ## Chrome DevTools 页面验证
@@ -59,3 +59,9 @@ Chrome DevTools 对已渲染页面逐站注入站点规则并统计可见节点�
 - 新增高覆盖外链媒体浮层识别：高层级、覆盖大面积视口、包含跨站图片或 iframe 的浮层按广告处理。
 - 含 `video`、播放器或播放 iframe 的容器继续受保护，只清理其中的广告子节点。
 - bxs.lozhy.top 本机仍返回 403，无法读取真实 DOM；该规则用于覆盖无法直接抓取的混合播放器广告结构。
+
+## 用户实测样本规则
+
+- cn8 广告样本：`img.lazy.imgad33[data-id="ad33"][data-cover*="dd.frcfwb.cn"]`，由 `img.imgad33` 与 `img[data-id^="ad"]` 前置隐藏。
+- lozhy 广告样本：无 src 的 `iframe[srcdoc]`，由 `lozhy.top` 子域规则隐藏；`/embed/` 播放 iframe 保留。
+- 对应的 jsdom 测试覆盖广告图命中、普通封面保留、srcdoc 广告 iframe 命中、embed 播放 iframe 保留。
