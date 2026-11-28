@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.5
+// @version      1.0.6
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
 // @license      MIT
@@ -26,7 +26,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.5';
+    var VERSION = '1.0.6';
     var STYLE_ID = 'afh-style';
     var MARK = 'data-afh-hidden';
 
@@ -46,7 +46,9 @@
         'iframe[src*="HereByAD"]',
         'iframe[id="HereByAD1"]',
         'iframe[src*="tsyndicate.com"]',
-        'iframe[src*="forkedspare.com"]'
+        'iframe[src*="forkedspare.com"]',
+        'img[class*="imgad"]',
+        'img[data-id^="ad"]'
     ];
 
     // L2：弱语义选择器只交给 JS 分类，前置 CSS 不隐藏，防止误伤正常内容。
@@ -103,19 +105,7 @@
         {
             id: 'qinav',
             hosts: ['qinav.com'],
-            selectors: ['iframe[srcdoc]'],
-            protect: ['iframe[src^="/embed/"]']
-        },
-        {
-            id: '91short',
-            hosts: ['91short.com'],
-            selectors: ['img.imgad33', 'img[data-id^="ad"]'],
-            protect: []
-        },
-        {
-            id: 'lozhy',
-            hosts: ['lozhy.top'],
-            selectors: ['iframe[srcdoc]'],
+            selectors: [],
             protect: ['iframe[src^="/embed/"]']
         },
         {
@@ -256,6 +246,30 @@
         return fixed && z >= 100 && /^广告\s*[×x]?$/i.test(label);
     }
 
+    function isIframeAd(el, env) {
+        if (!el || String(el.tagName || '').toLowerCase() !== 'iframe') return false;
+        const src = el.getAttribute && el.getAttribute('src') || '';
+        if (isAdUrl(src)) return true;
+        const srcdoc = el.getAttribute && el.getAttribute('srcdoc') || '';
+        if (!srcdoc) return false;
+        const lower = srcdoc.toLowerCase();
+        if (/(<video|m3u8|\.mp4|dplayer|videojs|jwplayer|hls|source\b|blob:)/i.test(lower)) return false;
+        if (/(clickadu|juicyads|tsyndicate|advert|adsbygoogle|window\.open|popup|popunder|sponsor|click\.php|target=["']_blank|href=["']?https?:\/\/)/i.test(lower)) return true;
+        if (env && typeof env.getComputedStyle === 'function' && el.getBoundingClientRect) {
+            const rect = el.getBoundingClientRect();
+            if (rect.height > 0 && rect.height <= 140) return true;
+        }
+        return false;
+    }
+
+    function isIframeContent(el) {
+        if (!el || String(el.tagName || '').toLowerCase() !== 'iframe') return false;
+        const src = el.getAttribute && el.getAttribute('src') || '';
+        if (/^\/embed\//i.test(src)) return true;
+        const srcdoc = el.getAttribute && el.getAttribute('srcdoc') || '';
+        return /(<video|m3u8|\.mp4|dplayer|videojs|jwplayer|hls|source\b|blob:)/i.test(srcdoc);
+    }
+
     function hasProtectedContent(el) {
         if (!el || typeof el.querySelector !== 'function') return false;
         try { return !!el.querySelector('video, .dplayer, .player, #player, [data-player], iframe[src^="/embed/"]'); }
@@ -376,6 +390,8 @@
         if (isAdUrl(el.getAttribute && el.getAttribute('src'))) return 'ad';
         if (isAdUrl(el.getAttribute && el.getAttribute('href'))) return 'ad';
         if (isProtectedContent(el)) return 'content';
+        if (isIframeAd(el, env)) return 'ad';
+        if (isIframeContent(el)) return 'content';
         if (isWideExternalImageAd(el, env)) return 'ad';
         if (isFloatingAdOverlay(el, env)) return 'ad';
         if (hasOverlayAdStyle(el, env)) return 'ad';
@@ -537,6 +553,8 @@
         matchesAny: matchesAny,
         isAdUrl: isAdUrl,
         isProtectedContent: isProtectedContent,
+        isIframeAd: isIframeAd,
+        isIframeContent: isIframeContent,
         hasProtectedContent: hasProtectedContent,
         allSelectors: allSelectors,
         collectElements: collectElements,
@@ -553,5 +571,8 @@
         mountWhenReady: mountWhenReady
     };
 });
+
+
+
 
 

@@ -1,5 +1,11 @@
 # 更新日志
 
+## v1.0.6（2026-11-28）
+
+移除 lozhy 下“所有 srcdoc iframe 都隐藏”的死规则。改为通用 iframe 内容识别：含 video/m3u8/mp4/dplayer/videojs/jwplayer/hls 的 srcdoc 保留；含广告域名、弹窗、点击跳转或外部 href 的 srcdoc 才隐藏。
+将 `imgad` 与 `data-id^="ad"` 提升为通用广告媒体规则，不再绑定单一站点。
+测试提升至 99 断言全绿。
+
 ## v1.0.5（2026-11-28）
 
 新增 cn8 精确规则：隐藏 `img.imgad33` 与 `data-id` 以 `ad` 开头的广告图。
