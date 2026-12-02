@@ -39,9 +39,9 @@ ok(SRC.includes('// @match        *://*/*'), '@match 全站');
 ok(!SRC.includes('// @noframes'), '覆盖子 frame');
 ok(SRC.includes('// @match        https://bxs.lozhy.top/*'), '显式匹配 bxs');
 ok(SRC.includes('// @match        https://cn8.91short.com/*'), '显式匹配 cn8');
-ok(SRC.includes("var VERSION = '1.0.9'"), 'VERSION 常量 1.0.0');
-ok(SRC.includes('// @version      1.0.9'), 'Meta 版本 1.0.0');
-eq(api.VERSION, '1.0.9', '导出 VERSION = 1.0.9');
+ok(SRC.includes("var VERSION = '1.0.10'"), 'VERSION 常量 1.0.10');
+ok(SRC.includes('// @version      1.0.10'), 'Meta 版本 1.0.10');
+eq(api.VERSION, '1.0.10', '导出 VERSION = 1.0.10');
 ok(!SRC.includes(':has('), '无 :has()');
 ok(!SRC.includes('setInterval('), '无 setInterval');
 ok(!SRC.includes('@require'), '零依赖');
@@ -110,16 +110,21 @@ ok(api.isAdUrl('//tsyndicate.com/iframes2/x.html'), '协议相对广告 URL 命�
 // ---------------------------------------------------------------------------
 group('CSS 输出');
 const cssGlobal = api.buildStyle('example.com');
-ok(cssGlobal.includes('article.ad-item'), '全局 CSS 包含 ad-item');
-ok(cssGlobal.includes('a[rel~="sponsored"]'), '全局 CSS 包含 sponsored');
+ok(!cssGlobal.includes('article.ad-item'), '容器规则 ad-item 不进前置 CSS');
+ok(!cssGlobal.includes('a[rel~="sponsored"]'), '链接容器规则 sponsored 不进前置 CSS');
+ok(!cssGlobal.includes('a[href*="/flink/url.php"]'), 'flink 链接容器不进前置 CSS');
+ok(cssGlobal.includes('.ad-placement'), '叶子广告位仍进前置 CSS');
+ok(cssGlobal.includes('img[data-id^="ad"]'), '广告图片资源仍进前置 CSS');
+ok(!/(^|\n)(html|body|main|#app|#root)(\{|:)/.test(cssGlobal), '页面根节点不进前置 CSS');
 ok(!cssGlobal.includes(':has('), 'CSS 无 :has');
 const cssLiz = api.buildStyle('liz04.com');
 ok(cssLiz.includes('.ad-configured'), '荔枝站点 CSS 包含 ad-configured');
 const cssQpv = api.buildStyle('qpv.yzfnb8.pics');
-ok(cssQpv.includes('a.btn-danger.btn-lg'), 'QPv 外链按钮规则进前置 CSS');
+ok(!cssQpv.includes('a.btn-danger.btn-lg'), 'QPv 外链按钮容器不进前置 CSS');
 ok(cssQpv.includes('img[src^="http"][src$=".gif"]'), 'QPv 外部 GIF 广告进前置 CSS');
-ok(cssQpv.includes('.ua220d.TypeB_u0d6fc'), 'QPv 手机广告容器进前置 CSS');
-ok(cssQpv.includes('a[href*="/000/flink/url.php"]'), 'QPv 广告占位锚点进前置 CSS');
+ok(!cssQpv.includes('.ua220d.TypeB_u0d6fc'), 'QPv 手机广告容器不进前置 CSS');
+ok(!cssQpv.includes('a[href*="/000/flink/url.php"]'), 'QPv 广告占位锚点不进前置 CSS');
+ok(!cssQpv.includes('.u702fe'), 'QPv 构建器容器不进前置 CSS');
 ok(!api.buildStyle('qinav.com').includes('iframe[srcdoc]'), '弱语义 srcdoc iframe 不进前置 CSS');
 ok(!api.buildStyle('rousewu.cc').includes('#banner'), '弱语义 #banner 不进前置 CSS');
 
@@ -196,7 +201,7 @@ if (!JSDOM) {
   const installed = api.install({ window: w, document: w.document, location: w.location, getComputedStyle: w.getComputedStyle.bind(w), MutationObserver: w.MutationObserver });
   eq(installed, true, 'install 返回 true');
   const style = w.document.getElementById('afh-style');
-  ok(style && style.textContent.includes('article.ad-item'), 'document-start 样式已注入');
+  ok(style && style.textContent.includes('.ad-placement'), 'document-start 样式已注入安全广告位规则');
 
   const ad = w.document.querySelector('.xqbj-component-ssp-float-icon');
   const normal = w.document.querySelector('.post-card');
@@ -311,6 +316,14 @@ group('cn8 与 lozhy 精确规则');
   eq(api.classify(d.getElementById('ad-frame'), 'lso.lozhy.top', env), 'ad', '带跳转链接的 srcdoc 广告 iframe 判为广告');
   eq(api.classify(d.getElementById('video-frame'), 'lso.lozhy.top', env), 'content', '含真实视频的 srcdoc iframe 保留');
   eq(api.classify(d.getElementById('player'), 'lso.lozhy.top', env), 'content', 'lozhy embed 播放 iframe 保留');
+  const appFrame = d.createElement('iframe');
+  appFrame.setAttribute('srcdoc', '<main><article>内容</article><nav>导航</nav></main>');
+  d.body.appendChild(appFrame);
+  eq(api.classify(appFrame, 'lso.lozhy.top', env), 'content', 'srcdoc 应用外壳 iframe 保留');
+  const linkFrame = d.createElement('iframe');
+  linkFrame.setAttribute('srcdoc', '<a href="/1">1</a><a href="/2">2</a><a href="/3">3</a>');
+  d.body.appendChild(linkFrame);
+  eq(api.classify(linkFrame, 'lso.lozhy.top', env), 'content', 'srcdoc 多链接内容 iframe 保留');
   const css = api.buildStyle('cn8.91short.com');
   ok(css.includes('img[class*="imgad"]'), '通用 imgad 规则进前置 CSS');
 }
@@ -357,6 +370,19 @@ group('页面根节点与大 iframe 防白屏');
   eq(api.classify(small, 'example.com', env), 'ad', '小 iframe 广告链接仍判广告');
   api.sweep(d, 'example.com', env);
   eq(app.getAttribute('data-afh-hidden'), null, 'sweep 不隐藏 app 根节点');
+}
+
+group('容器规则安全化');
+{
+  const dom = makeDom('<a id="wrapper" rel="sponsored" href="/000/flink/url.php?id=1"><main><video></video><span>内容</span></main></a><a id="section-wrapper" rel="sponsored" href="/000/flink/url.php?id=2"><section><h2>正文标题</h2><p>正文内容必须保留。</p></section></a><article id="ad-only" class="ad-item">广告</article>');
+  const d = dom.window.document;
+  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
+  eq(api.classify(d.getElementById('wrapper'), 'example.com', env), 'content', '赞助链接包裹的内容根不判广告');
+  eq(api.classify(d.getElementById('section-wrapper'), 'example.com', env), 'content', '赞助链接包裹的 section 内容不判广告');
+  api.sweep(d, 'example.com', env);
+  eq(d.getElementById('wrapper').getAttribute('data-afh-hidden'), null, '赞助链接包裹的内容根保留');
+  eq(d.getElementById('section-wrapper').getAttribute('data-afh-hidden'), null, '赞助链接包裹的 section 保留');
+  eq(d.getElementById('ad-only').getAttribute('data-afh-hidden'), '1', '纯广告容器仍由 JS 隐藏');
 }
 
 group('QPv 桌面与手机广告');

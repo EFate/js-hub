@@ -190,6 +190,7 @@ async function main() {
 		document.querySelector(".nd-entry").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 		const panel = document.getElementById("nd-panel");
 		assert.ok(panel && panel.classList.contains("nd-open"), "点击入口后面板应打开");
+		assert.strictEqual(panel.getAttribute("aria-hidden"), "false", "打开后应进入可访问树");
 	});
 
 	console.log("\n[面板与扫描]");
@@ -417,6 +418,7 @@ async function main() {
 	t("关闭按钮收起面板但保留容器", () => {
 		scope.querySelector('[data-act="close"]').dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 		assert.ok(!panel.classList.contains("nd-open"), "面板应关闭");
+		assert.strictEqual(panel.getAttribute("aria-hidden"), "true", "关闭后应移出可访问树");
 		assert.ok(document.getElementById("nd-scope"), "容器保留以便复开");
 	});
 
@@ -537,7 +539,7 @@ async function main() {
 		assert.ok(/access_token=SHARETOK1a/.test(hit.url), "分享页 dlink 也必须带 access_token（否则 31326），实际：" + hit.url);
 		// 回归 31326：百度开放平台直链**不得**随行页面 Referer / Cookie。
 		// 带了会被当成网页端会话去校验，与 access_token 口径冲突 → 31326 未授权。
-		// 参考实现下载百度直链时显式传 { Origin: "", Referer: "" }。
+		// 下载请求头保持开放平台口径，避免混入网页端会话字段。
 		assert.strictEqual(hit.headers.Referer, undefined, "百度直链不应带页面 Referer（否则 31326）");
 		assert.strictEqual(hit.headers.Cookie, undefined, "百度直链不应带页面 Cookie（否则 31326）");
 	});

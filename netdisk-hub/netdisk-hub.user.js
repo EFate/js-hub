@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         网盘直链下载助手
 // @namespace    js-hub/netdisk-hub
-// @version      1.5.15
-// @description  百度网盘 / 夸克网盘 / UC 网盘直链获取与下载调度工具：勾选文件自动换取直链，支持 API 下载（直接下载 / 复制直链 / 推送 IDM）与 Aria2 下载（RPC 推送 / 命令行生成）双通道，配置极简、开箱即用。
+// @version      1.5.16
+// @description  百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链获取与下载调度工具：勾选文件自动换取直链，支持 API 下载（直接下载 / 复制直链 / 推送 IDM）与 Aria2 下载（RPC 推送 / 命令行生成）双通道，配置极简、开箱即用。
 // @author       EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/netdisk-hub/netdisk-hub.user.js
@@ -12,6 +12,19 @@
 // @match        *://pan.quark.cn/*
 // @match        *://drive.uc.cn/*
 // @match        *://openapi.baidu.com/*
+// @match        *://www.aliyundrive.com/*
+// @match        *://www.alipan.com/*
+// @match        *://yun.139.com/*
+// @match        *://caiyun.139.com/*
+// @match        *://cloud.189.cn/web/*
+// @match        *://pan.xunlei.com/*
+// @match        *://www.guangyapan.com/*
+// @match        *://*.123pan.com/*
+// @match        *://*.123pan.cn/*
+// @match        *://*.123684.com/*
+// @match        *://*.123865.com/*
+// @match        *://*.123952.com/*
+// @match        *://*.123912.com/*
 // @connect      *
 // @connect      localhost
 // @connect      127.0.0.1
@@ -28,16 +41,15 @@
 // ==/UserScript==
 
 /**
- * 网盘直链下载助手 · 百度网盘 / 夸克网盘 / UC 网盘
+ * 网盘直链下载助手 · 九家网盘统一换链与下载调度
  *
  * 设计要点：
- * 1. 只做三家网盘，都把识别与换链做完整：**百度**（分享页签名换链 + 网盘内页静默授权
- *    换链）、**夸克**与 **UC**（列表页与分享页均直接换链，两家协议一致、接入信息各一套）。
- *    三家都不存在「识别得到、拿不到直链」的中间态。
+ * 1. 覆盖九家网盘，识别与换链都走各自页面状态与接口：百度、阿里云、移动云、
+ *    天翼、迅雷、光鸭、夸克、UC、123；文件夹统一剔除，避免无意义的取链请求。
  * 2. 文件识别**读页面框架状态**，不扫 DOM。网盘是 SPA，「有哪些文件」「勾选了哪些」
  *    都存放在 React / Vue 的内部状态里；从文件列表容器反查框架实例即可读出勾选项，
  *    再调网盘接口换成直链。文件夹换不出直链，会单独标出并从请求里剔除。
- * 3. **不拦截网络、不包装原生 API**。三家都有自动换链，靠 hook 页面请求「捡漏」
+ * 3. **不拦截网络、不包装原生 API**。各网盘都有自动换链，靠 hook 页面请求「捡漏」
  *    没有收益，反而会把网盘自己的资源（客户端安装包之类）误当可下载文件收进来。
  *    因此脚本只做「换链」这一件事：您勾选什么，列表里就只有什么。
  * 4. 入口**注入宿主工具栏**，不做悬浮器件。等容器渲染出来再把按钮挂进去，与宿主原生
@@ -51,7 +63,7 @@
 (function () {
 	"use strict";
 
-	const VERSION = "1.5.15";
+	const VERSION = "1.5.16";
 	const KEY = {
 		aria: "nd.aria",
 		opt: "nd.opt",
@@ -91,6 +103,55 @@
 				if (typeof Buffer !== "undefined") return Buffer.from(s, "utf8").toString("base64");
 			} catch (e) { /* 忽略 */ }
 			return "";
+		},
+
+		/** URL 安全的 Base64 解码（123 云盘下载参数用） */
+		unb64(str) {
+			try {
+				const s = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+				const padded = s + "=".repeat((4 - s.length % 4) % 4);
+				if (typeof atob === "function") {
+					const bin = atob(padded);
+					try { return decodeURIComponent(escape(bin)); } catch (e) { return bin; }
+				}
+				if (typeof Buffer !== "undefined") return Buffer.from(padded, "base64").toString("utf8");
+			} catch (e) { /* 忽略 */ }
+			return "";
+		},
+
+		/** MD5（移动云 / 天翼签名用；零依赖实现） */
+		md5(input) {
+			const str = unescape(encodeURIComponent(String(input === undefined || input === null ? "" : input)));
+			const bytes = [];
+			for (let i = 0; i < str.length; i++) bytes.push(str.charCodeAt(i));
+			const bitLen = bytes.length * 8;
+			bytes.push(0x80);
+			while (bytes.length % 64 !== 56) bytes.push(0);
+			const lo = bitLen >>> 0;
+			const hi = Math.floor(bitLen / 0x100000000) >>> 0;
+			bytes.push(lo & 255, (lo >>> 8) & 255, (lo >>> 16) & 255, (lo >>> 24) & 255);
+			bytes.push(hi & 255, (hi >>> 8) & 255, (hi >>> 16) & 255, (hi >>> 24) & 255);
+			const S = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+			const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 0x100000000) >>> 0);
+			const rol = (x, n) => ((x << n) | (x >>> (32 - n))) >>> 0;
+			let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+			for (let off = 0; off < bytes.length; off += 64) {
+				const M = new Array(16);
+				for (let j = 0; j < 16; j++) M[j] = (bytes[off + j * 4] | (bytes[off + j * 4 + 1] << 8) | (bytes[off + j * 4 + 2] << 16) | (bytes[off + j * 4 + 3] << 24)) >>> 0;
+				let A = a0, B = b0, C = c0, D = d0;
+				for (let i = 0; i < 64; i++) {
+					let F, g;
+					if (i < 16) { F = (B & C) | ((~B) & D); g = i; }
+					else if (i < 32) { F = (D & B) | ((~D) & C); g = (5 * i + 1) % 16; }
+					else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+					else { F = C ^ (B | (~D)); g = (7 * i) % 16; }
+					const sum = (A + F + K[i] + M[g]) >>> 0;
+					const tmp = D; D = C; C = B; B = (B + rol(sum, S[i])) >>> 0; A = tmp;
+				}
+				a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+			}
+			const hexLE = (n) => [0, 8, 16, 24].map((sh) => ((n >>> sh) & 255).toString(16).padStart(2, "0")).join("");
+			return hexLE(a0) + hexLE(b0) + hexLE(c0) + hexLE(d0);
 		},
 
 		/** 取扩展名（大写，无扩展名返回空串） */
@@ -248,7 +309,7 @@
 				: (typeof GM !== "undefined" && GM && util.isFn(GM.xmlHttpRequest) ? GM.xmlHttpRequest.bind(GM) : null);
 			if (!gm) throw new Error("当前脚本管理器不提供 GM_xmlhttpRequest，无法发起跨域请求。");
 			// withCredentials: 跨域随行登录 Cookie。**换链接口**（如百度 filemetas）
-			// 需借此确认令牌对应账号的登录态，参考实现同样开启。
+			// 需借此确认令牌对应账号的登录态。
 			// ⚠️ 注意区分：这里是「取链请求」，必须带 Cookie；
 			// 而百度**直链的下载请求**恰恰相反 —— 不能带 Cookie/Referer（见 downloadHeaders）。
 			return gm(Object.assign({ timeout: 30000, withCredentials: true }, opt));
@@ -361,7 +422,7 @@
 		/**
 		 * 追踪 30x 拿最终 URL。百度 OAuth 的令牌藏在重定向链末端：
 		 * authorize → login → login_success#access_token=...，一次 XHR 只拿到中间跳转，
-		 * 必须顺着 30x 逐跳递归（参考实现 getFinal 同款做法）。
+		 * 必须顺着 30x 逐跳递归。
 		 * 最多 6 跳，防止重定向环把请求拖死。
 		 */
 		async getFinal(url, headers, depth) {
@@ -667,6 +728,361 @@
 		}
 	});
 
+	const aliyunProvider = () => ({
+		id: "aliyun",
+		name: "阿里云盘",
+		match: /(^|\.)(aliyundrive|alipan)\.com$/i,
+		pages: { home: /^\/drive/, share: /^\/(s|share)\// },
+		mount: {
+			home: ['[class^="header--"]>[class^="actions--"]'],
+			share: ['[class^="banner--"]>[class^="right--"]']
+		},
+		header: {},
+		credential: "referer",
+		hint: "阿里云盘：请在列表视图中勾选文件后获取直链；网格视图请先切换到列表视图。",
+		collect() {
+			if (document.querySelector('[class^="node-list-grid-view--"]')) {
+				throw new Error("请先切换到列表视图，再勾选文件获取直链。");
+			}
+			const dom = document.querySelector('[class^="node-list-table-view--"]');
+			const props = pageState.propsOf(pageState.findReact(dom)) || {};
+			const files = props.dataSource || [];
+			const keys = String(props.selectedKeys || "").split(",");
+			return files.filter((f) => keys.indexOf(f.fileId) >= 0).map((f) => ({
+				fid: f.fileId,
+				fileId: f.fileId,
+				driveId: f.driveId,
+				name: f.name,
+				size: f.size,
+				dir: f.type === "folder",
+				url: f.url || ""
+			}));
+		},
+		async resolve(files) {
+			const token = providerApi.aliyunSession();
+			if (!token || !token.access_token) throw new Error("请先登录阿里云盘并刷新页面，再获取直链。");
+			const headers = {
+				"Content-Type": "application/json",
+				"Authorization": (token.token_type || "Bearer") + " " + token.access_token,
+				"X-Canary": "client=windows,app=adrive,version=v6.0.0"
+			};
+			const list = files.filter((f) => !f.dir);
+			const out = [];
+			for (let i = 0; i < list.length; i += 5) {
+				const batch = list.slice(i, i + 5);
+				await Promise.all(batch.map(async (item) => {
+					let url = item.url;
+					if (!url) {
+						const res = await net.postJson("https://api.aliyundrive.com/v2/file/get_download_url", { drive_id: item.driveId, file_id: item.fileId }, headers);
+						if (res && res.code === "AccessTokenInvalid") throw new Error("阿里云盘登录状态已过期，请刷新页面后重试。");
+						url = res && (res.url || res.download_url);
+					}
+					if (!url) throw new Error("阿里云盘未返回有效直链，请刷新后重试。");
+					out.push({ url, name: item.name, size: item.size, headers: providerApi.downloadHeaders(this) });
+				}));
+				if (i + 5 < list.length) await util.sleep(300);
+			}
+			return out;
+		}
+	});
+
+	const mcloudProvider = () => ({
+		id: "mcloud",
+		name: "中国移动云盘",
+		match: /(^|\.)(yun|caiyun)\.139\.com$/i,
+		pages: { home: /^\/w/, share: /^(\/link|.*shareweb)/ },
+		mount: { home: [".top_button"], share: [".top-btns"] },
+		header: {},
+		hint: "中国移动云盘：请在“我的文件”列表勾选文件后获取直链；分享页请先转存到我的文件。",
+		collect() {
+			try {
+				const fromShare = document.querySelector(".main_file_list") && document.querySelector(".main_file_list").__vue__;
+				if (fromShare && Array.isArray(fromShare.selectList)) return fromShare.selectList.map((v) => v.item);
+				const vue = document.querySelector(".home-page") && document.querySelector(".home-page").__vue__;
+				if (!vue) return [];
+				const files = vue._computedWatchers.fileList.value || [];
+				const dirs = vue._computedWatchers.dirList.value || [];
+				const fileIndexes = vue.selectedFile || [];
+				const dirIndexes = vue.selectedDir || [];
+				return files.filter((v, i) => fileIndexes.includes(i)).concat(dirs.filter((v, i) => dirIndexes.includes(i)));
+			} catch (e) { return []; }
+		},
+		async resolve(files, page) {
+			if (page !== "home") throw new Error("中国移动云盘分享页请先转存到我的文件，再从文件列表获取直链。");
+			const auth = providerApi.cookieValue("authorization");
+			if (!auth) throw new Error("请先登录中国移动云盘并刷新页面，再获取直链。");
+			const list = files.filter((f) => !f.dir && f.contentID && f.contentName);
+			const out = [];
+			for (let i = 0; i < list.length; i += 5) {
+				const batch = list.slice(i, i + 5);
+				await Promise.all(batch.map(async (item) => {
+					const body = { fileId: item.contentID };
+					const time = new Date(Date.now() + 8 * 3600 * 1000).toJSON().slice(0, 19).replace("T", " ");
+					const key = providerApi.randomString(16);
+					const headers = {
+						"Authorization": auth,
+						"Caller": "web",
+						"Content-Type": "application/json;charset=UTF-8",
+						"CMS-DEVICE": "default",
+						"Mcloud-Channel": "1000101",
+						"Mcloud-Client": "10701",
+						"Mcloud-Sign": time + "," + key + "," + providerApi.mcloudSign(body, time, key),
+						"Mcloud-Version": "7.14.2",
+						"X-DeviceInfo": "||9|7.17.0|edge||||windows 10||zh-CN|||",
+						"X-Huawei-ChannelSrc": "10000034",
+						"X-Inner-Ntwk": "2",
+						"X-M4C-Caller": "PC",
+						"X-M4C-Src": "10002",
+						"X-SvcType": "1",
+						"X-Yun-Api-Version": "v1",
+						"X-Yun-App-Channel": "10000034",
+						"X-Yun-Channel-Source": "10000034",
+						"X-Yun-Client-Info": "||9|7.17.0|edge||||windows 10||zh-CN|||||",
+						"X-Yun-Module-Type": "100",
+						"X-Yun-Svc-Type": "1",
+						"X-Yun-Url-Type": "3"
+					};
+					const res = await net.postJson("https://personal-kd-njs.yun.139.com/hcy/file/getDownloadUrl", body, headers);
+					if (!res || !res.success || !res.data || !res.data.url) throw new Error("中国移动云盘未返回有效直链，请刷新后重试。");
+					out.push({ url: res.data.url, name: item.contentName, size: item.contentSize, headers: providerApi.downloadHeaders(this) });
+				}));
+				if (i + 5 < list.length) await util.sleep(300);
+			}
+			return out;
+		}
+	});
+
+	const tcloudProvider = () => ({
+		id: "tcloud",
+		name: "天翼云盘",
+		match: /(^|\.)cloud\.189\.cn$/i,
+		pages: { home: /^\/web\/main/, share: /^\/web\/share/ },
+		mount: { home: ['[class*="FileHead_file-head-left"]'], share: [".nav-opea"] },
+		header: {},
+		hint: "天翼云盘：请在文件列表勾选文件后获取直链；登录态异常时刷新页面重试。",
+		collect() {
+			try {
+				const list = document.querySelector(".c-file-list") && document.querySelector(".c-file-list").__vue__;
+				if (list && Array.isArray(list.selectedList)) return list.selectedList;
+				const detail = document.querySelector(".info-detail") && document.querySelector(".info-detail").__vue__;
+				return detail && detail.fileDetail ? [detail.fileDetail] : [];
+			} catch (e) { return []; }
+		},
+		async resolve(files) {
+			const token = await providerApi.tcloudSession();
+			const list = files.filter((f) => !f.dir && f.fileId);
+			const out = [];
+			for (let i = 0; i < list.length; i += 5) {
+				const batch = list.slice(i, i + 5);
+				await Promise.all(batch.map(async (item) => {
+					const time = Date.now();
+					let url = "https://api.cloud.189.cn/open/file/getFileDownloadUrl.action?fileId=" + encodeURIComponent(item.fileId);
+					let sign = "AccessToken=" + token + "&Timestamp=" + time;
+					const shareId = item.shareId || ((location.pathname.match(/\/web\/share\/([^/?#]+)/) || [])[1] || "");
+					if (shareId) {
+						url += "&dt=1&shareId=" + encodeURIComponent(shareId);
+						sign += "&dt=1";
+					}
+					sign += "&fileId=" + item.fileId;
+					if (shareId) sign += "&shareId=" + shareId;
+					const headers = {
+						"Accept": "application/json;charset=UTF-8",
+						"Sign-Type": "1",
+						"Accesstoken": token,
+						"Timestamp": String(time),
+						"Signature": util.md5(sign)
+					};
+					const raw = await net.text(url, headers);
+					let res = null;
+					try { res = JSON.parse(raw.responseText); } catch (e) { res = null; }
+					if (!res || String(res.res_code) !== "0" || !res.fileDownloadUrl) {
+						throw new Error("天翼云盘未返回有效直链" + (res && (res.errorcode || res.res_code) ? "（" + (res.errorcode || res.res_code) + "）" : "") + "。");
+					}
+					out.push({ url: res.fileDownloadUrl, name: item.fileName, size: item.size, headers: providerApi.downloadHeaders(this) });
+				}));
+				if (i + 5 < list.length) await util.sleep(300);
+			}
+			return out;
+		}
+	});
+
+	const xunleiProvider = () => ({
+		id: "xunlei",
+		name: "迅雷云盘",
+		match: /(^|\.)pan\.xunlei\.com$/i,
+		pages: { home: /^\/$/, share: /^\/(s|share)\// },
+		mount: { home: ['[class*="FileMenu__menus--"]', '[class*="FileMenu__menu--"]'], share: ['[class^="Share__batchActionBox--"]'] },
+		header: {},
+		hint: "迅雷云盘：请在文件列表勾选文件后获取直链；分享页暂只提供页面入口与菜单兜底。",
+		collect() {
+			const out = [];
+			try {
+				const doms = document.querySelectorAll('[class*="SourceListItem__item--"]');
+				doms.forEach((dom) => {
+					const vue = dom.__vue__ || pageState.findVue(dom);
+					if (vue && vue.info && Array.isArray(vue.selected) && vue.selected.includes(vue.info.id)) out.push(vue.info);
+				});
+			} catch (e) { /* 忽略 */ }
+			return out.map((item) => ({
+				fid: item.id,
+				id: item.id,
+				name: item.name,
+				size: item.size,
+				dir: item.kind === "drive#folder",
+				downloadUrl: item.downloadUrl || ""
+			}));
+		},
+		async resolve(files, page) {
+			if (page !== "home") throw new Error("迅雷云盘分享页请先保存到我的云盘，再从文件列表获取直链。");
+			const session = providerApi.xunleiSession();
+			if (!session.credentials || !session.credentials.access_token) throw new Error("请先登录迅雷云盘并刷新页面，再获取直链。");
+			const list = files.filter((f) => !f.dir && f.id);
+			const out = [];
+			for (let i = 0; i < list.length; i += 5) {
+				const batch = list.slice(i, i + 5);
+				await Promise.all(batch.map(async (item) => {
+					let url = item.downloadUrl;
+					if (!url) {
+						const raw = await net.text("https://api-pan.xunlei.com/drive/v1/files/" + encodeURIComponent(item.id), providerApi.sessionHeaders(session));
+						let res = null;
+						try { res = JSON.parse(raw.responseText); } catch (e) { res = null; }
+						if (res && res.web_content_link) url = res.web_content_link;
+						else if (res && res.error_code == 9) throw new Error("迅雷云盘页面验证已过期，请刷新页面后重试。");
+						else throw new Error("迅雷云盘未返回有效直链" + (res && res.error_description ? "：" + res.error_description : "。"));
+					}
+					out.push({ url, name: item.name, size: item.size, headers: providerApi.downloadHeaders(this) });
+				}));
+				if (i + 5 < list.length) await util.sleep(300);
+			}
+			return out;
+		}
+	});
+
+	const guangyaProvider = () => ({
+		id: "guangya",
+		name: "光鸭云盘",
+		match: /(^|\.)guangyapan\.com$/i,
+		pages: { home: /^\/$/, share: /^\/(s|share)\// },
+		mount: { home: [".swangpan-file-list__root"], share: [".swangpan-file-list__root"] },
+		header: {},
+		hint: "光鸭云盘：请在文件列表勾选文件后获取直链；分享页需要先填入提取码。",
+		collect() {
+			try {
+				const dom = document.querySelector('.swangpan-file-list__root[data-ui="file-list"]');
+				const props = pageState.propsOf(pageState.findReact(dom)) || {};
+				const items = props.model && props.model.items || [];
+				return items.filter((v) => v.selected).map((v) => v.record).filter(Boolean).map((item) => ({
+					fid: item.fileId,
+					fileId: item.fileId,
+					name: item.fileName,
+					size: item.fileSize,
+					dir: item.resType == 2
+				}));
+			} catch (e) { return []; }
+		},
+		async resolve(files, page) {
+			const session = providerApi.guangyaSession();
+			if (!session.credentials || !session.credentials.access_token) throw new Error("请先登录光鸭云盘并刷新页面，再获取直链。");
+			const list = files.filter((f) => !f.dir && f.fileId);
+			if (!list.length) return [];
+			let shareToken = "";
+			if (page === "share") {
+				const shareId = (location.pathname.match(/\/s\/([^/?#]+)/) || [])[1] || "";
+				const code = new URLSearchParams(location.search).get("code") || (document.querySelector('input.ant-input[type="text"]') && document.querySelector('input.ant-input[type="text"]').value) || "";
+				const res = await net.postJson("https://api.guangyapan.com/nd.bizuserres.s/v1/get_share_access_token", { shareId, code }, providerApi.sessionHeaders(session));
+				shareToken = res && res.data && res.data.accessToken || "";
+				if (!shareToken) throw new Error("光鸭云盘分享令牌获取失败，请检查提取码后重试。");
+			}
+			const out = [];
+			for (let i = 0; i < list.length; i += 5) {
+				const batch = list.slice(i, i + 5);
+				await Promise.all(batch.map(async (item) => {
+					const endpoint = shareToken ? "https://api.guangyapan.com/nd.bizuserres.s/v1/get_share_download_url" : "https://api.guangyapan.com/nd.bizuserres.s/v1/get_res_download_url";
+					const body = shareToken ? { fileId: item.fileId, accessToken: shareToken } : { fileId: item.fileId };
+					const res = await net.postJson(endpoint, body, providerApi.sessionHeaders(session));
+					const url = res && res.data && (res.data.signedURL || res.data.downloadUrl);
+					if (!url) throw new Error("光鸭云盘未返回有效直链" + (res && res.msg ? "：" + res.msg : "。"));
+					out.push({ url, name: item.name, size: item.size, headers: providerApi.downloadHeaders(this) });
+				}));
+				if (i + 5 < list.length) await util.sleep(300);
+			}
+			return out;
+		}
+	});
+
+	const pan123Provider = () => ({
+		id: "123pan",
+		name: "123 云盘",
+		match: /(^|\.)(123pan\.com|123pan\.cn|123684\.com|123865\.com|123952\.com|123912\.com)$/i,
+		pages: { home: /^\/$/, share: /^\/(s|123pan)\// },
+		mount: { home: [".home-operator .home-operator-button-group"], share: [".content .content-header-container-wrap .rightInfo", ".single-file-sharing-container-content-file-operate"] },
+		header: {},
+		ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) 123pan/3.2.3 Chrome/108.0.5359.215 Electron/22.3.27 Safari/537.36 WebView/1.0",
+		hint: "123 云盘：请在文件列表勾选文件后获取直链；分享页会自动读取当前分享标识。",
+		collect() {
+			try {
+				const dom = document.querySelector(".ant-table-wrapper, .tiled-list, .file-list, .single-file-sharing-container-content, .custom-table-wrapper, [class^=\"mfy_h-table-module__shell__\"]");
+				const props = pageState.propsOf(pageState.findReact(dom)) || {};
+				const files = props.dataSource || props.loadedFileList || props.files || [];
+				const selected = props.rowSelection && props.rowSelection.selectedRowKeys || [];
+				const out = files.filter((v) => v && (v.checked === true || selected.includes(v.FileId))).slice();
+				if (props.file && props.file.S3KeyFlag) out.push(props.file);
+				return out.map((item) => ({
+					fid: item.FileId,
+					fileId: item.FileId,
+					name: item.FileName,
+					size: item.Size,
+					dir: item.Type !== 0,
+					raw: item
+				}));
+			} catch (e) { return []; }
+		},
+		async resolve(files, page) {
+			const session = providerApi.pan123Session();
+			if (!session.token) throw new Error("请先登录 123 云盘并刷新页面，再获取直链。");
+			const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) 123pan/3.2.3 Chrome/108.0.5359.215 Electron/22.3.27 Safari/537.36 WebView/1.0";
+			const baseHeaders = {
+				"Accept": "application/json, text/plain, */*",
+				"Content-Type": "application/json; charset=UTF-8",
+				"Authorization": "Bearer " + session.token,
+				"User-Agent": ua,
+				"Sec-Ch-Ua": '"Not?A_Brand";v="8", "Chromium";v="108"',
+				"Platform": "web",
+				"Platform_os": "123pan/v323(Windows10.0.26200)",
+				"App-Version": "323",
+				"LoginUuid": session.uuid || "",
+				"Devicename": "",
+				"Mac-Addr": ""
+			};
+			const shareKey = page === "share" ? (location.pathname.split("/").filter(Boolean)[1] || "") : "";
+			const list = files.filter((f) => !f.dir && f.fileId);
+			const out = [];
+			for (let i = 0; i < list.length; i += 5) {
+				const batch = list.slice(i, i + 5);
+				await Promise.all(batch.map(async (item) => {
+					const endpoint = page === "share" ? "https://api.123pan.cn/api/v2/share/download/info" : "https://api.123pan.cn/api/v2/file/download_info";
+					const body = page === "share"
+						? { ShareKey: shareKey, FileID: item.fileId, S3keyFlag: item.raw && item.raw.S3KeyFlag, Size: item.size, Etag: item.raw && item.raw.Etag }
+						: { driveId: 0, etag: item.raw && item.raw.Etag, fileId: item.fileId, s3keyFlag: item.raw && item.raw.S3KeyFlag, type: item.raw && item.raw.Type, fileName: item.name, size: item.size };
+					const res = await net.postJson(endpoint, body, baseHeaders);
+					if (res && res.code == 5112) throw new Error("请先登录 123 云盘后再获取直链。");
+					if (res && res.code == 5113) throw new Error("123 云盘本月免费流量不足，请开通会员后重试。");
+					const data = res && res.data || {};
+					const dispatch = data.dispatchList && data.dispatchList[0];
+					if (!dispatch || !data.downloadPath) throw new Error("123 云盘未返回有效直链。");
+					let url = (dispatch.prefix || "") + data.downloadPath;
+					try {
+						const params = new URL(url).searchParams.get("params");
+						if (params) url = util.unb64(params) || url;
+					} catch (e) { /* 保留原地址 */ }
+					out.push({ url, name: item.name, size: item.size, headers: providerApi.downloadHeaders(this) });
+				}));
+				if (i + 5 < list.length) await util.sleep(300);
+			}
+			return out;
+		}
+	});
+
 	const providers = [
 		{
 			id: "baidu",
@@ -753,7 +1169,13 @@
 			endpoint: "https://pc-api.uc.cn/1/clouddrive/file/download?entry=ft&fr=pc&pr=UCBrowser",
 			ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) uc-cloud-drive/2.5.20 Chrome/100.0.4896.160 Electron/18.3.5.4-b478491100 Safari/537.36 Channel/pckk_other_ch",
 			shareMount: [".file-info-share-buttom"]
-		})
+		}),
+		aliyunProvider(),
+		mcloudProvider(),
+		tcloudProvider(),
+		xunleiProvider(),
+		guangyaProvider(),
+		pan123Provider()
 	];
 
 	const providerApi = {
@@ -775,8 +1197,109 @@
 			return null;
 		},
 
+		storageJSON(key) {
+			try {
+				const raw = localStorage.getItem(key);
+				if (raw === null) return null;
+				try { return JSON.parse(raw); } catch (e) { return raw; }
+			} catch (e) { return null; }
+		},
+
+		findStorage(prefix) {
+			try {
+				for (let i = 0; i < localStorage.length; i++) {
+					const key = localStorage.key(i);
+					if (!key || key.indexOf(prefix) !== 0) continue;
+					const value = this.storageJSON(key);
+					if (value !== null && value !== undefined) return { key, value };
+				}
+			} catch (e) { /* 忽略 */ }
+			return null;
+		},
+
+		cookieValue(name) {
+			try {
+				const needle = name + "=";
+				const parts = document.cookie.split(";");
+				for (let i = 0; i < parts.length; i++) {
+					const item = parts[i].trim();
+					if (item.indexOf(needle) === 0) return item.slice(needle.length);
+				}
+			} catch (e) { /* 忽略 */ }
+			return "";
+		},
+
+		randomString(len) {
+			const chars = "ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678";
+			let out = "";
+			for (let i = 0; i < (len || 16); i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+			return out;
+		},
+
+		aliyunSession() {
+			const token = this.storageJSON("token");
+			return token && typeof token === "object" ? token : null;
+		},
+
+		xunleiSession() {
+			const creds = this.findStorage("credentials_");
+			const cap = this.findStorage("captcha_");
+			const rawDevice = this.storageJSON("deviceid");
+			const deviceText = typeof rawDevice === "string" ? rawDevice : JSON.stringify(rawDevice || "");
+			const deviceid = (deviceText.match(/[A-Za-z0-9]{32}/) || [""])[0];
+			return {
+				credentials: creds ? creds.value : {},
+				captcha: cap ? cap.value : {},
+				deviceid
+			};
+		},
+
+		guangyaSession() {
+			return this.xunleiSession();
+		},
+
+		async tcloudSession() {
+			const stored = this.storageJSON("accessToken");
+			if (typeof stored === "string" && stored) return stored;
+			if (stored && typeof stored === "object") {
+				const value = stored.accessToken || stored.token || stored.access_token;
+				if (value) return value;
+			}
+			const finalUrl = await net.getFinal("https://api.cloud.189.cn/open/oauth2/ssoH5.action", undefined, 3);
+			const match = String(finalUrl || "").match(/accessToken=([^&#]+)/);
+			if (!match) throw new Error("天翼云盘登录态获取失败，请先登录网盘后刷新页面。");
+			try { localStorage.setItem("accessToken", decodeURIComponent(match[1])); } catch (e) { /* 忽略 */ }
+			return decodeURIComponent(match[1]);
+		},
+
+		pan123Session() {
+			const tokenRaw = this.storageJSON("authorToken");
+			const uuidRaw = this.storageJSON("LoginUuid");
+			const token = typeof tokenRaw === "string" ? tokenRaw : (tokenRaw && (tokenRaw.token || tokenRaw.access_token) || "");
+			const uuid = typeof uuidRaw === "string" ? uuidRaw : "";
+			return { token, uuid };
+		},
+
+		sessionHeaders(session) {
+			const creds = session && session.credentials || {};
+			const cap = session && session.captcha || {};
+			return {
+				"Authorization": (creds.token_type || "Bearer") + " " + (creds.access_token || ""),
+				"Content-Type": "application/json",
+				"X-Captcha-Token": cap.captcha_token || cap.token || "",
+				"X-Device-Id": session && session.deviceid || ""
+			};
+		},
+
+		mcloudSign(body, time, key) {
+			const normalized = encodeURIComponent(JSON.stringify(body || {}).replace(/\s*/g, ""));
+			const sorted = normalized.split("").sort().join("");
+			const first = util.md5(util.b64(sorted));
+			const second = util.md5(time + ":" + key);
+			return util.md5(first + second).toUpperCase();
+		},
 		/**
-		 * 判定一个文件项是否为文件夹。两家的字段名不同：
+		 * 判定一个文件项是否为文件夹。各网盘的字段名不同：
 		 * 夸克用 `file`（**false 表示文件夹**，页面里根本没有 dir 字段），百度用 `isdir`。
 		 * 早年只判 `dir`，在夸克上恒为 false，于是文件夹被当成文件送进换链接口，
 		 * 一条直链也换不回来 —— 这里统一收敛。
@@ -786,6 +1309,11 @@
 			if (typeof it.file === "boolean") return !it.file;       // 夸克：file=false 即文件夹
 			if (typeof it.isdir === "boolean") return it.isdir;      // 百度
 			if (typeof it.dir === "boolean") return it.dir;           // 通用兜底
+			if (it.type === "folder") return true;                    // 阿里云
+			if (it.isFolder === true) return true;                    // 天翼
+			if (it.kind === "drive#folder") return true;              // 迅雷
+			if (it.resType === 2) return true;                         // 光鸭
+			if (typeof it.Type === "number") return it.Type !== 0;     // 123
 			return false;
 		},
 
@@ -798,8 +1326,8 @@
 		 * 开放平台（xpan）直链校验的是 UA + access_token 这一对，
 		 * 一旦随行 pan.baidu.com 的 Referer 与登录 Cookie，服务器会把它当成
 		 * 「网页端会话」去校验，与开放平台令牌口径冲突，直接回 31326 未授权。
-		 * 参考实现下载百度直链时显式传 `{ Origin: "", Referer: "" }`（UA 仍是
-		 * pan.baidu.com），正是这个原因。所以 credential 只对夸克 / UC 生效。
+		 * 百度直链必须显式清空 Origin / Referer，只保留 UA 与 access_token；
+		 * 因此 credential 只对需要页面 Referer/Cookie 的网盘生效。
 		 */
 		downloadHeaders(provider) {
 			const p = provider || providerApi.current();
@@ -811,15 +1339,20 @@
 				}
 			}
 			if (p.ua) out["User-Agent"] = p.ua;
-			if (!p.credential) return out;
+			const credential = p.credential;
+			if (!credential) return out;
+			// true / "referer" / "cookie" 都补 Referer；只有 true / "cookie" 才补页面 Cookie。
+			// 阿里云直链必须带 Referer，但不能混入网页会话 Cookie。
 			try {
 				if (typeof location !== "undefined" && location.origin && location.origin !== "null") {
 					out.Referer = location.origin + "/";
 				}
 			} catch (e) { /* 忽略 */ }
-			try {
-				if (typeof document !== "undefined" && document.cookie) out.Cookie = document.cookie;
-			} catch (e) { /* 忽略 */ }
+			if (credential === true || credential === "cookie") {
+				try {
+					if (typeof document !== "undefined" && document.cookie) out.Cookie = document.cookie;
+				} catch (e) { /* 忽略 */ }
+			}
 			return out;
 		},
 
@@ -844,7 +1377,7 @@
 
 		/**
 		 * 给 dlink 挂上 access_token。
-		 * 参考实现的做法是 `new URL(dlink)` 后 `searchParams.set("access_token", tok)`
+		 * 使用 `new URL(dlink)` 后 `searchParams.set("access_token", tok)`
 		 * —— **覆盖式写入**，而不是「没有才追加」。这一点很关键：
 		 * filemetas / sharedownload 返回的 dlink 有时自带一个过期/无效的 access_token，
 		 * 只做「不存在才追加」会把这个坏值原样带到下载请求里，服务器照样回 31326。
@@ -943,7 +1476,7 @@
 				}
 				const it = res.list[0] || {};
 				if (!it.dlink) throw new Error("接口未返回直链，请刷新页面重试。");
-				// 无条件挂 access_token（对齐参考实现 getFileLink 的 searchParams.set）：
+				// 无条件挂 access_token：
 				// 分享页签名只用于「换链」，下载鉴权走开放平台令牌口径。
 				// 覆盖写而非追加 —— 接口有时自带失效令牌，留着就还是 31326。
 				out.push({
@@ -958,7 +1491,7 @@
 		},
 
 		/**
-		 * 百度授权拿 access_token。流程逐项对齐参考实现（ref/提取网盘直链.js getToken）：
+		 * 百度授权拿 access_token。流程如下：
 		 *
 		 *   ① getFinal 追踪 authorize 的重定向链：
 		 *      · 落地 URL 含 access_token → 已是授权态，直接取用（**且会顺路刷新过期令牌**，
@@ -974,7 +1507,7 @@
 		 */
 		async baiduGetToken() {
 			const AUTH = "https://openapi.baidu.com/oauth/2.0/authorize?response_type=token&scope=basic,netdisk&client_id=omiOnr2tYnN9vSyDErcVFWpPU2mZA7YO&redirect_uri=oob&confirm_login=0";
-			// 与参考脚本一致：授权请求带浏览器真实 UA（参考 standHeaders 默认注入
+			// 授权请求带浏览器真实 UA（standHeaders 默认注入
 			// User-Agent: navigator.userAgent），Origin/Referer 留空避免被校验来源。
 			const authHdr = () => {
 				const h = { Origin: "", Referer: "" };
@@ -1074,8 +1607,8 @@
 					"https://pan.baidu.com/rest/2.0/xpan/multimedia?method=filemetas&dlink=1"
 					+ "&fsids=" + encodeURIComponent(JSON.stringify(batch))
 					+ "&access_token=" + token,
-					// 参考脚本：filemetas 须带 pan.baidu.com UA，且开放平台校验来源，
-					// 补上 Origin / Referer（与参考 standHeaders 默认头一致）。
+					// filemetas 须带 pan.baidu.com UA，且开放平台校验来源，
+					// 补上 Origin / Referer（与 standHeaders 默认头一致）。
 					Object.assign({ "User-Agent": "pan.baidu.com" },
 						(() => {
 							const h = {};
@@ -1238,7 +1771,7 @@
 	/**
 	 * 这里**只存结果，不做任何网络拦截**。
 	 *
-	 * 三家网盘都有完整的自动换链，靠 hook 页面请求「捡漏」没有收益，反而会引入噪声 ——
+	 * 各网盘都有完整的自动换链，靠 hook 页面请求「捡漏」没有收益，反而会引入噪声 ——
 	 * 实际遇到过把网盘自己的客户端安装包当成可下载文件收进来的情况：用户一个文件都没勾，
 	 * 「可用直链」里却多出一条（形如 xxx_release_signed.apk、大小未知 —— 捕获条目的 size 恒为 0）。
 	 * 不包装原生 API 也顺带避免了影响网盘自身的「下载」按钮。
@@ -1692,33 +2225,35 @@
 	 * ========================================================================== */
 
 	const CSS = `
-html{--nd-accent:#2da44e;--nd-accent-2:#1a7f37;--nd-accent-fg:#fff;--nd-good:#2da44e;--nd-warn:#d29922;--nd-bad:#f85149;}
-html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
+html{--nd-accent:#5bd68f;--nd-accent-2:#3fbd76;--nd-accent-fg:#07120c;--nd-good:#5bd68f;--nd-warn:#e5b35b;--nd-bad:#ff7b72;--nd-danger-fg:#fff;--nd-switch-fg:#fff;--nd-toast-fg:#fff;--nd-toast-info:#1f6feb;--nd-toast-ok:#18794e;--nd-toast-warn:#8a5a00;--nd-toast-err:#b42318;}
+html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-accent-fg:#fff;}
 #nd-scope{
-  --nd-bg:#0d1117;--nd-bg-2:#151b23;--nd-bg-3:#1c232b;
-  --nd-bd:#2b323a;--nd-bd-2:#21272e;
-  --nd-fg:#e6edf3;--nd-fg-2:#9aa4af;--nd-fg-3:#6e7681;
-  --nd-shadow:0 18px 48px rgba(0,0,0,.55);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  color-scheme:dark;
+  --nd-bg:#0b1014;--nd-bg-2:#101820;--nd-bg-3:#17242e;
+  --nd-bd:#263641;--nd-bd-2:#1b2932;
+  --nd-fg:#e9eef2;--nd-fg-2:#a3b1bb;--nd-fg-3:#788892;
+  --nd-shadow:0 20px 70px rgba(0,0,0,.42);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Noto Sans SC",sans-serif;
   color:var(--nd-fg);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased;
 }
 #nd-scope.nd-light{
-  --nd-bg:#fff;--nd-bg-2:#f6f8fa;--nd-bg-3:#eef1f4;
-  --nd-bd:#d8dee4;--nd-bd-2:#e8ecf0;
-  --nd-fg:#1f2328;--nd-fg-2:#59636e;--nd-fg-3:#818b98;
+  color-scheme:light;
+  --nd-bg:#f7faf8;--nd-bg-2:#fff;--nd-bg-3:#eef4f1;
+  --nd-bd:#d5e0da;--nd-bd-2:#e4ece7;
+  --nd-fg:#101820;--nd-fg-2:#4d5f68;--nd-fg-3:#66766f;
   --nd-shadow:0 18px 48px rgba(31,35,40,.18);
 }
 #nd-scope svg{width:1em;height:1em;fill:currentColor;flex:none;vertical-align:-.125em;}
 #nd-scope .nd-ico{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none;}
-#nd-overlay{position:fixed;inset:0;z-index:2147483001;background:rgba(1,4,9,.62);opacity:0;pointer-events:none;transition:opacity .2s;}
-#nd-overlay.nd-open{opacity:1;pointer-events:auto;}
+#nd-overlay{position:fixed;inset:0;z-index:2147483001;background:rgba(1,4,9,.62);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s;}
+#nd-overlay.nd-open{opacity:1;visibility:visible;pointer-events:auto;}
 #nd-panel{position:fixed;left:50%;top:50%;z-index:2147483002;width:560px;max-width:calc(100vw - 32px);max-height:84vh;
   background:var(--nd-bg);border:1px solid var(--nd-bd);border-radius:14px;box-shadow:var(--nd-shadow);
-  display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:translate(-50%,-46%) scale(.97);pointer-events:none;
-  transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1);}
-#nd-panel.nd-open{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}
+  display:flex;flex-direction:column;overflow:hidden;opacity:0;visibility:hidden;transform:translate(-50%,-46%) scale(.97);pointer-events:none;
+  transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1),visibility .22s;}
+#nd-panel.nd-open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}
 .nd-head{display:flex;align-items:center;gap:10px;padding:15px 16px;border-bottom:1px solid var(--nd-bd-2);flex:none;}
-.nd-mark{width:26px;height:26px;border-radius:7px;background:var(--nd-accent);color:#fff;display:flex;align-items:center;justify-content:center;flex:none;}
+.nd-mark{width:26px;height:26px;border-radius:7px;background:var(--nd-accent);color:var(--nd-accent-fg);display:flex;align-items:center;justify-content:center;flex:none;}
 .nd-mark .nd-ico{width:15px;height:15px;stroke-width:1.9;}
 .nd-head h2{margin:0;font-size:15px;font-weight:600;color:var(--nd-fg);letter-spacing:.2px;}
 .nd-ver{font-size:11px;color:var(--nd-fg-3);border:1px solid var(--nd-bd);border-radius:6px;padding:1px 7px;}
@@ -1749,7 +2284,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 .nd-btn.nd-primary:hover{background:var(--nd-accent-2);border-color:var(--nd-accent-2);}
 .nd-btn.nd-ghost{background:transparent;border-color:transparent;color:var(--nd-fg-2);}
 .nd-btn.nd-ghost:hover{background:var(--nd-bg-3);border-color:var(--nd-bd);color:var(--nd-fg);}
-.nd-btn.nd-danger:hover{background:var(--nd-bad);border-color:var(--nd-bad);color:#fff;}
+.nd-btn.nd-danger:hover{background:var(--nd-bad);border-color:var(--nd-bad);color:var(--nd-danger-fg);}
 .nd-btn.nd-block{width:100%;}
 .nd-actions{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 10px;}
 .nd-actions:last-child{padding-bottom:0;}
@@ -1792,7 +2327,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 .nd-seg button.nd-on{background:var(--nd-accent);color:var(--nd-accent-fg);}
 .nd-switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1;}
 .nd-switch i{display:block;width:40px;height:22px;border-radius:6px;background:var(--nd-bd);transition:background .22s;position:relative;}
-.nd-switch i::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:4px;background:#fff;
+.nd-switch i::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:4px;background:var(--nd-switch-fg);
   transition:transform .22s cubic-bezier(.4,0,.2,1);}
 .nd-switch input:checked + i{background:var(--nd-accent);}
 .nd-switch input:checked + i::after{transform:translateX(18px);}
@@ -1801,13 +2336,20 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 #nd-toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2147483004;display:flex;
   flex-direction:column;gap:8px;align-items:center;pointer-events:none;}
 .nd-toast{display:flex;align-items:center;gap:8px;max-width:min(560px,calc(100vw - 32px));padding:9px 14px;
-  border-radius:8px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;color:#fff;
+  border-radius:8px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif;font-size:13px;color:var(--nd-toast-fg);
   line-height:1.6;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.35);opacity:0;transform:translateY(12px);transition:opacity .22s,transform .22s;}
 .nd-toast.nd-show{opacity:1;transform:none;}
-.nd-toast.nd-info{background:#1f6feb;}
-.nd-toast.nd-ok{background:#2da44e;}
-.nd-toast.nd-warn{background:#9e6a03;}
-.nd-toast.nd-err{background:#b62324;}
+.nd-toast.nd-info{background:var(--nd-toast-info);}
+.nd-toast.nd-ok{background:var(--nd-toast-ok);}
+.nd-toast.nd-warn{background:var(--nd-toast-warn);}
+.nd-toast.nd-err{background:var(--nd-toast-err);}
+#nd-scope button:focus-visible,
+#nd-scope input:focus-visible{outline:2px solid var(--nd-accent);outline-offset:2px;}
+#nd-scope .nd-input:focus-visible{outline-offset:0;}
+#nd-scope .nd-switch input:focus-visible + i{outline:2px solid var(--nd-accent);outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){
+  #nd-scope *,#nd-overlay{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}
+}
 
 `;
 
@@ -1817,16 +2359,17 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 	 */
 	const ENTRY_CSS = `
 /* 入口按钮：默认白色（多数网盘工具栏是浅色），可切换暗色或跟随宿主页面明暗 */
+:root{--nd-entry-bg:#fff;--nd-entry-fg:#1f2328;--nd-entry-hover:#f5f6f7;--nd-entry-focus:#18794e;--nd-entry-dark-bg:#252b33;--nd-entry-dark-fg:#e9eef2;--nd-entry-dark-hover:#2f363f;--nd-entry-dark-bd:#3a4048;--nd-entry-dark-bd-hover:#4a525c;}
 .nd-entry{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;margin:0 0 0 10px;
-  border:1px solid rgba(0,0,0,.14);border-radius:6px;background:#fff;color:#1f2328;
+  border:1px solid rgba(0,0,0,.14);border-radius:6px;background:var(--nd-entry-bg);color:var(--nd-entry-fg);
   font-family:inherit;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer;flex:none;vertical-align:middle;
   box-shadow:0 1px 2px rgba(0,0,0,.06);
   transition:background .15s,border-color .15s,box-shadow .15s,transform .1s;}
-.nd-entry:hover{background:#f5f6f7;border-color:rgba(0,0,0,.24);}
+.nd-entry:hover{background:var(--nd-entry-hover);border-color:rgba(0,0,0,.24);}
 .nd-entry:active{transform:translateY(1px);}
-.nd-entry:focus-visible{outline:2px solid #4c8bf5;outline-offset:2px;}
-.nd-entry.nd-entry-dark{background:#252b33;border-color:#3a4048;color:#e6edf3;box-shadow:0 1px 2px rgba(0,0,0,.3);}
-.nd-entry.nd-entry-dark:hover{background:#2f363f;border-color:#4a525c;}
+.nd-entry:focus-visible{outline:2px solid var(--nd-entry-focus);outline-offset:2px;}
+.nd-entry.nd-entry-dark{background:var(--nd-entry-dark-bg);border-color:var(--nd-entry-dark-bd);color:var(--nd-entry-dark-fg);box-shadow:0 1px 2px rgba(0,0,0,.3);}
+.nd-entry.nd-entry-dark:hover{background:var(--nd-entry-dark-hover);border-color:var(--nd-entry-dark-bd-hover);}
 .nd-entry svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;}
 `;
 
@@ -1848,6 +2391,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 		panel: null,
 		overlay: null,
 		toasts: null,
+		lastFocus: null,
 		state: { files: [], provider: null, page: "dl", busy: false, phase: "", error: "" },
 		/** 最近一次已换链的勾选签名，避免同一批勾选反复请求网盘 */
 		_resolvedSig: "",
@@ -1878,7 +2422,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 		template() {
 			return `
 <div id="nd-overlay"></div>
-<div id="nd-panel" role="dialog" aria-label="网盘直链下载助手">
+<div id="nd-panel" role="dialog" aria-label="网盘直链下载助手" aria-modal="true" aria-hidden="true" tabindex="-1">
   <div class="nd-head">
     <div class="nd-mark">${ICON.download}</div>
     <h2>网盘直链下载助手</h2>
@@ -1930,7 +2474,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
           <div class="nd-field">
             <button class="nd-btn nd-primary" data-act="test-aria">测试连接</button>
             <button class="nd-btn" data-act="save-aria">保存</button>
-            <span class="nd-field-hint" data-el="aria-status"></span>
+            <span class="nd-field-hint" data-el="aria-status" aria-live="polite"></span>
           </div>
         </div>
       </div>
@@ -1973,7 +2517,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
     </div>
   </div>
 </div>
-<div id="nd-toasts"></div>`;
+<div id="nd-toasts" role="status" aria-live="polite" aria-atomic="false"></div>`;
 		},
 
 		/* ---------- 交互绑定 ---------- */
@@ -2030,9 +2574,12 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 
 		open() {
 			ui.ensure();
+			ui.lastFocus = document.activeElement;
 			ui.syncConfigForm();
 			ui.overlay.classList.add("nd-open");
 			ui.panel.classList.add("nd-open");
+			ui.panel.setAttribute("aria-hidden", "false");
+			ui.panel.focus();
 			ui.renderCaught();
 			ui.scan();
 			ui.autoResolve();
@@ -2069,7 +2616,11 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 		close() {
 			if (!ui.panel) return;
 			ui.panel.classList.remove("nd-open");
+			ui.panel.setAttribute("aria-hidden", "true");
 			ui.overlay.classList.remove("nd-open");
+			if (ui.lastFocus && typeof ui.lastFocus.focus === "function") {
+				try { ui.lastFocus.focus(); } catch (e) { /* 忽略 */ }
+			}
 		},
 
 		switchTab(page) {
@@ -2273,7 +2824,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 		 * `31326 = 命中防盗链，需检查 User-Agent 请求头是否正常`，且 dlink 下载
 		 * 的 UA 必须为 `pan.baidu.com`。浏览器打开时 UA 被固定成浏览器自身，
 		 * 无法改写，所以复制出去再粘贴到地址栏必定 31326 —— 这不是脚本故障，
-		 * 是百度的防盗链设计（参考实现同样如此，它只能提示用户自行改 UA）。
+		 * 是百度的防盗链设计，只能提示用户自行改 UA。
 		 *
 		 * 因此这里对百度给出**可执行的替代出口**，而不是复制完就静默收工，
 		 * 让用户拿着一条注定失败的链接反复碰壁、还把故障误判到别处。
@@ -2468,7 +3019,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 			try {
 				const href = location.href;
 				const AUTH_APP = "omiOnr2tYnN9vSyDErcVFWpPU2mZA7YO";
-				// 1) 授权确认页：自动点「授权」按钮（与参考脚本一致）
+				// 1) 授权确认页：自动点「授权」按钮
 				if (/\/oauth\/2\.0\/authorize/.test(href)
 					&& href.indexOf(AUTH_APP) >= 0
 					&& /response_type=token/.test(href)) {
@@ -2482,7 +3033,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 					}, 300);
 				}
 				// 2) 授权落地页：轮询 location.href 直到拿到 access_token 再入库。
-				//    参考脚本只认 login_success 页，但 Baidu 各版本落地路径不一
+				//    Baidu 各版本落地路径不一，login_success 不是唯一入口
 				//    （login_success / oob / 带 fragment 的任意路径），因此这里放宽到
 				//    「任意 openapi 页出现 access_token 即捕获」，覆盖老新版行为。
 				const grab = () => {
