@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Copilot 增强助手
 // @namespace    js-hub/copilot-enhance
-// @version      1.2.7
+// @version      1.2.8
 // @description  为 Microsoft Copilot 增加地区解锁与附件上传网络增强——3 个开关、2 组分类，菜单打开设置面板，零依赖
 // @author       EFate
 // @copyright    2026 EFate
@@ -22,7 +22,7 @@
 // @grant        GM_registerMenuCommand
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/copilot-enhance/copilot-enhance.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/copilot-enhance/copilot-enhance.user.js
-// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2010h16v10.5h-9.7L8.5%2024z%22%2F%3E%3Cpath%20d%3D%22M12.5%2015.2h7M16%2011.7v7%22%2F%3E%3Cpath%20d%3D%22M24%207.5v3M22.5%209h3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
+// @icon         data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20aria-hidden%3D%22true%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2010h16v10.5h-9.7L8.5%2024z%22%2F%3E%3Cpath%20d%3D%22M12.5%2015.2h7M16%2011.7v7%22%2F%3E%3Cpath%20d%3D%22M24%207.5v3M22.5%209h3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // ==/UserScript==
 
 (function () {
@@ -32,7 +32,7 @@
     // L1 配置层 · 版本、存储前缀、功能开关目录、选项定义表（一切开关的唯一来源）
     // ======================================================================
 
-    var VERSION = '1.2.7';
+    var VERSION = '1.2.8';
     var SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10h16v10.5h-9.7L8.5 24z"/><path d="M12.5 15.2h7M16 11.7v7"/><path d="M24 7.5v3M22.5 9h3"/></g></svg>`;
     var PREFIX = 'cp';               // 存储键前缀：cp.<开关名>
     var MARK_ATTR = 'data-cp-retry';

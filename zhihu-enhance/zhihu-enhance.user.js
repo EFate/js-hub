@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         知乎阅读增强助手
 // @namespace    js-hub/zhihu-enhance
-// @version      1.5.5
+// @version      1.5.6
 // @description  净化（登录弹窗/侧边栏/顶栏）、阅读（时间置顶/原图/限高/聚焦框/角标高亮/GIF/阅读宽度自定）、链接直链化、夜间模式 —— 11 个开关 + 1 项数值调节，4 组分类，菜单打开设置面板，零依赖零网络请求
 // @author       EFate
 // @copyright    2026 EFate
@@ -15,7 +15,7 @@
 // @grant        GM_unregisterMenuCommand
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/zhihu-enhance/zhihu-enhance.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/zhihu-enhance/zhihu-enhance.user.js
-// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9.4%207h10.9a2.2%202.2%200%200%201%202.2%202.2v15.4h-11a2.2%202.2%200%200%201-2.1-2.2zM12.8%2012h6.2M12.8%2016h6.2M12.8%2020h3.2M22.5%209.2v15.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
+// @icon         data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20aria-hidden%3D%22true%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9.4%207h10.9a2.2%202.2%200%200%201%202.2%202.2v15.4h-11a2.2%202.2%200%200%201-2.1-2.2zM12.8%2012h6.2M12.8%2016h6.2M12.8%2020h3.2M22.5%209.2v15.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // ==/UserScript==
 
 (function () {
@@ -25,7 +25,7 @@
     // L1 配置层 · 选项定义表（一切开关的唯一来源）与存储键约定 zh.*
     // ======================================================================
 
-    var VERSION = '1.5.5';
+    var VERSION = '1.5.6';
     var SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 7h10.9a2.2 2.2 0 0 1 2.2 2.2v15.4h-11a2.2 2.2 0 0 1-2.1-2.2zM12.8 12h6.2M12.8 16h6.2M12.8 20h3.2M22.5 9.2v15.4"/></g></svg>`;
     var PREFIX = 'zh';           // 存储键前缀：zh.<开关名>
     var MARK = 'data-zhx';       // DOM 幂等标记前缀：data-zhx-<任务>

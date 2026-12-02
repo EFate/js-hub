@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         网盘直链下载助手
 // @namespace    js-hub/netdisk-hub
-// @version      1.5.19
+// @version      1.5.20
 // @description  百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链获取与下载调度工具：勾选文件自动换取直链，支持 API 下载（直接下载 / 复制直链 / 推送 IDM）与 Aria2 下载（RPC 推送 / 命令行生成）双通道，配置极简、开箱即用。
 // @author       EFate
 // @copyright    2026 EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/netdisk-hub/netdisk-hub.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/netdisk-hub/netdisk-hub.user.js
-// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cellipse%20cx%3D%2214.5%22%20cy%3D%229.5%22%20rx%3D%227.2%22%20ry%3D%222.5%22%2F%3E%3Cpath%20d%3D%22M7.3%209.5v5c0%201.4%203.2%202.5%207.2%202.5%201.2%200%202.3-.1%203.3-.4M7.3%2014.5v5c0%201.4%203.2%202.5%207.2%202.5M24%2018v7m-2.7-2.7L24%2025l2.7-2.7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
+// @icon         data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20aria-hidden%3D%22true%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cellipse%20cx%3D%2214.5%22%20cy%3D%229.5%22%20rx%3D%227.2%22%20ry%3D%222.5%22%2F%3E%3Cpath%20d%3D%22M7.3%209.5v5c0%201.4%203.2%202.5%207.2%202.5%201.2%200%202.3-.1%203.3-.4M7.3%2014.5v5c0%201.4%203.2%202.5%207.2%202.5M24%2018v7m-2.7-2.7L24%2025l2.7-2.7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // @match        *://pan.baidu.com/*
 // @match        *://yun.baidu.com/*
 // @match        *://pan.quark.cn/*
@@ -65,7 +65,7 @@
 (function () {
 	"use strict";
 
-	const VERSION = "1.5.19";
+	const VERSION = "1.5.20";
 	const SCRIPT_ICON = String.raw`<svg class="nd-ico" viewBox="0 0 32 32" width="14" height="14" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="14.5" cy="9.5" rx="7.2" ry="2.5"/><path d="M7.3 9.5v5c0 1.4 3.2 2.5 7.2 2.5 1.2 0 2.3-.1 3.3-.4M7.3 14.5v5c0 1.4 3.2 2.5 7.2 2.5M24 18v7m-2.7-2.7L24 25l2.7-2.7"/></g></svg>`;
 	const KEY = {
 		aria: "nd.aria",
