@@ -11,7 +11,7 @@
 | 脚本 | 版本 | 用途 | 脚本文件 | 说明 |
 | --- | ---: | --- | --- | --- |
 | **Copilot 增强助手** | `1.2.5` | Microsoft Copilot 地区标记处理、附件上传重试 | [`copilot-enhance.user.js`](./copilot-enhance/copilot-enhance.user.js) | [README](./copilot-enhance/README.md) |
-| **GitHub 加速 & 增强助手** | `1.5.7` | GitHub 镜像加速、Release 文件分组与信息增强 | [`github-accelerate.js`](./github-accelerate/github-accelerate.js) | [README](./github-accelerate/README.md) |
+| **GitHub 加速 & 增强助手** | `1.5.8` | GitHub 镜像加速、Release 文件分组与信息增强 | [`github-accelerate.js`](./github-accelerate/github-accelerate.js) | [README](./github-accelerate/README.md) |
 | **链接直跳助手** | `1.3.7` | 跳过中转页、网盘提取码联动、新标签页直达 | [`jump-hub.user.js`](./jump-hub/jump-hub.user.js) | [README](./jump-hub/README.md) |
 | **网盘直链下载助手** | `1.5.17` | 百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链、IDM / Aria2 下载调度 | [`netdisk-hub.user.js`](./netdisk-hub/netdisk-hub.user.js) | [README](./netdisk-hub/README.md) |
 | **贴吧清爽净化助手** | `1.0.1` | 贴吧广告净化、侧栏精简、阅读增强 | [`tieba-enhance.user.js`](./tieba-enhance/tieba-enhance.user.js) | [README](./tieba-enhance/README.md) |

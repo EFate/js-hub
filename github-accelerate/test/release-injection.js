@@ -40,7 +40,7 @@ global.Node = window.Node;
 window.matchMedia = window.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {} }));
 
 const values = new Map();
-global.GM_info = { script: { version: '1.5.7' } };
+global.GM_info = { script: { version: '1.5.8' } };
 global.GM_getValue = (key, fallback) => values.has(key) ? values.get(key) : fallback;
 global.GM_setValue = (key, value) => values.set(key, value);
 global.GM_deleteValue = (key) => values.delete(key);
@@ -65,6 +65,12 @@ const button = (root) => root.querySelector('.ghb-dl-btn');
 
 	assert.ok(document.querySelector('#ghb-launcher'), '页头入口应注入');
 	assert.ok(!document.querySelector('#ghb-launcher').style.position, '入口不应使用悬浮定位');
+
+	document.querySelector('#ghb-launcher').click();
+	await wait(120);
+	assert.strictEqual(document.querySelectorAll('#ghb-panel .ghb-tab').length, 5, '面板应包含概览与原有四个页签');
+	assert.strictEqual(document.querySelectorAll('#ghb-page-overview .ghb-kpi').length, 4, '概览页应渲染 4 个状态指标');
+	assert.ok(document.querySelector('[data-tab="overview"]').classList.contains('ghb-on'), '默认应进入概览页');
 
 	const list = document.getElementById('assetList');
 	const row = document.createElement('li');
