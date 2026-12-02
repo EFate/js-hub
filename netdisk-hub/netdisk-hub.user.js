@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         网盘直链下载助手
 // @namespace    js-hub/netdisk-hub
-// @version      1.5.17
+// @version      1.5.18
 // @description  百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链获取与下载调度工具：勾选文件自动换取直链，支持 API 下载（直接下载 / 复制直链 / 推送 IDM）与 Aria2 下载（RPC 推送 / 命令行生成）双通道，配置极简、开箱即用。
 // @author       EFate
+// @copyright    2026 EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/netdisk-hub/netdisk-hub.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/netdisk-hub/netdisk-hub.user.js
@@ -64,7 +65,7 @@
 (function () {
 	"use strict";
 
-	const VERSION = "1.5.17";
+	const VERSION = "1.5.18";
 	const SCRIPT_ICON = '<svg class="nd-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6.5" rx="7" ry="2.5"/><path d="M5 6.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5"/><path d="M5 11.5v5c0 1.4 3.1 2.5 7 2.5 1 0 2-.1 2.8-.3"/><path d="M16.5 16v5M14 18.5l2.5 2.5 2.5-2.5"/></svg>';
 	const KEY = {
 		aria: "nd.aria",
@@ -2424,21 +2425,21 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
 		template() {
 			return `
 <div id="nd-overlay"></div>
-<div id="nd-panel" role="dialog" aria-label="网盘直链下载助手" aria-modal="true" aria-hidden="true" tabindex="-1">
+<div id="nd-panel" role="dialog" aria-labelledby="nd-title" aria-modal="true" aria-hidden="true" tabindex="-1">
   <div class="nd-head">
     <div class="nd-mark">${SCRIPT_ICON}</div>
-    <h2>网盘直链下载助手</h2>
+    <h2 id="nd-title">网盘直链下载助手</h2>
     <span class="nd-ver">v${VERSION}</span>
     <span class="nd-grow"></span>
-    <button class="nd-icon-btn" data-act="close" title="关闭">✕</button>
+    <button class="nd-icon-btn" data-act="close" title="关闭" aria-label="关闭设置面板">✕</button>
   </div>
-  <div class="nd-tabs">
-    <button class="nd-tab nd-on" data-tab="dl">下载</button>
-    <button class="nd-tab" data-tab="cfg">设置</button>
-    <button class="nd-tab" data-tab="about">关于</button>
+  <div class="nd-tabs" role="tablist" aria-label="面板分类">
+    <button class="nd-tab nd-on" id="nd-tab-dl" role="tab" aria-controls="nd-page-dl" aria-selected="true" data-tab="dl">下载</button>
+    <button class="nd-tab" id="nd-tab-cfg" role="tab" aria-controls="nd-page-cfg" aria-selected="false" tabindex="-1" data-tab="cfg">设置</button>
+    <button class="nd-tab" id="nd-tab-about" role="tab" aria-controls="nd-page-about" aria-selected="false" tabindex="-1" data-tab="about">关于</button>
   </div>
   <div class="nd-body">
-    <div class="nd-page nd-on" data-page="dl">
+    <div class="nd-page nd-on" id="nd-page-dl" role="tabpanel" aria-labelledby="nd-tab-dl" data-page="dl">
       <div class="nd-card">
         <div class="nd-card-head">
           <h3>可用直链 <span class="nd-badge" data-el="caught-count">0</span></h3>
@@ -2459,7 +2460,7 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
       </div>
     </div>
 
-    <div class="nd-page" data-page="cfg">
+    <div class="nd-page" id="nd-page-cfg" role="tabpanel" aria-labelledby="nd-tab-cfg" data-page="cfg" hidden>
       <div class="nd-card">
         <div class="nd-card-head">
           <h3>Aria2 服务器</h3>
@@ -2509,7 +2510,7 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
       </div>
     </div>
 
-    <div class="nd-page nd-about" data-page="about">
+    <div class="nd-page nd-about" id="nd-page-about" role="tabpanel" aria-labelledby="nd-tab-about" data-page="about" hidden>
       <p><b>网盘直链下载助手 v${VERSION}</b></p>
       <p><b>用法</b>：在网盘里勾选要下载的文件，打开本面板即自动换取直链。文件夹取不到直链，请进入文件夹后再勾选。</p>
       <p><b>入口</b>：网盘工具栏上的「下载助手」按钮；若未出现，可用脚本管理器菜单中的「打开下载助手」。</p>
@@ -2529,7 +2530,21 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
 			ui.root.addEventListener("click", ui.onClick);
 			ui.root.addEventListener("change", ui.onChange);
 			document.addEventListener("keydown", (e) => {
-				if (e.key === "Escape" && ui.isOpen()) ui.close();
+				if (!ui.isOpen()) return;
+				const tab = e.target && e.target.closest ? e.target.closest('[role="tab"]') : null;
+				if (tab && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+					const tabs = Array.from(ui.root.querySelectorAll('[role="tab"]'));
+					const index = tabs.indexOf(tab);
+					if (index >= 0) {
+						e.preventDefault();
+						const next = tabs[(index + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+						ui.switchTab(next.getAttribute("data-tab"));
+						next.focus();
+					}
+					return;
+				}
+				if (e.key === "Tab") return ui.trapFocus(e);
+				if (e.key === "Escape") ui.close();
 			});
 		},
 
@@ -2573,6 +2588,17 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
 		/* ---------- 面板开关 ---------- */
 
 		isOpen() { return ui.panel && ui.panel.classList.contains("nd-open"); },
+
+		trapFocus(e) {
+			if (e.key !== "Tab" || !ui.isOpen()) return;
+			const nodes = ui.panel.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])');
+			const list = Array.from(nodes).filter((node) => node.offsetParent !== null);
+			if (!list.length) return;
+			const first = list[0];
+			const last = list[list.length - 1];
+			if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+			else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+		},
 
 		open() {
 			ui.ensure();
@@ -2628,10 +2654,15 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
 		switchTab(page) {
 			ui.state.page = page;
 			ui.root.querySelectorAll(".nd-tab").forEach((t) => {
-				t.classList.toggle("nd-on", t.getAttribute("data-tab") === page);
+				const on = t.getAttribute("data-tab") === page;
+				t.classList.toggle("nd-on", on);
+				t.setAttribute("aria-selected", on ? "true" : "false");
+				t.tabIndex = on ? 0 : -1;
 			});
 			ui.root.querySelectorAll(".nd-page").forEach((p) => {
-				p.classList.toggle("nd-on", p.getAttribute("data-page") === page);
+				const on = p.getAttribute("data-page") === page;
+				p.classList.toggle("nd-on", on);
+				p.hidden = !on;
 			});
 			if (page === "about") ui.syncReport();
 		},

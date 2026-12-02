@@ -166,21 +166,21 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
 <div class="frame-main"><div class="file-list" id="fileList"></div></div>
 <div id="nd-scope">
 <div id="nd-overlay" class="nd-open"></div>
-<div id="nd-panel" role="dialog" aria-label="网盘直链下载助手" aria-modal="true" aria-hidden="false" tabindex="-1" class="nd-open">
+<div id="nd-panel" role="dialog" aria-labelledby="nd-title" aria-modal="true" aria-hidden="false" tabindex="-1" class="nd-open">
   <div class="nd-head">
     <div class="nd-mark"><svg class="nd-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6.5" rx="7" ry="2.5"></ellipse><path d="M5 6.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5"></path><path d="M5 11.5v5c0 1.4 3.1 2.5 7 2.5 1 0 2-.1 2.8-.3"></path><path d="M16.5 16v5M14 18.5l2.5 2.5 2.5-2.5"></path></svg></div>
-    <h2>网盘直链下载助手</h2>
-    <span class="nd-ver">v1.5.17</span>
+    <h2 id="nd-title">网盘直链下载助手</h2>
+    <span class="nd-ver">v1.5.18</span>
     <span class="nd-grow"></span>
-    <button class="nd-icon-btn" data-act="close" title="关闭">✕</button>
+    <button class="nd-icon-btn" data-act="close" title="关闭" aria-label="关闭设置面板">✕</button>
   </div>
-  <div class="nd-tabs">
-    <button class="nd-tab nd-on" data-tab="dl">下载</button>
-    <button class="nd-tab" data-tab="cfg">设置</button>
-    <button class="nd-tab" data-tab="about">关于</button>
+  <div class="nd-tabs" role="tablist" aria-label="面板分类">
+    <button class="nd-tab nd-on" id="nd-tab-dl" role="tab" aria-controls="nd-page-dl" aria-selected="true" data-tab="dl">下载</button>
+    <button class="nd-tab" id="nd-tab-cfg" role="tab" aria-controls="nd-page-cfg" aria-selected="false" tabindex="-1" data-tab="cfg">设置</button>
+    <button class="nd-tab" id="nd-tab-about" role="tab" aria-controls="nd-page-about" aria-selected="false" tabindex="-1" data-tab="about">关于</button>
   </div>
   <div class="nd-body">
-    <div class="nd-page nd-on" data-page="dl">
+    <div class="nd-page nd-on" id="nd-page-dl" role="tabpanel" aria-labelledby="nd-tab-dl" data-page="dl">
       <div class="nd-card">
         <div class="nd-card-head">
           <h3>可用直链 <span class="nd-badge" data-el="caught-count">3</span></h3>
@@ -199,9 +199,9 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
     <div class="nd-row-meta">4.20 GiB</div>
   </div>
   <div class="nd-row-acts">
-    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmx5q92ln65dsk">Aria2</button>
-    <button class="nd-btn" data-act="caught-direct" data-cid="ndmx5q92ln65dsk">下载</button>
-    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmx5q92ln65dsk">复制</button>
+    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmx5toccjloalj">Aria2</button>
+    <button class="nd-btn" data-act="caught-direct" data-cid="ndmx5toccjloalj">下载</button>
+    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmx5toccjloalj">复制</button>
   </div>
 </div>
 <div class="nd-row">
@@ -210,9 +210,9 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
     <div class="nd-row-meta">12.0 MiB</div>
   </div>
   <div class="nd-row-acts">
-    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmx5q92lnvvt9b">Aria2</button>
-    <button class="nd-btn" data-act="caught-direct" data-cid="ndmx5q92lnvvt9b">下载</button>
-    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmx5q92lnvvt9b">复制</button>
+    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmx5toccjo1h44">Aria2</button>
+    <button class="nd-btn" data-act="caught-direct" data-cid="ndmx5toccjo1h44">下载</button>
+    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmx5toccjo1h44">复制</button>
   </div>
 </div>
 <div class="nd-row">
@@ -221,9 +221,9 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
     <div class="nd-row-meta">820 KiB</div>
   </div>
   <div class="nd-row-acts">
-    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmx5q92lndwped">Aria2</button>
-    <button class="nd-btn" data-act="caught-direct" data-cid="ndmx5q92lndwped">下载</button>
-    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmx5q92lndwped">复制</button>
+    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmx5toccjuvdxi">Aria2</button>
+    <button class="nd-btn" data-act="caught-direct" data-cid="ndmx5toccjuvdxi">下载</button>
+    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmx5toccjuvdxi">复制</button>
   </div>
 </div></div>
         </div>
@@ -234,7 +234,7 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
       </div>
     </div>
 
-    <div class="nd-page" data-page="cfg">
+    <div class="nd-page" id="nd-page-cfg" role="tabpanel" aria-labelledby="nd-tab-cfg" data-page="cfg" hidden="">
       <div class="nd-card">
         <div class="nd-card-head">
           <h3>Aria2 服务器</h3>
@@ -284,8 +284,8 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
       </div>
     </div>
 
-    <div class="nd-page nd-about" data-page="about">
-      <p><b>网盘直链下载助手 v1.5.17</b></p>
+    <div class="nd-page nd-about" id="nd-page-about" role="tabpanel" aria-labelledby="nd-tab-about" data-page="about" hidden="">
+      <p><b>网盘直链下载助手 v1.5.18</b></p>
       <p><b>用法</b>：在网盘里勾选要下载的文件，打开本面板即自动换取直链。文件夹取不到直链，请进入文件夹后再勾选。</p>
       <p><b>入口</b>：网盘工具栏上的「下载助手」按钮；若未出现，可用脚本管理器菜单中的「打开下载助手」。</p>
       <p><b>出口</b>：推送 Aria2 · 浏览器下载 · 复制直链。</p>

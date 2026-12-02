@@ -294,7 +294,7 @@ const opt = api.state.opt;
 const boolKeys = Object.keys(opt).filter((k) => typeof opt[k] === "boolean");
 eq(boolKeys.length, 5, "只有 5 个布尔开关");
 eq(boolKeys, ["on", "newTab", "autoJump", "guard", "panAuto"], "开关就是设计里那 5 个");
-ok(api.VERSION === "1.3.7" && /@version\s+1\.3\.7/.test(src), "版本号同步到 1.3.7");
+ok(api.VERSION === "1.3.8" && /@version\s+1\.3\.8/.test(src), "版本号同步到 1.3.8");
 
 // 实现细节类开关必须已经消失
 for (const gone of ["rewrite", "deepScan", "takeover", "openHook", "panCode", "panFill", "panSubmit", "toast"]) {
