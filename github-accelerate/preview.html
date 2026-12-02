@@ -1,0 +1,385 @@
+<!doctype html>
+<html data-color-mode="dark">
+<head><meta charset="utf-8"><title>GitHub 加速助手 · 界面预览</title>
+<style>
+/* 主题色挂在 html 上：注入到页面里的按钮与 toast 不在 .ghb-scope 内，
+   同样需要读到这些变量；明暗切换直接跟随 GitHub 的 data-color-mode */
+html{
+  --ghb-accent:#5bd68f; --ghb-accent-2:#3fbd76; --ghb-accent-fg:#07120c;
+  --ghb-good:#5bd68f; --ghb-warn:#e5b35b; --ghb-bad:#ff7b72;
+}
+html[data-color-mode="light"]{
+  --ghb-accent:#18794e; --ghb-accent-2:#11623e; --ghb-accent-fg:#ffffff;
+}
+.ghb-scope{
+  --ghb-bg:#0b1014; --ghb-bg-2:#101820; --ghb-bg-3:#17242e;
+  --ghb-bd:#263641; --ghb-bd-2:#1b2932;
+  --ghb-fg:#e9eef2; --ghb-fg-2:#a3b1bb; --ghb-fg-3:#788892;
+  --ghb-shadow:0 20px 70px rgba(0,0,0,.42);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  color:var(--ghb-fg); font-size:13px; line-height:1.5;
+}
+.ghb-scope.ghb-light{
+  --ghb-bg:#f7faf8; --ghb-bg-2:#ffffff; --ghb-bg-3:#eef4f1;
+  --ghb-bd:#d5e0da; --ghb-bd-2:#e4ece7;
+  --ghb-fg:#101820; --ghb-fg-2:#4d5f68; --ghb-fg-3:#66766f;
+  --ghb-shadow:0 18px 48px rgba(16,24,32,.16);
+}
+.ghb-scope svg{width:1em;height:1em;fill:currentColor;flex:none;vertical-align:-.125em;}
+
+/* ---------- 入口：注入 GitHub 头部，不做悬浮球 ---------- */
+#ghb-launcher{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  height:32px; padding:0 10px; margin:0 8px;
+  border:1px solid var(--ghb-bd); border-radius:8px;
+  background:var(--ghb-bg-2); color:var(--ghb-fg); cursor:pointer;
+  font-family:inherit; font-size:12px; line-height:1;
+  transition:background .15s, border-color .15s, color .15s;
+}
+#ghb-launcher:hover{background:var(--ghb-bg-3); border-color:var(--ghb-fg-3);}
+#ghb-launcher .ghb-lau-mark{width:18px;height:18px;display:flex;align-items:center;justify-content:center;flex:none;}
+#ghb-launcher .ghb-lau-mark svg{width:18px;height:18px;}
+
+/* ---------- 遮罩 ---------- */
+#ghb-overlay{
+  position:fixed; inset:0; z-index:2147483001;
+  background:rgba(0,0,0,.5); opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity .2s, visibility .2s;
+}
+#ghb-overlay.ghb-open{opacity:1; visibility:visible; pointer-events:auto;}
+
+/* ---------- 面板：居中，三 Tab ---------- */
+#ghb-panel{
+  position:fixed; left:50%; top:50%; z-index:2147483002;
+  width:560px; max-width:calc(100vw - 28px); max-height:86vh;
+  background:var(--ghb-bg); border:1px solid var(--ghb-bd);
+  border-radius:16px; box-shadow:var(--ghb-shadow);
+  display:flex; flex-direction:column; overflow:hidden;
+  opacity:0; visibility:hidden; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
+  transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1), visibility .22s;
+}
+#ghb-panel.ghb-open{opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto;}
+
+.ghb-head{display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--ghb-bd-2); flex:none;}
+.ghb-head .ghb-mark{width:24px;height:24px;}
+.ghb-head .ghb-mark svg{width:24px;height:24px;}
+.ghb-head h2{margin:0; font-size:15px; font-weight:600; color:var(--ghb-fg);}
+.ghb-head .ghb-ver{font-size:11px; color:var(--ghb-fg-2); border:1px solid var(--ghb-bd); border-radius:999px; padding:1px 7px;}
+.ghb-head .ghb-spacer{flex:1;}
+.ghb-icon-btn{
+  width:28px; height:28px; display:flex; align-items:center; justify-content:center;
+  border:none; border-radius:6px; background:transparent; color:var(--ghb-fg-2);
+  cursor:pointer; font-size:16px; transition:background .15s, color .15s;
+}
+.ghb-icon-btn:hover{background:var(--ghb-bg-3); color:var(--ghb-fg);}
+
+.ghb-tabs{display:flex; border-bottom:1px solid var(--ghb-bd-2); flex:none; background:var(--ghb-bg-2); overflow-x:auto; scrollbar-width:none;}
+.ghb-tab{
+  flex:1; padding:10px 0; border:none; background:transparent; cursor:pointer;
+  font-family:inherit; font-size:13px; color:var(--ghb-fg-2);
+  border-bottom:2px solid transparent; transition:color .15s, background .15s;
+}
+.ghb-tab:hover{color:var(--ghb-fg); background:var(--ghb-bg-3);}
+.ghb-tab.ghb-on{color:var(--ghb-fg); font-weight:600; border-bottom-color:var(--ghb-accent);}
+
+.ghb-body{flex:1; overflow-y:auto; min-height:180px;}
+.ghb-body::-webkit-scrollbar{width:8px;}
+.ghb-body::-webkit-scrollbar-thumb{background:var(--ghb-bd); border-radius:4px;}
+.ghb-page{display:none;}
+.ghb-page.ghb-on{display:block;}
+
+/* ---------- 概览：先给结论，再给动作 ---------- */
+.ghb-overview{padding:16px 16px 18px;}
+.ghb-hero{display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:14px;}
+.ghb-eyebrow{display:block; margin-bottom:5px; color:var(--ghb-accent); font-size:10px; font-weight:700; letter-spacing:.12em;}
+.ghb-hero h3{margin:0; color:var(--ghb-fg); font-size:18px; line-height:1.25; letter-spacing:-.02em;}
+.ghb-hero p{margin:6px 0 0; max-width:390px; color:var(--ghb-fg-2); font-size:12px; line-height:1.65;}
+.ghb-pill{display:inline-flex; align-items:center; gap:6px; flex:none; padding:5px 9px; border:1px solid var(--ghb-bd); border-radius:999px; background:var(--ghb-bg-2); color:var(--ghb-fg-2); font-size:11px; white-space:nowrap;}
+.ghb-kpi-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:12px;}
+.ghb-kpi{position:relative; min-height:86px; padding:12px; border:1px solid var(--ghb-bd-2); border-radius:12px; background:var(--ghb-bg-2); overflow:hidden;}
+.ghb-kpi::after{content:''; position:absolute; right:-18px; bottom:-24px; width:66px; height:66px; border-radius:50%; background:var(--ghb-accent-soft, rgba(91,214,143,.12));}
+.ghb-kpi-label{display:flex; align-items:center; gap:6px; color:var(--ghb-fg-2); font-size:11px;}
+.ghb-kpi-icon{width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; background:var(--ghb-accent-soft, rgba(91,214,143,.12)); color:var(--ghb-accent);}
+.ghb-kpi-icon svg{width:13px; height:13px;}
+.ghb-kpi-value{display:block; margin-top:7px; color:var(--ghb-fg); font-size:24px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums;}
+.ghb-kpi-help{display:block; margin-top:5px; color:var(--ghb-fg-3); font-size:10px;}
+.ghb-overview-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+.ghb-overview-card{padding:13px; border:1px solid var(--ghb-bd-2); border-radius:12px; background:var(--ghb-bg-2);}
+.ghb-overview-card h4{margin:0; color:var(--ghb-fg); font-size:12px; font-weight:650;}
+.ghb-overview-card p{margin:5px 0 11px; color:var(--ghb-fg-2); font-size:11px; line-height:1.55;}
+.ghb-overview-actions{display:flex; flex-wrap:wrap; gap:6px;}
+.ghb-overview-note{margin-top:10px; padding:9px 11px; border:1px solid var(--ghb-bd-2); border-radius:9px; background:var(--ghb-bg-3); color:var(--ghb-fg-2); font-size:11px; line-height:1.55;}
+.ghb-overview-note b{color:var(--ghb-fg);}
+.ghb-chip{display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border:1px solid var(--ghb-bd); border-radius:999px; color:var(--ghb-fg-2); font-size:10px;}
+.ghb-chip.ghb-chip-good{color:var(--ghb-good); border-color:color-mix(in srgb, var(--ghb-good) 45%, var(--ghb-bd));}
+.ghb-chip.ghb-chip-warn{color:var(--ghb-warn); border-color:color-mix(in srgb, var(--ghb-warn) 45%, var(--ghb-bd));}
+@media (max-width: 520px){.ghb-overview-grid{grid-template-columns:1fr;}.ghb-hero{flex-direction:column;}.ghb-kpi-value{font-size:21px;}}
+
+.ghb-status{
+  display:flex; align-items:center; gap:8px; padding:10px 16px;
+  font-size:12px; color:var(--ghb-fg-2); border-bottom:1px solid var(--ghb-bd-2);
+  background:var(--ghb-bg-2);
+}
+.ghb-dot{width:8px;height:8px;border-radius:50%;background:var(--ghb-fg-3);flex:none;}
+.ghb-dot.ghb-online{background:var(--ghb-good);}
+.ghb-dot.ghb-offline{background:var(--ghb-bad);}
+.ghb-status .ghb-tail{margin-left:auto; color:var(--ghb-fg-3);}
+
+.ghb-toolbar{display:flex; flex-wrap:wrap; gap:6px; padding:10px 16px; border-bottom:1px solid var(--ghb-bd-2);}
+.ghb-btn{
+  display:inline-flex; align-items:center; gap:5px; padding:5px 10px;
+  border:1px solid var(--ghb-bd); border-radius:6px; background:var(--ghb-bg-3);
+  color:var(--ghb-fg); font-family:inherit; font-size:12px; cursor:pointer;
+  white-space:nowrap; transition:background .15s, border-color .15s, opacity .15s;
+}
+.ghb-btn:hover{background:var(--ghb-bd); border-color:var(--ghb-fg-3);}
+.ghb-btn[disabled]{opacity:.5; pointer-events:none;}
+.ghb-btn.ghb-primary{background:var(--ghb-accent); border-color:var(--ghb-accent); color:var(--ghb-accent-fg);}
+.ghb-btn.ghb-primary:hover{background:var(--ghb-accent-2);}
+.ghb-btn.ghb-danger:hover{background:var(--ghb-bad); border-color:var(--ghb-bad); color:#fff;}
+.ghb-btn svg{font-size:14px;}
+.ghb-spin{animation:ghb-spin 1s linear infinite;}
+@keyframes ghb-spin{to{transform:rotate(360deg);}}
+
+.ghb-field{display:flex; align-items:center; gap:8px; padding:6px 16px 10px;}
+.ghb-input{
+  flex:1; min-width:0; padding:6px 9px; border:1px solid var(--ghb-bd);
+  border-radius:6px; background:var(--ghb-bg-2); color:var(--ghb-fg);
+  font-family:inherit; font-size:13px;
+}
+.ghb-input:focus{outline:none; border-color:var(--ghb-accent);}
+
+.ghb-list{padding:4px 0;}
+.ghb-row{display:flex; align-items:center; gap:10px; padding:8px 16px; transition:background .12s;}
+.ghb-row:hover{background:var(--ghb-bg-2);}
+.ghb-cb{position:relative; width:16px; height:16px; flex:none; cursor:pointer;}
+.ghb-cb input{position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; z-index:1;}
+.ghb-cb span{
+  display:block; width:16px; height:16px; border:1.5px solid var(--ghb-bd);
+  border-radius:4px; background:var(--ghb-bg); transition:background .15s, border-color .15s;
+}
+.ghb-cb input:checked + span{background:var(--ghb-accent); border-color:var(--ghb-accent);}
+.ghb-cb input:checked + span::after{
+  content:''; display:block; width:4px; height:8px; margin:1px 0 0 4.5px;
+  border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+.ghb-main{flex:1; min-width:0;}
+.ghb-name{font-size:13px; color:var(--ghb-fg); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.ghb-meta{display:flex; align-items:center; gap:6px; margin-top:3px; font-size:11px; color:var(--ghb-fg-2);}
+.ghb-bar{height:3px; width:64px; border-radius:2px; background:var(--ghb-bg-3); overflow:hidden; flex:none;}
+.ghb-bar i{display:block; height:100%; border-radius:2px;}
+.ghb-tag{font-size:11px; padding:1px 6px; border-radius:999px; border:1px solid var(--ghb-bd); color:var(--ghb-fg-2);}
+/* 文字色与进度条填充色分开，避免 .ghb-tag 被染成同色背景 */
+.ghb-t-fast{color:var(--ghb-good);}
+.ghb-t-mid{color:var(--ghb-warn);}
+.ghb-t-slow{color:var(--ghb-bad);}
+.ghb-f-fast{background:var(--ghb-good);}
+.ghb-f-mid{background:var(--ghb-warn);}
+.ghb-f-slow{background:var(--ghb-bad);}
+
+.ghb-empty{padding:32px 16px; text-align:center; color:var(--ghb-fg-2); font-size:13px;}
+.ghb-empty small{display:block; margin-top:6px; color:var(--ghb-fg-3);}
+.ghb-hint{padding:10px 16px; font-size:12px; color:var(--ghb-fg-2); border-bottom:1px solid var(--ghb-bd-2); background:var(--ghb-bg-2);}
+
+.ghb-setting{display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--ghb-bd-2);}
+.ghb-setting:last-child{border-bottom:none;}
+.ghb-setting .ghb-label{flex:1; min-width:0;}
+.ghb-setting .ghb-lt{display:block; font-size:13px; font-weight:500; color:var(--ghb-fg);}
+.ghb-setting .ghb-ld{display:block; font-size:11px; color:var(--ghb-fg-2); margin-top:2px;}
+.ghb-switch{position:relative; width:40px; height:22px; flex:none; cursor:pointer;}
+.ghb-switch input{position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; z-index:1;}
+.ghb-switch i{
+  display:block; width:40px; height:22px; border-radius:11px;
+  background:var(--ghb-bd); transition:background .22s; position:relative;
+}
+.ghb-switch i::after{
+  content:''; position:absolute; top:3px; left:3px; width:16px; height:16px;
+  border-radius:50%; background:#fff; transition:transform .22s cubic-bezier(.4,0,.2,1);
+}
+.ghb-switch input:checked + i{background:var(--ghb-accent);}
+.ghb-switch input:checked + i::after{transform:translateX(18px);}
+
+.ghb-about{padding:14px 16px; font-size:12px; color:var(--ghb-fg-2); border-top:1px solid var(--ghb-bd-2);}
+.ghb-about b{color:var(--ghb-fg); font-weight:600;}
+
+.ghb-foot{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:8px 16px; border-top:1px solid var(--ghb-bd-2);
+  background:var(--ghb-bg-2); font-size:11px; color:var(--ghb-fg-3); flex:none;
+}
+
+/* ---------- 下载弹窗 ---------- */
+#ghb-dl{
+  position:fixed; inset:0; z-index:2147483003; display:flex;
+  align-items:center; justify-content:center;
+  opacity:0; visibility:hidden; pointer-events:none; transition:opacity .2s, visibility .2s;
+}
+#ghb-dl.ghb-open{opacity:1; visibility:visible; pointer-events:auto;}
+#ghb-dl .ghb-dl-bg{position:absolute; inset:0; background:rgba(0,0,0,.6);}
+#ghb-dl .ghb-card{
+  position:relative; width:440px; max-width:calc(100vw - 32px); max-height:80vh;
+  background:var(--ghb-bg); border:1px solid var(--ghb-bd); border-radius:14px;
+  box-shadow:var(--ghb-shadow); display:flex; flex-direction:column; overflow:hidden;
+  transform:translateY(10px) scale(.98); transition:transform .22s cubic-bezier(.4,0,.2,1);
+}
+#ghb-dl.ghb-open .ghb-card{transform:none;}
+.ghb-file{padding:10px 16px; background:var(--ghb-bg-2); border-bottom:1px solid var(--ghb-bd-2); flex:none;}
+.ghb-file .ghb-f1{font-size:11px; color:var(--ghb-fg-2);}
+.ghb-file .ghb-f2{font-size:13px; font-weight:600; color:var(--ghb-fg); word-break:break-all; margin-top:2px;}
+.ghb-file .ghb-f3{display:flex; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap;}
+.ghb-dl-sub{display:flex; justify-content:flex-end; padding:8px 16px 0; font-size:12px; color:var(--ghb-fg-2); flex:none;}
+.ghb-nodes{flex:1; overflow-y:auto; padding:4px 0; min-height:120px;}
+.ghb-nodes::-webkit-scrollbar{width:8px;}
+.ghb-nodes::-webkit-scrollbar-thumb{background:var(--ghb-bd); border-radius:4px;}
+.ghb-nrow{display:flex; align-items:center; gap:8px; padding:8px 16px;}
+.ghb-nrow:hover{background:var(--ghb-bg-2);}
+.ghb-nrow .ghb-nd{flex:1; min-width:0; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+
+/* ---------- 页面注入的下载按钮 ---------- */
+.ghb-dl-btn{
+  display:inline-flex; align-items:center; gap:4px; margin-left:6px;
+  padding:2px 8px; border:1px solid var(--ghb-accent); border-radius:5px;
+  background:transparent; color:var(--ghb-accent); font-family:inherit;
+  font-size:12px; font-weight:500; line-height:1.5; cursor:pointer;
+  vertical-align:middle; white-space:nowrap; flex:none; transition:background .15s, color .15s;
+}
+.ghb-dl-btn:hover{background:var(--ghb-accent); color:var(--ghb-accent-fg);}
+.ghb-dl-btn svg{width:12px; height:12px; fill:currentColor;}
+
+/* ---------- Toast ---------- */
+#ghb-launcher:focus-visible,
+#ghb-panel :focus-visible,
+#ghb-dl :focus-visible{outline:2px solid var(--ghb-accent); outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){
+  #ghb-launcher, #ghb-overlay, #ghb-panel, #ghb-dl, #ghb-toasts, .ghb-toast, .ghb-spin{
+    animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important;
+  }
+}
+#ghb-toasts{position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:2147483004; display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none;}
+.ghb-toast{
+  display:flex; align-items:center; gap:8px; max-width:min(560px, calc(100vw - 32px));
+  padding:9px 14px; border-radius:8px; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  font-size:13px; color:#fff; box-shadow:0 6px 20px rgba(0,0,0,.35);
+  opacity:0; transform:translateY(12px); transition:opacity .22s, transform .22s;
+}
+.ghb-toast.ghb-show{opacity:1; transform:none;}
+.ghb-toast.ghb-info{background:#1f6feb;}
+.ghb-toast.ghb-ok{background:var(--ghb-good);}
+.ghb-toast.ghb-warn{background:#9e6a03;}
+
+    /* ---------- 增强显示：Release 分组 / 平台标签 / OS·架构下拉 / 折叠 / 架构说明 ---------- */
+    .gh-group-win { border-left: 4px solid var(--color-accent-emphasis, #1f6feb) !important; background-color: var(--color-accent-subtle, rgba(56,139,253,0.1)) !important; }
+    .gh-group-win:hover { background-color: var(--color-accent-muted, rgba(56,139,253,0.15)) !important; }
+    .gh-group-win a[href*="/releases/download/"], .gh-group-win a[href*="/archive/"] { color: var(--color-accent-emphasis, #1f6feb) !important; }
+
+    .gh-group-mac { border-left: 4px solid var(--color-done-emphasis, #8957e5) !important; background-color: var(--color-done-subtle, rgba(137,87,229,0.1)) !important; }
+    .gh-group-mac:hover { background-color: var(--color-done-muted, rgba(137,87,229,0.15)) !important; }
+    .gh-group-mac a[href*="/releases/download/"], .gh-group-mac a[href*="/archive/"] { color: var(--color-done-emphasis, #8957e5) !important; }
+
+    .gh-group-mobile { border-left: 4px solid #e3b341 !important; background-color: rgba(227,179,65,0.12) !important; }
+    .gh-group-mobile:hover { background-color: rgba(227,179,65,0.18) !important; }
+    .gh-group-mobile a[href*="/releases/download/"], .gh-group-mobile a[href*="/archive/"] { color: #e3b341 !important; }
+
+    .gh-group-linux-rpm { border-left: 4px solid var(--color-danger-emphasis, #f85149) !important; background-color: var(--color-danger-subtle, rgba(248,81,73,0.1)) !important; }
+    .gh-group-linux-rpm:hover { background-color: var(--color-danger-muted, rgba(248,81,73,0.15)) !important; }
+    .gh-group-linux-rpm a[href*="/releases/download/"], .gh-group-linux-rpm a[href*="/archive/"] { color: var(--color-danger-emphasis, #f85149) !important; }
+
+    .gh-group-linux-deb { border-left: 4px solid var(--color-severe-emphasis, #db6d28) !important; background-color: var(--color-severe-subtle, rgba(219,109,40,0.1)) !important; }
+    .gh-group-linux-deb:hover { background-color: var(--color-severe-muted, rgba(219,109,40,0.15)) !important; }
+    .gh-group-linux-deb a[href*="/releases/download/"], .gh-group-linux-deb a[href*="/archive/"] { color: var(--color-severe-emphasis, #db6d28) !important; }
+
+    .gh-group-linux-arch { border-left: 4px solid var(--color-sponsors-emphasis, #bf4b8a) !important; background-color: var(--color-sponsors-subtle, rgba(191,75,138,0.1)) !important; }
+    .gh-group-linux-arch:hover { background-color: var(--color-sponsors-muted, rgba(191,75,138,0.15)) !important; }
+    .gh-group-linux-arch a[href*="/releases/download/"], .gh-group-linux-arch a[href*="/archive/"] { color: var(--color-sponsors-emphasis, #bf4b8a) !important; }
+
+    .gh-group-linux-appimage { border-left: 4px solid #20c997 !important; background-color: rgba(32,201,151,0.1) !important; }
+    .gh-group-linux-appimage:hover { background-color: rgba(32,201,151,0.15) !important; }
+    .gh-group-linux-appimage a[href*="/releases/download/"], .gh-group-linux-appimage a[href*="/archive/"] { color: #20c997 !important; }
+
+    .gh-group-linux-flatpak { border-left: 4px solid #0abda0 !important; background-color: rgba(10,189,160,0.1) !important; }
+    .gh-group-linux-flatpak:hover { background-color: rgba(10,189,160,0.15) !important; }
+    .gh-group-linux-flatpak a[href*="/releases/download/"], .gh-group-linux-flatpak a[href*="/archive/"] { color: #0abda0 !important; }
+
+    .gh-group-linux-other { border-left: 4px solid var(--color-attention-emphasis, #9e6a03) !important; background-color: var(--color-attention-subtle, rgba(210,153,34,0.1)) !important; }
+    .gh-group-linux-other:hover { background-color: var(--color-attention-muted, rgba(210,153,34,0.15)) !important; }
+    .gh-group-linux-other a[href*="/releases/download/"], .gh-group-linux-other a[href*="/archive/"] { color: var(--color-attention-emphasis, #9e6a03) !important; }
+
+    .gh-group-other { border-left: 4px solid transparent !important; }
+
+    .gh-platform-tag { background-color: transparent !important; }
+    .gh-platform-tag.gh-tag-win { color: var(--color-accent-emphasis, #1f6feb) !important; border-color: var(--color-accent-emphasis, #1f6feb) !important; }
+    .gh-platform-tag.gh-tag-mac { color: var(--color-done-emphasis, #8957e5) !important; border-color: var(--color-done-emphasis, #8957e5) !important; }
+    .gh-platform-tag.gh-tag-mobile { color: #e3b341 !important; border-color: #e3b341 !important; }
+    .gh-platform-tag.gh-tag-linux-rpm { color: var(--color-danger-emphasis, #f85149) !important; border-color: var(--color-danger-emphasis, #f85149) !important; }
+    .gh-platform-tag.gh-tag-linux-deb { color: var(--color-severe-emphasis, #db6d28) !important; border-color: var(--color-severe-emphasis, #db6d28) !important; }
+    .gh-platform-tag.gh-tag-linux-arch { color: var(--color-sponsors-emphasis, #bf4b8a) !important; border-color: var(--color-sponsors-emphasis, #bf4b8a) !important; }
+    .gh-platform-tag.gh-tag-linux-appimage { color: #20c997 !important; border-color: #20c997 !important; }
+    .gh-platform-tag.gh-tag-linux-flatpak { color: #0abda0 !important; border-color: #0abda0 !important; }
+    .gh-platform-tag.gh-tag-linux-other { color: var(--color-attention-emphasis, #9e6a03) !important; border-color: var(--color-attention-emphasis, #9e6a03) !important; }
+
+    .gh-os-select, .gh-arch-select {
+      appearance: auto; cursor: pointer; font-size: 12px; font-weight: 500; line-height: 20px;
+      padding: 3px 8px; margin-left: 8px;
+      background-color: var(--button-default-bgColor-rest, var(--color-btn-bg, #21262d));
+      border: 1px solid var(--button-default-borderColor-rest, var(--color-btn-border, rgba(240,246,252,0.1)));
+      border-radius: 6px; color: var(--button-default-fgColor-rest, var(--color-btn-text, #c9d1d9));
+    }
+    .gh-os-select:hover, .gh-arch-select:hover {
+      background-color: var(--button-default-bgColor-hover, var(--color-btn-hover-bg, #30363d));
+      border-color: var(--button-default-borderColor-hover, var(--color-btn-hover-border, rgba(240,246,252,0.3)));
+    }
+
+    .gh-meta-files-wrapper > summary, .gh-group-aux-wrapper > summary {
+      cursor: pointer; padding: 8px 16px; font-size: 12px; color: var(--fgColor-muted, var(--color-fg-muted, #8b949e));
+      border-top: 1px solid var(--borderColor-muted, var(--color-border-muted, #30363d));
+    }
+    .gh-meta-files-wrapper > summary:hover, .gh-group-aux-wrapper > summary:hover { color: var(--fgColor-default, var(--color-fg-default, #e6edf3)); }
+    .gh-group-aux-wrapper > li { border-left: none !important; background-color: transparent !important; }
+
+    .gh-notes-toggle {
+      appearance: none; background: none; border: none; padding: 0; margin: 0 0 8px;
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;
+      color: var(--fgColor-muted, var(--color-fg-muted, #8b949e)); font-size: 14px; font-weight: 600;
+    }
+    .gh-notes-toggle:hover { color: var(--fgColor-default, var(--color-fg-default, #e6edf3)); }
+    .markdown-body.gh-notes-collapsed { display: none !important; }
+    .gh-notes-chevron { display: inline-block; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid currentColor; transition: transform 0.12s ease; transform-origin: 50% 40%; }
+    .gh-notes-toggle.is-collapsed .gh-notes-chevron { transform: rotate(-90deg); }
+
+    .gh-arch-help-btn {
+      appearance: none; width: 22px; height: 22px; line-height: 1; padding: 0; margin-left: 4px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; font-weight: 600;
+      background-color: var(--button-default-bgColor-rest, var(--color-btn-bg, #21262d));
+      border: 1px solid var(--button-default-borderColor-rest, var(--color-btn-border, rgba(240,246,252,0.1)));
+      border-radius: 6px; color: var(--button-default-fgColor-rest, var(--color-btn-text, #c9d1d9));
+    }
+    .gh-arch-help-btn:hover { background-color: var(--button-default-bgColor-hover, var(--color-btn-hover-bg, #30363d)); border-color: var(--button-default-borderColor-hover, var(--color-btn-hover-border, rgba(240,246,252,0.3))); }
+
+    .gh-arch-help-overlay { position: fixed; inset: 0; z-index: 2147482999; background-color: rgba(1,4,9,0.6); display: flex; align-items: center; justify-content: center; }
+    .gh-arch-help-modal {
+      background-color: var(--color-canvas-default, #0d1117); border: 1px solid var(--color-border-default, #30363d);
+      border-radius: 8px; padding: 16px 20px; max-width: 92vw; max-height: 85vh; overflow: auto; position: relative;
+      box-shadow: var(--shadow-floating-large, 0 8px 24px rgba(0,0,0,0.4));
+    }
+    .gh-arch-help-modal h3 { margin: 0 0 8px; font-size: 16px; }
+    .gh-arch-help-tip { margin: 0 0 12px; font-size: 12px; color: var(--color-fg-muted, #8b949e); }
+    .gh-arch-help-modal table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    .gh-arch-help-modal th, .gh-arch-help-modal td { border: 1px solid var(--color-border-default, #30363d); padding: 6px 10px; text-align: left; vertical-align: top; }
+    .gh-arch-help-modal th { background-color: var(--color-canvas-subtle, #161b22); font-weight: 600; }
+    .gh-arch-help-close {
+      position: absolute; top: 6px; right: 10px; background: none; border: none; color: var(--color-fg-muted, #8b949e);
+      cursor: pointer; font-size: 22px; line-height: 1; padding: 0;
+    }
+    .gh-arch-help-close:hover { color: var(--color-fg-default, #e6edf3); }
+    .gh-dl-count { font-size: 12px; }
+
+.ghb-toast.ghb-err{background:#b62324;}
+</style>
+<style>html,body{margin:0;min-height:100%;background:#070b0f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif}.preview-note{position:fixed;left:18px;top:18px;z-index:2147483006;max-width:330px;padding:10px 12px;border:1px solid #263641;border-radius:10px;background:#0b1014;color:#a3b1bb;font-size:12px;line-height:1.6}.preview-note b{color:#e9eef2}.preview-host{position:relative;z-index:2147483005;display:flex;justify-content:flex-end;padding:14px 18px;background:#fff;border-bottom:1px solid #d5e0da}</style>
+</head>
+<body>
+<div class="preview-note"><b>GitHub 加速助手 v1.5.8</b><br>概览页：状态指标、节点健康度与快捷动作。</div>
+<div class="preview-host"><button style="height:32px;padding:0 12px;border:1px solid #d5e0da;border-radius:8px;background:#f7faf8;color:#101820">加速</button></div>
+<div id="ghb-panel" class="ghb-scope ghb-open" role="dialog" aria-modal="true" aria-label="GitHub 加速助手" aria-hidden="false" tabindex="-1"><div class="ghb-head">  <span class="ghb-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#5bd68f"></rect><rect x="14.7" y="6.2" width="2.6" height="9.6" rx="1.3" fill="#0b1014"></rect><path d="M9.4 15.2h13.2l-6.6 6.8z" fill="#0b1014"></path><rect x="9.2" y="22.4" width="13.6" height="2.5" rx="1.25" fill="#0b1014" opacity=".85"></rect><circle cx="24.5" cy="8" r="5.8" fill="#07120c" opacity=".22"></circle><path d="M25.7 4 22.4 8.9h2.1l-1.6 2.9 3-4.8h-1.9z" fill="#0b1014"></path></svg></span>  <h2>GitHub 加速助手</h2>  <span class="ghb-ver">v1.5.8</span>  <span class="ghb-spacer"></span>  <button class="ghb-icon-btn" id="ghb-panel-close" title="关闭" aria-label="关闭设置面板"><svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg></button></div><div class="ghb-tabs" role="tablist" aria-label="GitHub 加速助手功能">  <button class="ghb-tab ghb-on" role="tab" aria-controls="ghb-page-overview" aria-selected="true" data-tab="overview">概览</button>  <button class="ghb-tab" role="tab" aria-controls="ghb-page-nodes" aria-selected="false" data-tab="nodes">节点</button>  <button class="ghb-tab" role="tab" aria-controls="ghb-page-inject" aria-selected="false" data-tab="inject">注入</button>  <button class="ghb-tab" role="tab" aria-controls="ghb-page-enhance" aria-selected="false" data-tab="enhance">增强</button>  <button class="ghb-tab" role="tab" aria-controls="ghb-page-settings" aria-selected="false" data-tab="settings">设置</button></div><div class="ghb-body">  <div class="ghb-page ghb-on" role="tabpanel" id="ghb-page-overview"><div class="ghb-overview">  <div class="ghb-hero">    <div><span class="ghb-eyebrow">GITHUB TOOLKIT</span><h3>下载加速与 Release 增强</h3>      <p>把镜像选择、页内下载入口和 Release 信息增强收在一个低噪音控制台里。</p></div>    <span class="ghb-pill"><span class="ghb-dot ghb-online"></span>节点就绪</span>  </div>  <div class="ghb-kpi-grid">    <div class="ghb-kpi"><div class="ghb-kpi-label"><span class="ghb-kpi-icon"><svg viewBox="0 0 24 24"><path d="M14 2 5 13h5l-1 9 9-11h-5l1-9z"></path></svg></span>可用镜像</div><b class="ghb-kpi-value">5</b><span class="ghb-kpi-help">37 个已同步</span></div>    <div class="ghb-kpi"><div class="ghb-kpi-label"><span class="ghb-kpi-icon"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-8 3.58-8 8s3.58 8 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"></path></svg></span>平均延迟</div><b class="ghb-kpi-value">279ms</b><span class="ghb-kpi-help">4 个已完成测速</span></div>    <div class="ghb-kpi"><div class="ghb-kpi-label"><span class="ghb-kpi-icon"><svg viewBox="0 0 24 24"><path d="M11 3h2v8h3l-4 4-4-4h3V3zM4 19h16v2H4z"></path></svg></span>页面注入</div><b class="ghb-kpi-value">10</b><span class="ghb-kpi-help">个下载场景已启用</span></div>    <div class="ghb-kpi"><div class="ghb-kpi-label"><span class="ghb-kpi-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#5bd68f"></rect><rect x="14.7" y="6.2" width="2.6" height="9.6" rx="1.3" fill="#0b1014"></rect><path d="M9.4 15.2h13.2l-6.6 6.8z" fill="#0b1014"></path><rect x="9.2" y="22.4" width="13.6" height="2.5" rx="1.25" fill="#0b1014" opacity=".85"></rect><circle cx="24.5" cy="8" r="5.8" fill="#07120c" opacity=".22"></circle><path d="M25.7 4 22.4 8.9h2.1l-1.6 2.9 3-4.8h-1.9z" fill="#0b1014"></path></svg></span>Release 增强</div><b class="ghb-kpi-value">3</b><span class="ghb-kpi-help">项展示能力已启用</span></div>  </div>  <div class="ghb-overview-grid">    <div class="ghb-overview-card"><h4>镜像节点</h4><p>候选队列可用，下载会自动优先选择低延迟节点。</p><div class="ghb-overview-actions"><button class="ghb-btn ghb-primary" id="ghb-ov-refresh"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-8 3.58-8 8s3.58 8 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"></path></svg>刷新节点</button><button class="ghb-btn" id="ghb-ov-probe"><svg viewBox="0 0 24 24"><path d="M14 2 5 13h5l-1 9 9-11h-5l1-9z"></path></svg>全部测速</button><button class="ghb-btn" id="ghb-ov-nodes">管理节点</button></div></div>    <div class="ghb-overview-card"><h4>页面与 Release</h4><p>页面按钮按场景注入；Release 资产采用懒加载监听，展开后会自动补齐入口。</p><div class="ghb-overview-actions"><button class="ghb-btn" id="ghb-ov-inject">配置注入</button><button class="ghb-btn" id="ghb-ov-enhance">配置增强</button></div></div>  </div>  <div class="ghb-overview-note"><b>状态摘要</b> · 手动选择下载节点 · 页内按钮已开启 · 版本 v1.5.8</div></div></div>  <div class="ghb-page" role="tabpanel" id="ghb-page-nodes" hidden=""><div class="ghb-status">  <span class="ghb-dot ghb-online"></span>  <span>37 个节点 · 最快 86ms · 平均 279ms</span>  <span class="ghb-tail">更新 14:39</span></div><div class="ghb-toolbar">  <button class="ghb-btn" id="ghb-n-refresh"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-8 3.58-8 8s3.58 8 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"></path></svg>刷新节点</button>  <button class="ghb-btn" id="ghb-n-probe"><svg viewBox="0 0 24 24"><path d="M14 2 5 13h5l-1 9 9-11h-5l1-9z"></path></svg>全部测速</button>  <button class="ghb-btn" id="ghb-n-all">全选</button>  <button class="ghb-btn" id="ghb-n-none">全不选</button>  <button class="ghb-btn" id="ghb-n-top">Top10</button></div><div class="ghb-field"><input class="ghb-input" id="ghb-n-filter" placeholder="筛选域名…" value=""></div><div class="ghb-field"><input class="ghb-input" id="ghb-n-add" placeholder="添加自建节点，如 https://gh.example.com"><button class="ghb-btn" id="ghb-n-add-btn">添加</button></div><div class="ghb-list" id="ghb-n-list"><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.example.com" checked=""><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.example.com">example.com<span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-fast"><span class="ghb-bar"><i class="ghb-f-fast" style="width:5.733333333333333%"></i></span><span>86ms</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.example.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh2.example.com" checked=""><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh2.example.com">example.com<span class="ghb-tag" style="margin-left:6px;">香港</span></div>  <div class="ghb-meta ghb-t-fast"><span class="ghb-bar"><i class="ghb-f-fast" style="width:9.466666666666667%"></i></span><span>142ms</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh2.example.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh3.example.com" checked=""><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh3.example.com">example.com<span class="ghb-tag" style="margin-left:6px;">日本</span></div>  <div class="ghb-meta ghb-t-fast"><span class="ghb-bar"><i class="ghb-f-fast" style="width:17.866666666666667%"></i></span><span>268ms</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh3.example.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh4.example.com" checked=""><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh4.example.com">example.com<span class="ghb-tag" style="margin-left:6px;">多国</span></div>  <div class="ghb-meta ghb-t-mid"><span class="ghb-bar"><i class="ghb-f-mid" style="width:41.333333333333336%"></i></span><span>620ms</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh4.example.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh5.example.com" checked=""><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh5.example.com">example.com<span class="ghb-tag" style="margin-left:6px;">英国</span></div>  <div class="ghb-meta ghb-t-fast"><span class="ghb-bar"><i class="ghb-f-fast" style="width:2%"></i></span><span>0ms</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh5.example.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh-proxy.com"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh-proxy.com">gh-proxy.com<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">多国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh-proxy.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://ghproxy.net"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://ghproxy.net">ghproxy.net<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">英国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://ghproxy.net">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.llkk.cc"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.llkk.cc">llkk.cc<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">多国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.llkk.cc">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://hub.ddayh.com"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://hub.ddayh.com">ddayh.com<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">多国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://hub.ddayh.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.con.sh"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.con.sh">con.sh<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">多国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.con.sh">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://ghproxy.053000.xyz"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://ghproxy.053000.xyz">053000.xyz<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">多国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://ghproxy.053000.xyz">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.h233.eu.org"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.h233.eu.org">eu.org<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.h233.eu.org">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.ddlc.top"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.ddlc.top">ddlc.top<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.ddlc.top">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://ghproxy.it"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://ghproxy.it">ghproxy.it<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://ghproxy.it">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://github.boki.moe"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://github.boki.moe">boki.moe<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://github.boki.moe">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.jasonzeng.dev"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.jasonzeng.dev">jasonzeng.dev<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.jasonzeng.dev">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.monlor.com"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.monlor.com">monlor.com<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.monlor.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://github.geekery.cn"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://github.geekery.cn">geekery.cn<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://github.geekery.cn">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://github.ednovas.xyz"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://github.ednovas.xyz">ednovas.xyz<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://github.ednovas.xyz">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://ghfile.geekertao.top"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://ghfile.geekertao.top">geekertao.top<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://ghfile.geekertao.top">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://ghp.keleyaa.com"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://ghp.keleyaa.com">keleyaa.com<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://ghp.keleyaa.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.chjina.com"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.chjina.com">chjina.com<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.chjina.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://ghpxy.hwinzniej.top"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://ghpxy.hwinzniej.top">hwinzniej.top<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://ghpxy.hwinzniej.top">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://cdn.crashmc.com"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://cdn.crashmc.com">crashmc.com<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://cdn.crashmc.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://git.yylx.win"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://git.yylx.win">yylx.win<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://git.yylx.win">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gitproxy.mrhjx.cn"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gitproxy.mrhjx.cn">mrhjx.cn<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gitproxy.mrhjx.cn">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://ghproxy.cxkpro.top"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://ghproxy.cxkpro.top">cxkpro.top<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://ghproxy.cxkpro.top">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.xxooo.cf"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.xxooo.cf">xxooo.cf<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.xxooo.cf">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.idayer.com"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.idayer.com">idayer.com<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.idayer.com">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://gh.zwy.one"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://gh.zwy.one">zwy.one<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://gh.zwy.one">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://ghproxy.monkeyray.net"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://ghproxy.monkeyray.net">monkeyray.net<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://ghproxy.monkeyray.net">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://hk.gh-proxy.org"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://hk.gh-proxy.org">gh-proxy.org<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">香港</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://hk.gh-proxy.org">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://cdn.gh-proxy.org"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://cdn.gh-proxy.org">gh-proxy.org<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">日本</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://cdn.gh-proxy.org">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://edgeone.gh-proxy.org"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://edgeone.gh-proxy.org">gh-proxy.org<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">多国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://edgeone.gh-proxy.org">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://ghfast.top"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://ghfast.top">ghfast.top<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">多国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://ghfast.top">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://wget.la"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://wget.la">wget.la<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">多国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://wget.la">测速</button></div><div class="ghb-row"><label class="ghb-cb"><input type="checkbox" class="ghb-n-cb" data-url="https://down.npee.cn/?"><span></span></label><div class="ghb-main">  <div class="ghb-name" title="https://down.npee.cn/?">npee.cn<span class="ghb-tag" style="margin-left:6px;">内置</span><span class="ghb-tag" style="margin-left:6px;">美国</span></div>  <div class="ghb-meta ghb-t-slow"><span class="ghb-bar"><i class="ghb-f-slow" style="width:2%"></i></span><span>未测速</span></div></div><button class="ghb-btn ghb-n-test" data-url="https://down.npee.cn/?">测速</button></div></div></div>  <div class="ghb-page" role="tabpanel" id="ghb-page-inject" hidden=""><div class="ghb-hint">控制各位置「镜像下载」按钮的显示。改动立即生效，已渲染的按钮需刷新页面才移除。</div><div class="ghb-setting">  <label class="ghb-label" for="ghb-inj-release-zip">    <span class="ghb-lt">Release 压缩包</span>    <span class="ghb-ld">Release 页面的 Source code (zip / tar.gz)</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-inj-release-zip" data-key="release-zip" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-inj-release-asset">    <span class="ghb-lt">Release 附件</span>    <span class="ghb-ld">Release 页面上传的二进制附件</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-inj-release-asset" data-key="release-asset" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-inj-release-notes">    <span class="ghb-lt">更新日志正文</span>    <span class="ghb-ld">Release 更新日志里的下载链接，逐链接注入</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-inj-release-notes" data-key="release-notes" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-inj-raw-file">    <span class="ghb-lt">Raw 原始文件</span>    <span class="ghb-ld">文件查看页的原始文件按钮</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-inj-raw-file" data-key="raw-file" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-inj-clone-zip">    <span class="ghb-lt">Clone 弹框 ZIP</span>    <span class="ghb-ld">仓库页 Code 下拉框里的 Download ZIP</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-inj-clone-zip" data-key="clone-zip" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-inj-repo-archive">    <span class="ghb-lt">仓库 Code 按钮</span>    <span class="ghb-ld">仓库主页 Code 下拉中的源码包</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-inj-repo-archive" data-key="repo-archive" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-inj-lfs-file">    <span class="ghb-lt">LFS 大文件</span>    <span class="ghb-ld">Git LFS 托管的大文件链接</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-inj-lfs-file" data-key="lfs-file" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-inj-gist-raw">    <span class="ghb-lt">Gist 原始文件</span>    <span class="ghb-ld">Gist 代码片段的 Raw 链接</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-inj-gist-raw" data-key="gist-raw" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-inj-compare-diff">    <span class="ghb-lt">Patch / Diff</span>    <span class="ghb-ld">Compare 与提交页面的 .patch / .diff</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-inj-compare-diff" data-key="compare-diff" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-inj-generic">    <span class="ghb-lt">通用兜底</span>    <span class="ghb-ld">其它带 download 属性的 GitHub 链接</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-inj-generic" data-key="generic" checked=""><i></i></span></div></div>  <div class="ghb-page" role="tabpanel" id="ghb-page-enhance" hidden=""><div class="ghb-hint">Release 增强显示：文件分组排序、下载量、精确时间、日志折叠，均可独立开关。改动即时生效，部分需刷新页面。</div><div class="ghb-setting">  <label class="ghb-label" for="ghb-e-groupSort">    <span class="ghb-lt">文件分组排序</span>    <span class="ghb-ld">按平台分组、按当前系统/架构排序，高亮最可能安装的包，并提供 OS / 架构手动切换</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-e-groupSort" data-key="groupSort" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-e-downloadCount">    <span class="ghb-lt">显示下载量</span>    <span class="ghb-ld">通过 GitHub API 显示每个 Release 文件的下载次数（受 API 限流影响）</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-e-downloadCount" data-key="downloadCount" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-e-replaceTime">    <span class="ghb-lt">相对时间转精确时间</span>    <span class="ghb-ld">将「2 days ago」替换为「YYYY-MM-DD HH:MM:SS」</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-e-replaceTime" data-key="replaceTime"><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-e-collapsibleNotes">    <span class="ghb-lt">更新日志可折叠</span>    <span class="ghb-ld">给 Release 更新日志增加折叠开关，默认展开</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-e-collapsibleNotes" data-key="collapsibleNotes" checked=""><i></i></span></div></div>  <div class="ghb-page" role="tabpanel" id="ghb-page-settings" hidden=""><div class="ghb-setting">  <label class="ghb-label" for="ghb-s-autorefresh">    <span class="ghb-lt">启动时刷新节点</span>    <span class="ghb-ld">打开页面时若缓存过期则自动拉取最新节点</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-s-autorefresh"><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-s-launcher">    <span class="ghb-lt">显示页头入口</span>    <span class="ghb-ld">关闭后可用油猴菜单「打开加速面板」呼出</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-s-launcher" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-s-pagebtn">    <span class="ghb-lt">显示页面内镜像按钮</span>    <span class="ghb-ld">关闭后 GitHub 页面不出现注入的加速按钮，可用面板或页头入口手动打开弹窗</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-s-pagebtn" checked=""><i></i></span></div><div class="ghb-setting">  <label class="ghb-label" for="ghb-s-auto">    <span class="ghb-lt">全自动下载</span>    <span class="ghb-ld">开启：自动选最快镜像直发（无感，失败自动换下一个）；关闭：每次下载先弹窗手选镜像</span>  </label>  <span class="ghb-switch"><input type="checkbox" id="ghb-s-auto"><i></i></span></div><div class="ghb-setting">  <span class="ghb-label"><span class="ghb-lt">恢复默认设置</span>  <span class="ghb-ld">清空节点缓存与全部偏好</span></span>  <button class="ghb-btn ghb-danger" id="ghb-s-reset"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"></path></svg>重置</button></div><div class="ghb-about">  <b>v1.5.8</b> · 作者 EFate<br>  本脚本不接管下载：只负责挑选可用镜像并生成直链，下载一律走浏览器原生通道，Gopeed / IDM 等工具可正常接管。<br>  若浏览器无反应，点「复制链接」粘贴进下载工具即可。</div></div></div><div class="ghb-foot"><span>作者 EFate</span><span id="ghb-panel-count">已启用 5 / 37</span></div></div>
+<div id="ghb-overlay" class="ghb-open"></div>
+</body></html>

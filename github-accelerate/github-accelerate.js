@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         GitHub 加速 & 增强助手
 // @namespace    js-hub/github-accelerate
-// @version      1.5.7
+// @version      1.5.8
 // @description  GitHub 镜像加速下载 + Release 增强显示：多源节点发现（双聚合接口 + 内置公益镜像池兜底 + 自建节点，统一管理测速）、直链交付（只管发射，兼容 Gopeed）；并对 Release 文件分组排序、显示下载量、精确时间、折叠日志。
 // @author       EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/github-accelerate/github-accelerate.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/github-accelerate/github-accelerate.js
-// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232da44e'/%3E%3Crect x='14.7' y='6.2' width='2.6' height='9.6' rx='1.3' fill='%23fff'/%3E%3Cpath d='M9.4 15.2h13.2l-6.6 6.8z' fill='%23fff'/%3E%3Crect x='9.2' y='22.4' width='13.6' height='2.5' rx='1.25' fill='%23fff' opacity='.85'/%3E%3Ccircle cx='24.5' cy='8' r='5.8' fill='%23000' opacity='.22'/%3E%3Cpath d='M25.7 4 22.4 8.9h2.1l-1.6 2.9 3-4.8h-1.9z' fill='%23fff'/%3E%3C/svg%3E
+// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235bd68f'/%3E%3Crect x='14.7' y='6.2' width='2.6' height='9.6' rx='1.3' fill='%230b1014'/%3E%3Cpath d='M9.4 15.2h13.2l-6.6 6.8z' fill='%230b1014'/%3E%3Crect x='9.2' y='22.4' width='13.6' height='2.5' rx='1.25' fill='%230b1014' opacity='.85'/%3E%3Ccircle cx='24.5' cy='8' r='5.8' fill='%23000' opacity='.22'/%3E%3Cpath d='M25.7 4 22.4 8.9h2.1l-1.6 2.9 3-4.8h-1.9z' fill='%230b1014'/%3E%3C/svg%3E
 // @match        *://github.com/*
 // @match        *://gist.github.com/*
 // @match        *://*.github.com/*
@@ -56,7 +56,7 @@
      * ==================================================================== */
 
     const NS = 'ghBoost';
-    const VERSION = '1.5.7';
+    const VERSION = '1.5.8';
     const VERSION_LABEL = 'v' + VERSION;
     const AUTHOR = 'EFate';
     const TAG = '[' + NS + ']';
@@ -256,7 +256,7 @@
         showLauncher: true,
         autoDownload: false,              // 全自动下载：开=自动选最快镜像直发（无感）；关=每次下载弹窗手选
         showPageButtons: true,     // GitHub 页面内注入镜像加速按钮的主开关
-        lastTab: 'nodes',
+        lastTab: 'overview',
         inject: Object.assign({}, DEFAULT_INJECT),
         enhance: Object.assign({}, ENHANCE_DEFAULT)
     };
@@ -383,12 +383,12 @@
     // 全部内联 SVG：规避 GitHub CSP 的 img-src 限制，也不再依赖任何外域图片
     // 图标来源唯一：入口、面板与下载弹窗都复用这一份内联 SVG。
     const SCRIPT_ICON = '<svg viewBox="0 0 32 32" aria-hidden="true">' +
-        '<rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#2da44e"/>' +
-        '<rect x="14.7" y="6.2" width="2.6" height="9.6" rx="1.3" fill="#fff"/>' +
-        '<path d="M9.4 15.2h13.2l-6.6 6.8z" fill="#fff"/>' +
-        '<rect x="9.2" y="22.4" width="13.6" height="2.5" rx="1.25" fill="#fff" opacity=".85"/>' +
-        '<circle cx="24.5" cy="8" r="5.8" fill="#0d1117" opacity=".22"/>' +
-        '<path d="M25.7 4 22.4 8.9h2.1l-1.6 2.9 3-4.8h-1.9z" fill="#fff"/></svg>';
+        '<rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#5bd68f"/>' +
+        '<rect x="14.7" y="6.2" width="2.6" height="9.6" rx="1.3" fill="#0b1014"/>' +
+        '<path d="M9.4 15.2h13.2l-6.6 6.8z" fill="#0b1014"/>' +
+        '<rect x="9.2" y="22.4" width="13.6" height="2.5" rx="1.25" fill="#0b1014" opacity=".85"/>' +
+        '<circle cx="24.5" cy="8" r="5.8" fill="#07120c" opacity=".22"/>' +
+        '<path d="M25.7 4 22.4 8.9h2.1l-1.6 2.9 3-4.8h-1.9z" fill="#0b1014"/></svg>';
     const Icons = {
         mark: SCRIPT_ICON,
         refresh: '<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-8 3.58-8 8s3.58 8 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>',
@@ -1638,25 +1638,25 @@
 /* 主题色挂在 html 上：注入到页面里的按钮与 toast 不在 .ghb-scope 内，
    同样需要读到这些变量；明暗切换直接跟随 GitHub 的 data-color-mode */
 html{
-  --ghb-accent:#2da44e; --ghb-accent-2:#1a7f37; --ghb-accent-fg:#ffffff;
-  --ghb-good:#2da44e; --ghb-warn:#d29922; --ghb-bad:#f85149;
+  --ghb-accent:#5bd68f; --ghb-accent-2:#3fbd76; --ghb-accent-fg:#07120c;
+  --ghb-good:#5bd68f; --ghb-warn:#e5b35b; --ghb-bad:#ff7b72;
 }
 html[data-color-mode="light"]{
-  --ghb-accent:#1a7f37; --ghb-accent-2:#116329;
+  --ghb-accent:#18794e; --ghb-accent-2:#11623e; --ghb-accent-fg:#ffffff;
 }
 .ghb-scope{
-  --ghb-bg:#0d1117; --ghb-bg-2:#161b22; --ghb-bg-3:#21262d;
-  --ghb-bd:#30363d; --ghb-bd-2:#21262d;
-  --ghb-fg:#e6edf3; --ghb-fg-2:#8b949e; --ghb-fg-3:#6e7681;
-  --ghb-shadow:0 16px 44px rgba(0,0,0,.5);
+  --ghb-bg:#0b1014; --ghb-bg-2:#101820; --ghb-bg-3:#17242e;
+  --ghb-bd:#263641; --ghb-bd-2:#1b2932;
+  --ghb-fg:#e9eef2; --ghb-fg-2:#a3b1bb; --ghb-fg-3:#788892;
+  --ghb-shadow:0 20px 70px rgba(0,0,0,.42);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
   color:var(--ghb-fg); font-size:13px; line-height:1.5;
 }
 .ghb-scope.ghb-light{
-  --ghb-bg:#ffffff; --ghb-bg-2:#f6f8fa; --ghb-bg-3:#eaeef2;
-  --ghb-bd:#d0d7de; --ghb-bd-2:#d8dee4;
-  --ghb-fg:#1f2328; --ghb-fg-2:#59636e; --ghb-fg-3:#818b98;
-  --ghb-shadow:0 16px 44px rgba(31,35,40,.16);
+  --ghb-bg:#f7faf8; --ghb-bg-2:#ffffff; --ghb-bg-3:#eef4f1;
+  --ghb-bd:#d5e0da; --ghb-bd-2:#e4ece7;
+  --ghb-fg:#101820; --ghb-fg-2:#4d5f68; --ghb-fg-3:#66766f;
+  --ghb-shadow:0 18px 48px rgba(16,24,32,.16);
 }
 .ghb-scope svg{width:1em;height:1em;fill:currentColor;flex:none;vertical-align:-.125em;}
 
@@ -1684,9 +1684,9 @@ html[data-color-mode="light"]{
 /* ---------- 面板：居中，三 Tab ---------- */
 #ghb-panel{
   position:fixed; left:50%; top:50%; z-index:2147483002;
-  width:460px; max-width:calc(100vw - 32px); max-height:84vh;
+  width:560px; max-width:calc(100vw - 28px); max-height:86vh;
   background:var(--ghb-bg); border:1px solid var(--ghb-bd);
-  border-radius:14px; box-shadow:var(--ghb-shadow);
+  border-radius:16px; box-shadow:var(--ghb-shadow);
   display:flex; flex-direction:column; overflow:hidden;
   opacity:0; visibility:hidden; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
   transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1), visibility .22s;
@@ -1706,7 +1706,7 @@ html[data-color-mode="light"]{
 }
 .ghb-icon-btn:hover{background:var(--ghb-bg-3); color:var(--ghb-fg);}
 
-.ghb-tabs{display:flex; border-bottom:1px solid var(--ghb-bd-2); flex:none; background:var(--ghb-bg-2);}
+.ghb-tabs{display:flex; border-bottom:1px solid var(--ghb-bd-2); flex:none; background:var(--ghb-bg-2); overflow-x:auto; scrollbar-width:none;}
 .ghb-tab{
   flex:1; padding:10px 0; border:none; background:transparent; cursor:pointer;
   font-family:inherit; font-size:13px; color:var(--ghb-fg-2);
@@ -1720,6 +1720,33 @@ html[data-color-mode="light"]{
 .ghb-body::-webkit-scrollbar-thumb{background:var(--ghb-bd); border-radius:4px;}
 .ghb-page{display:none;}
 .ghb-page.ghb-on{display:block;}
+
+/* ---------- 概览：先给结论，再给动作 ---------- */
+.ghb-overview{padding:16px 16px 18px;}
+.ghb-hero{display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:14px;}
+.ghb-eyebrow{display:block; margin-bottom:5px; color:var(--ghb-accent); font-size:10px; font-weight:700; letter-spacing:.12em;}
+.ghb-hero h3{margin:0; color:var(--ghb-fg); font-size:18px; line-height:1.25; letter-spacing:-.02em;}
+.ghb-hero p{margin:6px 0 0; max-width:390px; color:var(--ghb-fg-2); font-size:12px; line-height:1.65;}
+.ghb-pill{display:inline-flex; align-items:center; gap:6px; flex:none; padding:5px 9px; border:1px solid var(--ghb-bd); border-radius:999px; background:var(--ghb-bg-2); color:var(--ghb-fg-2); font-size:11px; white-space:nowrap;}
+.ghb-kpi-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:12px;}
+.ghb-kpi{position:relative; min-height:86px; padding:12px; border:1px solid var(--ghb-bd-2); border-radius:12px; background:var(--ghb-bg-2); overflow:hidden;}
+.ghb-kpi::after{content:''; position:absolute; right:-18px; bottom:-24px; width:66px; height:66px; border-radius:50%; background:var(--ghb-accent-soft, rgba(91,214,143,.12));}
+.ghb-kpi-label{display:flex; align-items:center; gap:6px; color:var(--ghb-fg-2); font-size:11px;}
+.ghb-kpi-icon{width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; background:var(--ghb-accent-soft, rgba(91,214,143,.12)); color:var(--ghb-accent);}
+.ghb-kpi-icon svg{width:13px; height:13px;}
+.ghb-kpi-value{display:block; margin-top:7px; color:var(--ghb-fg); font-size:24px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums;}
+.ghb-kpi-help{display:block; margin-top:5px; color:var(--ghb-fg-3); font-size:10px;}
+.ghb-overview-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+.ghb-overview-card{padding:13px; border:1px solid var(--ghb-bd-2); border-radius:12px; background:var(--ghb-bg-2);}
+.ghb-overview-card h4{margin:0; color:var(--ghb-fg); font-size:12px; font-weight:650;}
+.ghb-overview-card p{margin:5px 0 11px; color:var(--ghb-fg-2); font-size:11px; line-height:1.55;}
+.ghb-overview-actions{display:flex; flex-wrap:wrap; gap:6px;}
+.ghb-overview-note{margin-top:10px; padding:9px 11px; border:1px solid var(--ghb-bd-2); border-radius:9px; background:var(--ghb-bg-3); color:var(--ghb-fg-2); font-size:11px; line-height:1.55;}
+.ghb-overview-note b{color:var(--ghb-fg);}
+.ghb-chip{display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border:1px solid var(--ghb-bd); border-radius:999px; color:var(--ghb-fg-2); font-size:10px;}
+.ghb-chip.ghb-chip-good{color:var(--ghb-good); border-color:color-mix(in srgb, var(--ghb-good) 45%, var(--ghb-bd));}
+.ghb-chip.ghb-chip-warn{color:var(--ghb-warn); border-color:color-mix(in srgb, var(--ghb-warn) 45%, var(--ghb-bd));}
+@media (max-width: 520px){.ghb-overview-grid{grid-template-columns:1fr;}.ghb-hero{flex-direction:column;}.ghb-kpi-value{font-size:21px;}}
 
 .ghb-status{
   display:flex; align-items:center; gap:8px; padding:10px 16px;
@@ -2211,19 +2238,21 @@ html[data-color-mode="light"]{
                     '  <h2>GitHub 加速助手</h2>' +
                     '  <span class="ghb-ver">' + VERSION_LABEL + '</span>' +
                     '  <span class="ghb-spacer"></span>' +
-                    '  <button class="ghb-icon-btn" id="ghb-panel-close" title="关闭">' + Icons.close + '</button>' +
+                    '  <button class="ghb-icon-btn" id="ghb-panel-close" title="关闭" aria-label="关闭设置面板">' + Icons.close + '</button>' +
                     '</div>' +
-                    '<div class="ghb-tabs">' +
-                    '  <button class="ghb-tab" data-tab="nodes">节点</button>' +
-                    '  <button class="ghb-tab" data-tab="inject">注入</button>' +
-                    '  <button class="ghb-tab" data-tab="enhance">增强</button>' +
-                    '  <button class="ghb-tab" data-tab="settings">设置</button>' +
+                    '<div class="ghb-tabs" role="tablist" aria-label="GitHub 加速助手功能">' +
+                    '  <button class="ghb-tab" role="tab" aria-controls="ghb-page-overview" aria-selected="false" data-tab="overview">概览</button>' +
+                    '  <button class="ghb-tab" role="tab" aria-controls="ghb-page-nodes" aria-selected="false" data-tab="nodes">节点</button>' +
+                    '  <button class="ghb-tab" role="tab" aria-controls="ghb-page-inject" aria-selected="false" data-tab="inject">注入</button>' +
+                    '  <button class="ghb-tab" role="tab" aria-controls="ghb-page-enhance" aria-selected="false" data-tab="enhance">增强</button>' +
+                    '  <button class="ghb-tab" role="tab" aria-controls="ghb-page-settings" aria-selected="false" data-tab="settings">设置</button>' +
                     '</div>' +
                     '<div class="ghb-body">' +
-                    '  <div class="ghb-page" id="ghb-page-nodes"></div>' +
-                    '  <div class="ghb-page" id="ghb-page-inject"></div>' +
-                    '  <div class="ghb-page" id="ghb-page-enhance"></div>' +
-                    '  <div class="ghb-page" id="ghb-page-settings"></div>' +
+                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-overview"></div>' +
+                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-nodes"></div>' +
+                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-inject"></div>' +
+                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-enhance"></div>' +
+                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-settings"></div>' +
                     '</div>' +
                     '<div class="ghb-foot"><span>作者 ' + AUTHOR + '</span><span id="ghb-panel-count"></span></div>';
 
@@ -2231,11 +2260,12 @@ html[data-color-mode="light"]{
                 root.querySelectorAll('.ghb-tab').forEach((btn) => {
                     btn.addEventListener('click', () => this.switch(btn.dataset.tab));
                 });
+                this.renderOverviewPage();
                 this.renderNodesPage();
                 this.renderInjectPage();
                 this.renderEnhancePage();
                 this.renderSettingsPage();
-                this.switch(Settings.get().lastTab || 'nodes');
+                this.switch(Settings.get().lastTab || 'overview');
             },
 
             toggle() {
@@ -2258,15 +2288,67 @@ html[data-color-mode="light"]{
                 // 旧版本可能残留已废弃页签（如 tools），回落到节点页
                 if (!this.root.querySelector('#ghb-page-' + tab)) tab = 'nodes';
                 Settings.set({ lastTab: tab });
-                this.root.querySelectorAll('.ghb-tab').forEach((b) => b.classList.toggle('ghb-on', b.dataset.tab === tab));
-                this.root.querySelectorAll('.ghb-page').forEach((p) => p.classList.toggle('ghb-on', p.id === 'ghb-page-' + tab));
+                this.root.querySelectorAll('.ghb-tab').forEach((b) => {
+                    const on = b.dataset.tab === tab;
+                    b.classList.toggle('ghb-on', on);
+                    b.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
+                this.root.querySelectorAll('.ghb-page').forEach((p) => {
+                    const on = p.id === 'ghb-page-' + tab;
+                    p.classList.toggle('ghb-on', on);
+                    p.hidden = !on;
+                });
             },
 
             refresh() {
+                this.renderOverviewPage();
                 this.renderNodesPage();
                 this.renderInjectPage();
                 this.renderEnhancePage();
                 this.renderSettingsPage();
+            },
+
+            renderOverviewPage() {
+                const page = this.root.querySelector('#ghb-page-overview');
+                if (!page) return;
+                const st = Settings.get();
+                const nodes = NodeStore.nodes || [];
+                const candidates = NodeStore.candidates();
+                const measured = nodes.map((n) => n.latency || 0).filter((ms) => ms > 0 && ms < LATENCY_UNKNOWN);
+                const avg = measured.length ? Math.round(measured.reduce((a, b) => a + b, 0) / measured.length) + 'ms' : '—';
+                const injectOn = Object.keys(st.inject || {}).filter((k) => st.inject[k]).length;
+                const enhanceOn = Object.keys(st.enhance || {}).filter((k) => st.enhance[k]).length;
+                const ready = candidates.length > 0 && !NodeStore.isStale();
+                const statusText = ready ? '节点就绪' : nodes.length ? '候选待刷新' : '等待同步';
+                page.innerHTML =
+                    '<div class="ghb-overview">' +
+                    '  <div class="ghb-hero">' +
+                    '    <div><span class="ghb-eyebrow">GITHUB TOOLKIT</span><h3>下载加速与 Release 增强</h3>' +
+                    '      <p>把镜像选择、页内下载入口和 Release 信息增强收在一个低噪音控制台里。</p></div>' +
+                    '    <span class="ghb-pill"><span class="ghb-dot ' + (ready ? 'ghb-online' : '') + '"></span>' + statusText + '</span>' +
+                    '  </div>' +
+                    '  <div class="ghb-kpi-grid">' +
+                    '    <div class="ghb-kpi"><div class="ghb-kpi-label"><span class="ghb-kpi-icon">' + Icons.bolt + '</span>可用镜像</div><b class="ghb-kpi-value">' + candidates.length + '</b><span class="ghb-kpi-help">' + nodes.length + ' 个已同步</span></div>' +
+                    '    <div class="ghb-kpi"><div class="ghb-kpi-label"><span class="ghb-kpi-icon">' + Icons.refresh + '</span>平均延迟</div><b class="ghb-kpi-value">' + avg + '</b><span class="ghb-kpi-help">' + (measured.length ? measured.length + ' 个已完成测速' : '尚无测速样本') + '</span></div>' +
+                    '    <div class="ghb-kpi"><div class="ghb-kpi-label"><span class="ghb-kpi-icon">' + Icons.download + '</span>页面注入</div><b class="ghb-kpi-value">' + injectOn + '</b><span class="ghb-kpi-help">个下载场景已启用</span></div>' +
+                    '    <div class="ghb-kpi"><div class="ghb-kpi-label"><span class="ghb-kpi-icon">' + Icons.mark + '</span>Release 增强</div><b class="ghb-kpi-value">' + enhanceOn + '</b><span class="ghb-kpi-help">项展示能力已启用</span></div>' +
+                    '  </div>' +
+                    '  <div class="ghb-overview-grid">' +
+                    '    <div class="ghb-overview-card"><h4>镜像节点</h4><p>' + (candidates.length ? '候选队列可用，下载会自动优先选择低延迟节点。' : '先刷新节点，脚本才能为下载链接选择可用镜像。') + '</p><div class="ghb-overview-actions"><button class="ghb-btn ghb-primary" id="ghb-ov-refresh">' + Icons.refresh + '刷新节点</button><button class="ghb-btn" id="ghb-ov-probe">' + Icons.bolt + '全部测速</button><button class="ghb-btn" id="ghb-ov-nodes">管理节点</button></div></div>' +
+                    '    <div class="ghb-overview-card"><h4>页面与 Release</h4><p>页面按钮按场景注入；Release 资产采用懒加载监听，展开后会自动补齐入口。</p><div class="ghb-overview-actions"><button class="ghb-btn" id="ghb-ov-inject">配置注入</button><button class="ghb-btn" id="ghb-ov-enhance">配置增强</button></div></div>' +
+                    '  </div>' +
+                    '  <div class="ghb-overview-note"><b>状态摘要</b> · ' + (Settings.get().autoDownload ? '全自动下载已开启' : '手动选择下载节点') + ' · ' + (Settings.get().showPageButtons ? '页内按钮已开启' : '页内按钮已关闭') + ' · 版本 ' + VERSION_LABEL + '</div>' +
+                    '</div>';
+                const refresh = page.querySelector('#ghb-ov-refresh');
+                if (refresh) refresh.addEventListener('click', (e) => this.onRefresh(e.currentTarget));
+                const probe = page.querySelector('#ghb-ov-probe');
+                if (probe) probe.addEventListener('click', (e) => this.onProbe(e.currentTarget));
+                const nodesBtn = page.querySelector('#ghb-ov-nodes');
+                if (nodesBtn) nodesBtn.addEventListener('click', () => this.switch('nodes'));
+                const injectBtn = page.querySelector('#ghb-ov-inject');
+                if (injectBtn) injectBtn.addEventListener('click', () => this.switch('inject'));
+                const enhanceBtn = page.querySelector('#ghb-ov-enhance');
+                if (enhanceBtn) enhanceBtn.addEventListener('click', () => this.switch('enhance'));
             },
 
             renderNodesPage() {
@@ -2829,6 +2911,7 @@ html[data-color-mode="light"]{
 
         // 状态变更 → 面板/弹窗自动重绘，无需手工调用刷新
         NodeStore.subscribe(() => {
+            View.Panel.renderOverviewPage();
             View.Panel.renderList();
             View.DlModal.renderNodes();
         });
