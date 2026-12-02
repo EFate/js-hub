@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         贴吧清爽净化助手
 // @namespace    js-hub/tieba-enhance
-// @version      1.0.1
+// @version      1.0.2
 // @description  净化（广告/活动横幅/悬浮器件/会员推广）、精简（右侧栏居中/签名档/楼层杂物/彩名恢复）、阅读（帖子宽屏/图片原图/楼主高亮）、中转链接直链化 —— 12 个开关，4 组分类，菜单打开设置面板，零依赖零网络请求
 // @author       EFate
+// @copyright    2026 EFate
 // @license      MIT
 // @match        *://tieba.baidu.com/*
 // @match        *://*.tieba.baidu.com/*
@@ -24,7 +25,7 @@
     // L1 配置层 · 选项定义表（一切开关的唯一来源）、选择器表与存储键约定 tb.*
     // ======================================================================
 
-    var VERSION = '1.0.1';
+    var VERSION = '1.0.2';
     var SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 3z"/><path d="M8 9h8M8 12.5h5"/></svg>';
     var PREFIX = 'tb';           // 存储键前缀：tb.<开关名>
     var MARK = 'data-tb';        // DOM 幂等标记前缀：data-tb-<任务>
@@ -440,23 +441,27 @@
     // ======================================================================
 
     var PANEL_CSS = [
-        'html{--tb-accent:#2da44e;--tb-accent-2:#1a7f37;--tb-accent-fg:#ffffff;',
-        '--tb-good:#2da44e;--tb-warn:#d29922;--tb-bad:#f85149;}',
+        'html{--tb-accent:#5bd68f;--tb-accent-2:#3fbd76;--tb-accent-fg:#07120c;',
+        '--tb-good:#5bd68f;--tb-warn:#e5b35b;--tb-bad:#ff7b72;}',
         '.tb-scope{',
-        '--tb-bg:#0d1117;--tb-bg-2:#161b22;--tb-bg-3:#21262d;',
-        '--tb-bd:#30363d;--tb-bd-2:#21262d;',
-        '--tb-fg:#e6edf3;--tb-fg-2:#8b949e;--tb-fg-3:#6e7681;',
-        '--tb-shadow:0 16px 44px rgba(0,0,0,.5);',
+        '--tb-bg:#0b1014;--tb-bg-2:#101820;--tb-bg-3:#17242e;',
+        '--tb-bd:#263641;--tb-bd-2:#1b2932;--tb-bd-strong:#506575;',
+        '--tb-fg:#e9eef2;--tb-fg-2:#a3b1bb;--tb-fg-3:#788892;',
+        '--tb-focus:#8be9b5;--tb-focus-ring:0 0 0 3px rgba(91,214,143,.28);',
+        '--tb-shadow:0 20px 70px rgba(0,0,0,.42);',
         'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;',
         'color:var(--tb-fg);font-size:13px;line-height:1.5;}',
         '@media (prefers-color-scheme: light){',
-        '.tb-scope{--tb-bg:#ffffff;--tb-bg-2:#f6f8fa;--tb-bg-3:#eaeef2;',
-        '--tb-bd:#d0d7de;--tb-bd-2:#d8dee4;',
-        '--tb-fg:#1f2328;--tb-fg-2:#59636e;--tb-fg-3:#818b98;',
-        '--tb-shadow:0 16px 44px rgba(31,35,40,.16);}}',
+        '.tb-scope{--tb-bg:#f7faf8;--tb-bg-2:#ffffff;--tb-bg-3:#eef4f1;',
+        '--tb-bd:#d5e0da;--tb-bd-2:#e4ece7;--tb-bd-strong:#7f8e87;',
+        '--tb-fg:#101820;--tb-fg-2:#4d5f68;--tb-fg-3:#5f6f78;',
+        '--tb-accent:#147a4b;--tb-accent-2:#0f633d;--tb-accent-fg:#ffffff;',
+        '--tb-good:#1f7a4d;--tb-warn:#8a5a00;--tb-bad:#b83c3c;',
+        '--tb-focus:#147a4b;--tb-focus-ring:0 0 0 3px rgba(20,122,75,.22);',
+        '--tb-shadow:0 20px 60px rgba(16,24,32,.16);}}',
         '#tb-overlay{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.5);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s;}',
         '#tb-overlay.tb-open{opacity:1;visibility:visible;pointer-events:auto;}',
-        '#tb-panel{position:fixed;left:50%;top:50%;z-index:2147483002;width:460px;max-width:calc(100vw - 32px);max-height:84vh;',
+        '#tb-panel{position:fixed;left:50%;top:50%;z-index:2147483002;width:520px;max-width:calc(100vw - 24px);max-height:min(84vh,760px);',
         'background:var(--tb-bg);border:1px solid var(--tb-bd);border-radius:14px;box-shadow:var(--tb-shadow);',
         'display:flex;flex-direction:column;overflow:hidden;opacity:0;visibility:hidden;transform:translate(-50%,-46%) scale(.97);pointer-events:none;',
         'transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1),visibility .22s;}',
@@ -466,8 +471,9 @@
         '.tb-brand{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--tb-accent);color:var(--tb-accent-fg);flex:none;}',
         '.tb-brand svg{width:16px;height:16px;}',
         '.tb-head .tb-ver{font-size:11px;color:var(--tb-fg-2);border:1px solid var(--tb-bd);border-radius:999px;padding:1px 7px;}',
-        '.tb-tabs{display:flex;border-bottom:1px solid var(--tb-bd-2);flex:none;background:var(--tb-bg-2);}',
-        '.tb-tab{flex:1;padding:10px 0;border:none;background:transparent;cursor:pointer;font-family:inherit;font-size:13px;',
+        '.tb-tabs{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--tb-bd-2);flex:none;background:var(--tb-bg-2);}',
+        '.tb-tabs::-webkit-scrollbar{display:none;}',
+        '.tb-tab{flex:1 0 auto;min-width:88px;padding:10px 12px;border:none;background:transparent;cursor:pointer;font-family:inherit;font-size:13px;white-space:nowrap;',
         'color:var(--tb-fg-2);border-bottom:2px solid transparent;transition:color .15s,background .15s;}',
         '.tb-tab:hover{color:var(--tb-fg);background:var(--tb-bg-3);}',
         '.tb-tab.tb-on{color:var(--tb-fg);font-weight:600;border-bottom-color:var(--tb-accent);}',
@@ -489,12 +495,24 @@
         '.tb-icon-btn{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:none;border-radius:6px;',
         'background:transparent;color:var(--tb-fg-2);cursor:pointer;font-size:14px;transition:background .15s,color .15s;}',
         '.tb-icon-btn:hover{background:var(--tb-bg-3);color:var(--tb-fg);}',
-        '#tb-panel :focus-visible,#tb-overlay:focus-visible{outline:2px solid var(--tb-accent);outline-offset:2px;}',
+        '#tb-panel :focus-visible,#tb-overlay:focus-visible{outline:2px solid var(--tb-focus);outline-offset:2px;}',
         '.tb-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}',
         '@media (prefers-reduced-motion: reduce){#tb-overlay,#tb-panel,.tb-switch i,.tb-switch i::after,.tb-tab,.tb-icon-btn{animation-duration:.01ms !important;transition-duration:.01ms !important;}}'
     ].join('\n');
 
     var uiBuilt = false;
+    var lastFocus = null;
+    function trapFocus(ev) {
+        if (ev.key !== 'Tab') return;
+        var panel = document.getElementById('tb-panel');
+        if (!panel || !panel.classList.contains('tb-open')) return;
+        var nodes = panel.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])');
+        var list = Array.prototype.filter.call(nodes, function (node) { return node.offsetParent !== null; });
+        if (!list.length) return;
+        var first = list[0], last = list[list.length - 1];
+        if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+        else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    }
 
     // 开关行 DOM：标题 + 说明 + 开关（label/说明来自 OPT_DEFS，单一来源）
     function makeSettingRow(name) {
@@ -538,7 +556,7 @@
         panel.id = 'tb-panel';
         panel.className = 'tb-scope';
         panel.setAttribute('role', 'dialog');
-        panel.setAttribute('aria-label', '贴吧清爽净化助手设置');
+        panel.setAttribute('aria-labelledby', 'tb-title');
         panel.setAttribute('aria-modal', 'true');
         panel.setAttribute('aria-hidden', 'true');
         panel.tabIndex = -1;
@@ -549,6 +567,7 @@
         brand.className = 'tb-brand';
         brand.innerHTML = SCRIPT_ICON;
         var h2 = document.createElement('h2');
+        h2.id = 'tb-title';
         h2.textContent = '贴吧清爽净化助手';
         var ver = document.createElement('span');
         ver.className = 'tb-ver';
@@ -565,6 +584,8 @@
 
         var tabs = document.createElement('div');
         tabs.className = 'tb-tabs';
+        tabs.setAttribute('role', 'tablist');
+        tabs.setAttribute('aria-label', '设置分类');
         var body = document.createElement('div');
         body.className = 'tb-body';
 
@@ -576,12 +597,21 @@
         GROUPS.forEach(function (g, idx) {
             var tab = document.createElement('button');
             tab.className = 'tb-tab' + (idx === 0 ? ' tb-on' : '');
+            tab.id = 'tb-tab-' + idx;
+            tab.setAttribute('role', 'tab');
+            tab.setAttribute('aria-controls', 'tb-page-' + idx);
+            tab.setAttribute('aria-selected', idx === 0 ? 'true' : 'false');
+            tab.tabIndex = idx === 0 ? 0 : -1;
             tab.setAttribute('data-tab', g);
             tab.textContent = g;
             tabs.appendChild(tab);
 
             var page = document.createElement('div');
             page.className = 'tb-page' + (idx === 0 ? ' tb-on' : '');
+            page.id = 'tb-page-' + idx;
+            page.setAttribute('role', 'tabpanel');
+            page.setAttribute('aria-labelledby', 'tb-tab-' + idx);
+            page.hidden = idx !== 0;
             page.setAttribute('data-page', g);
             (namesByGroup[g] || []).forEach(function (n) {
                 page.appendChild(makeSettingRow(n));
@@ -592,6 +622,7 @@
         panel.appendChild(head);
         panel.appendChild(tabs);
         panel.appendChild(body);
+        panel.addEventListener('keydown', trapFocus);
         var live = document.createElement('div');
         live.id = 'tb-live';
         live.className = 'tb-live';
@@ -605,6 +636,7 @@
 
     function openPanel() {
         buildUI();
+        lastFocus = document.activeElement;
         document.getElementById('tb-overlay').classList.add('tb-open');
         var panel = document.getElementById('tb-panel');
         panel.classList.add('tb-open');
@@ -617,6 +649,23 @@
         var p = document.getElementById('tb-panel');
         if (o) o.classList.remove('tb-open');
         if (p) { p.classList.remove('tb-open'); p.setAttribute('aria-hidden', 'true'); }
+        if (lastFocus && typeof lastFocus.focus === 'function') { try { lastFocus.focus(); } catch (e) { /* 焦点已移出文档 */ } }
+    }
+
+    function switchTab(group) {
+        var all = document.querySelectorAll('.tb-tab');
+        for (var i = 0; i < all.length; i++) {
+            var on = all[i].getAttribute('data-tab') === group;
+            all[i].classList.toggle('tb-on', on);
+            all[i].setAttribute('aria-selected', on ? 'true' : 'false');
+            all[i].tabIndex = on ? 0 : -1;
+        }
+        var pages = document.querySelectorAll('.tb-page');
+        for (var j = 0; j < pages.length; j++) {
+            var active = pages[j].getAttribute('data-page') === group;
+            pages[j].classList.toggle('tb-on', active);
+            pages[j].hidden = !active;
+        }
     }
 
     function bindPanelEvents() {
@@ -627,16 +676,7 @@
             if (t && t.id === 'tb-overlay') { closePanel(); return; }
             if (t && (t.id === 'tb-close' || (t.closest && t.closest('#tb-close')))) { closePanel(); return; }
             var tab = t && t.closest ? t.closest('.tb-tab') : null;
-            if (tab) {
-                var g = tab.getAttribute('data-tab');
-                var all = document.querySelectorAll('.tb-tab');
-                for (var i = 0; i < all.length; i++) all[i].classList.remove('tb-on');
-                tab.classList.add('tb-on');
-                var pages = document.querySelectorAll('.tb-page');
-                for (var j = 0; j < pages.length; j++) {
-                    pages[j].classList.toggle('tb-on', pages[j].getAttribute('data-page') === g);
-                }
-            }
+            if (tab) switchTab(tab.getAttribute('data-tab'));
         }, false);
 
         document.addEventListener('change', function (ev) {
@@ -650,6 +690,18 @@
         }, false);
 
         document.addEventListener('keydown', function (ev) {
+            var tab = ev.target && ev.target.closest ? ev.target.closest('.tb-tab') : null;
+            if (tab && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+                var tabs = Array.prototype.slice.call(document.querySelectorAll('.tb-tab'));
+                var index = tabs.indexOf(tab);
+                if (index >= 0) {
+                    ev.preventDefault();
+                    var next = tabs[(index + (ev.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+                    switchTab(next.getAttribute('data-tab'));
+                    next.focus();
+                }
+                return;
+            }
             if (ev.key === 'Escape') closePanel();   // 面板规范：Esc 关闭（唯一允许的快捷键）
         }, false);
     }

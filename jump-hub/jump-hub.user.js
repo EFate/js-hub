@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         链接直跳助手
 // @namespace    js-hub/jump-hub
-// @version      1.3.7
+// @version      1.3.8
 // @description  点一次链接就直接到目标网站：跳过「安全提示 / 即将离开 / 确认跳转」这类中转页，网盘链接自动带上旁边写着的提取码直达并解锁，统一在新标签页打开。全自动、全程零提示，不用选文字、不用点第二次、不用手输提取码。
 // @author       EFate
+// @copyright    2026 EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/jump-hub/jump-hub.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/jump-hub/jump-hub.user.js
@@ -66,7 +67,7 @@
 (function () {
 	"use strict";
 
-	const VERSION = "1.3.7";
+	const VERSION = "1.3.8";
 	const SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h9v13H4z"/><path d="M9 12h11M16 8l4 4-4 4"/></svg>';
 	const ATTR = "data-jh";
 	const KEY = {
@@ -1856,28 +1857,32 @@
 
 	const CSS = `
 html{
-  --jh-accent:#2da44e; --jh-accent-2:#1a7f37; --jh-accent-fg:#ffffff;
-  --jh-good:#2da44e; --jh-warn:#d29922; --jh-bad:#f85149;
+  --jh-accent:#5bd68f; --jh-accent-2:#3fbd76; --jh-accent-fg:#07120c;
+  --jh-good:#5bd68f; --jh-warn:#e5b35b; --jh-bad:#ff7b72;
 }
 .jh-scope{
-  --jh-bg:#0d1117; --jh-bg-2:#161b22; --jh-bg-3:#21262d;
-  --jh-bd:#30363d; --jh-bd-2:#21262d;
-  --jh-fg:#e6edf3; --jh-fg-2:#8b949e; --jh-fg-3:#6e7681;
-  --jh-shadow:0 16px 44px rgba(0,0,0,.5);
+  --jh-bg:#0b1014; --jh-bg-2:#101820; --jh-bg-3:#17242e;
+  --jh-bd:#263641; --jh-bd-2:#1b2932; --jh-bd-strong:#506575;
+  --jh-fg:#e9eef2; --jh-fg-2:#a3b1bb; --jh-fg-3:#788892;
+  --jh-focus:#8be9b5; --jh-focus-ring:0 0 0 3px rgba(91,214,143,.28);
+  --jh-shadow:0 20px 70px rgba(0,0,0,.42);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
   color:var(--jh-fg); font-size:13px; line-height:1.5;
 }
 .jh-scope.jh-light{
-  --jh-bg:#ffffff; --jh-bg-2:#f6f8fa; --jh-bg-3:#eaeef2;
-  --jh-bd:#d0d7de; --jh-bd-2:#d8dee4;
-  --jh-fg:#1f2328; --jh-fg-2:#59636e; --jh-fg-3:#818b98;
-  --jh-shadow:0 16px 44px rgba(31,35,40,.16);
+  --jh-bg:#f7faf8; --jh-bg-2:#ffffff; --jh-bg-3:#eef4f1;
+  --jh-bd:#d5e0da; --jh-bd-2:#e4ece7; --jh-bd-strong:#7f8e87;
+  --jh-fg:#101820; --jh-fg-2:#4d5f68; --jh-fg-3:#5f6f78;
+  --jh-accent:#147a4b; --jh-accent-2:#0f633d; --jh-accent-fg:#ffffff;
+  --jh-good:#1f7a4d; --jh-warn:#8a5a00; --jh-bad:#b83c3c;
+  --jh-focus:#147a4b; --jh-focus-ring:0 0 0 3px rgba(20,122,75,.22);
+  --jh-shadow:0 20px 60px rgba(16,24,32,.16);
 }
 .jh-scope svg{width:1em;height:1em;fill:currentColor;flex:none;vertical-align:-.125em;}
 
 #jh-overlay{position:fixed; inset:0; z-index:2147483001; background:rgba(0,0,0,.5); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .2s, visibility .2s;}
 #jh-overlay.jh-open{opacity:1; visibility:visible; pointer-events:auto;}
-#jh-panel{position:fixed; left:50%; top:50%; z-index:2147483002; width:460px; max-width:calc(100vw - 32px); max-height:84vh;
+#jh-panel{position:fixed; left:50%; top:50%; z-index:2147483002; width:520px; max-width:calc(100vw - 24px); max-height:min(84vh,760px);
   background:var(--jh-bg); border:1px solid var(--jh-bd); border-radius:14px; box-shadow:var(--jh-shadow);
   display:flex; flex-direction:column; overflow:hidden; opacity:0; visibility:hidden; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
   transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1), visibility .22s;}
@@ -1889,8 +1894,9 @@ html{
 .jh-head h2{margin:0; font-size:15px; font-weight:600; color:var(--jh-fg);}
 .jh-head .jh-ver{font-size:11px; color:var(--jh-fg-2); border:1px solid var(--jh-bd); border-radius:999px; padding:1px 7px;}
 .jh-spacer{flex:1;}
-.jh-tabs{display:flex; border-bottom:1px solid var(--jh-bd-2); flex:none; background:var(--jh-bg-2);}
-.jh-tab{flex:1; padding:10px 0; border:none; background:transparent; cursor:pointer; font-family:inherit; font-size:13px;
+.jh-tabs{display:flex; overflow-x:auto; scrollbar-width:none; border-bottom:1px solid var(--jh-bd-2); flex:none; background:var(--jh-bg-2);}
+.jh-tabs::-webkit-scrollbar{display:none;}
+.jh-tab{flex:1 0 auto; min-width:88px; padding:10px 12px; border:none; background:transparent; cursor:pointer; font-family:inherit; font-size:13px; white-space:nowrap;
   color:var(--jh-fg-2); border-bottom:2px solid transparent; transition:color .15s, background .15s;}
 .jh-tab:hover{color:var(--jh-fg); background:var(--jh-bg-3);}
 .jh-tab.jh-on{color:var(--jh-fg); font-weight:600; border-bottom-color:var(--jh-accent);}
@@ -1954,7 +1960,7 @@ html{
 .jh-toast.jh-show{opacity:1; transform:none;}
 .jh-toast.jh-info{background:#1f6feb;} .jh-toast.jh-ok{background:var(--jh-good);}
 .jh-toast.jh-warn{background:#9e6a03;} .jh-toast.jh-err{background:#b62324;}
-#jh-panel :focus-visible,#jh-overlay:focus-visible{outline:2px solid var(--jh-accent);outline-offset:2px;}
+#jh-panel :focus-visible,#jh-overlay:focus-visible{outline:2px solid var(--jh-focus);outline-offset:2px;box-shadow:var(--jh-focus-ring);}
 @media (prefers-reduced-motion: reduce){#jh-overlay,#jh-panel,.jh-toast,.jh-tab,.jh-btn,.jh-switch i,.jh-switch i::after{animation-duration:.01ms !important;transition-duration:.01ms !important;}}
 `;
 
@@ -2165,26 +2171,40 @@ html{
 	function panelHTML() {
 		return `
 		<div id="jh-overlay"></div>
-		<div id="jh-panel" class="jh-scope ${uiLight ? "jh-light" : ""}" role="dialog" aria-label="链接直跳助手" aria-modal="true" aria-hidden="true" tabindex="-1">
+		<div id="jh-panel" class="jh-scope ${uiLight ? "jh-light" : ""}" role="dialog" aria-labelledby="jh-title" aria-modal="true" aria-hidden="true" tabindex="-1">
 			<div class="jh-head">
 				<span class="jh-brand">${SCRIPT_ICON}</span>
-				<h2>链接直跳</h2>
+				<h2 id="jh-title">链接直跳</h2>
 				<span class="jh-ver">v${VERSION}</span>
 				<span class="jh-spacer"></span>
-				<button class="jh-icon-btn" data-act="close" title="关闭">${ICON.close}</button>
+				<button class="jh-icon-btn" data-act="close" title="关闭" aria-label="关闭设置面板">${ICON.close}</button>
 			</div>
-			<div class="jh-tabs">
-				<button class="jh-tab jh-on" data-tab="overview">概览</button>
-				<button class="jh-tab" data-tab="opt">设置</button>
+			<div class="jh-tabs" role="tablist" aria-label="面板分类">
+				<button class="jh-tab jh-on" id="jh-tab-overview" role="tab" aria-controls="jh-page-overview" aria-selected="true" data-tab="overview">概览</button>
+				<button class="jh-tab" id="jh-tab-opt" role="tab" aria-controls="jh-page-opt" aria-selected="false" tabindex="-1" data-tab="opt">设置</button>
 			</div>
 			<div class="jh-body">
-				<div class="jh-page jh-on" data-page="overview">${overviewHTML()}</div>
-				<div class="jh-page" data-page="opt">${optHTML()}</div>
+				<div class="jh-page jh-on" id="jh-page-overview" role="tabpanel" aria-labelledby="jh-tab-overview" data-page="overview">${overviewHTML()}</div>
+				<div class="jh-page" id="jh-page-opt" role="tabpanel" aria-labelledby="jh-tab-opt" data-page="opt" hidden>${optHTML()}</div>
 			</div>
 		</div>`;
 	}
 
 	let currentTab = "overview";
+let lastFocus = null;
+
+function trapFocus(ev) {
+	if (ev.key !== "Tab") return;
+	const panel = document.getElementById("jh-panel");
+	if (!panel || !panel.classList.contains("jh-open")) return;
+	const nodes = panel.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])');
+	const list = Array.prototype.filter.call(nodes, (node) => node.offsetParent !== null);
+	if (!list.length) return;
+	const first = list[0];
+	const last = list[list.length - 1];
+	if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+	else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+}
 
 	function renderPages() {
 		if (!uiRoot) return;
@@ -2199,12 +2219,14 @@ html{
 		if (!opt.on) {
 			toast("脚本已被关闭，可先到设置里打开总开关", "warn");
 		}
+		lastFocus = document.activeElement;
 		if (!uiRoot) {
 			addStyle("jh-style", CSS);
 			const wrap = document.createElement("div");
 			wrap.innerHTML = panelHTML();
 			(document.body || document.documentElement).appendChild(wrap);
 			uiRoot = document;
+			document.getElementById("jh-panel").addEventListener("keydown", trapFocus);
 			bindPanel();
 		}
 		if (tab) switchTab(tab);
@@ -2227,13 +2249,25 @@ html{
 			pn.classList.remove("jh-open");
 			pn.setAttribute("aria-hidden", "true");
 		}
+		if (lastFocus && typeof lastFocus.focus === "function") {
+			try { lastFocus.focus(); } catch (e) { /* 焦点已移出文档 */ }
+		}
 	}
 
 	function switchTab(tab) {
 		currentTab = tab;
 		if (!uiRoot) return;
-		qsa(".jh-tab").forEach((b) => b.classList.toggle("jh-on", b.getAttribute("data-tab") === tab));
-		qsa(".jh-page").forEach((p) => p.classList.toggle("jh-on", p.getAttribute("data-page") === tab));
+		qsa(".jh-tab").forEach((b) => {
+			const on = b.getAttribute("data-tab") === tab;
+			b.classList.toggle("jh-on", on);
+			b.setAttribute("aria-selected", on ? "true" : "false");
+			b.tabIndex = on ? 0 : -1;
+		});
+		qsa(".jh-page").forEach((p) => {
+			const on = p.getAttribute("data-page") === tab;
+			p.classList.toggle("jh-on", on);
+			p.hidden = !on;
+		});
 		renderPages();
 	}
 
@@ -2280,6 +2314,18 @@ html{
 		}, true);
 
 		document.addEventListener("keydown", (e) => {
+			const tab = e.target && e.target.closest ? e.target.closest(".jh-tab") : null;
+			if (tab && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+				const tabs = Array.from(document.querySelectorAll(".jh-tab"));
+				const index = tabs.indexOf(tab);
+				if (index >= 0) {
+					e.preventDefault();
+					const next = tabs[(index + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+					switchTab(next.getAttribute("data-tab"));
+					next.focus();
+				}
+				return;
+			}
 			if (e.key === "Escape") closePanel();
 		}, true);
 	}

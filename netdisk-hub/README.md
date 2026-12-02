@@ -1,6 +1,6 @@
 # 网盘直链下载助手（netdisk-hub）
 
-版本：`1.5.17`
+版本：`1.5.18`
 
 一个油猴脚本（Tampermonkey / Violentmonkey / ScriptCat）：在网盘页面勾选文件 → 换取直链 → 推送给 Aria2 / IDM / 浏览器下载。
 
@@ -106,3 +106,9 @@ mkdir -p ../.tmp && cd ../.tmp && npm i jsdom
 ## Author
 
 **EFate**
+
+## 许可证
+
+本项目采用 [MIT License](../LICENSE) 授权。
+
+你可以自由使用、复制、修改、合并、发布、分发、再许可和销售本脚本；再分发时必须保留原始版权声明和许可声明。脚本按“现状”提供，不附带任何明示或暗示担保。

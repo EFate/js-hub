@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.11
+// @version      1.0.12
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
+// @copyright    2026 EFate
 // @license      MIT
 // @match        *://*/*
 // @match        https://bxs.lozhy.top/*
@@ -27,7 +28,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.11';
+    var VERSION = '1.0.12';
     var ZERO_INJECTION = true;
     var SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 19 6v5.5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z"/><path d="M8.5 9h7l-2.6 3v3.5l-1.9 1V12z"/></svg>';
     var STYLE_ID = 'afh-style';

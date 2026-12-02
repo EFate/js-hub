@@ -10,13 +10,13 @@
 
 | 脚本 | 版本 | 用途 | 脚本文件 | 说明 |
 | --- | ---: | --- | --- | --- |
-| **Copilot 增强助手** | `1.2.5` | Microsoft Copilot 地区标记处理、附件上传重试 | [`copilot-enhance.user.js`](./copilot-enhance/copilot-enhance.user.js) | [README](./copilot-enhance/README.md) |
-| **GitHub 加速 & 增强助手** | `1.5.8` | GitHub 镜像加速、Release 文件分组与信息增强 | [`github-accelerate.js`](./github-accelerate/github-accelerate.js) | [README](./github-accelerate/README.md) |
-| **链接直跳助手** | `1.3.7` | 跳过中转页、网盘提取码联动、新标签页直达 | [`jump-hub.user.js`](./jump-hub/jump-hub.user.js) | [README](./jump-hub/README.md) |
-| **网盘直链下载助手** | `1.5.17` | 百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链、IDM / Aria2 下载调度 | [`netdisk-hub.user.js`](./netdisk-hub/netdisk-hub.user.js) | [README](./netdisk-hub/README.md) |
-| **贴吧清爽净化助手** | `1.0.1` | 贴吧广告净化、侧栏精简、阅读增强 | [`tieba-enhance.user.js`](./tieba-enhance/tieba-enhance.user.js) | [README](./tieba-enhance/README.md) |
-| **知乎阅读增强助手** | `1.5.3` | 知乎净化、阅读宽度、图片增强、夜间模式 | [`zhihu-enhance.user.js`](./zhihu-enhance/zhihu-enhance.user.js) | [README](./zhihu-enhance/README.md) |
-| **通用广告无感过滤助手** | `1.0.11` | 高置信广告无感过滤、保留正常内容、站点规则包 | [`ad-filter-hub.user.js`](./ad-filter-hub/ad-filter-hub.user.js) | [README](./ad-filter-hub/README.md) |
+| **Copilot 增强助手** | `1.2.6` | Microsoft Copilot 地区标记处理、附件上传重试 | [`copilot-enhance.user.js`](./copilot-enhance/copilot-enhance.user.js) | [README](./copilot-enhance/README.md) |
+| **GitHub 加速 & 增强助手** | `1.5.9` | GitHub 镜像加速、Release 文件分组与信息增强 | [`github-accelerate.js`](./github-accelerate/github-accelerate.js) | [README](./github-accelerate/README.md) |
+| **链接直跳助手** | `1.3.8` | 跳过中转页、网盘提取码联动、新标签页直达 | [`jump-hub.user.js`](./jump-hub/jump-hub.user.js) | [README](./jump-hub/README.md) |
+| **网盘直链下载助手** | `1.5.18` | 百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链、IDM / Aria2 下载调度 | [`netdisk-hub.user.js`](./netdisk-hub/netdisk-hub.user.js) | [README](./netdisk-hub/README.md) |
+| **贴吧清爽净化助手** | `1.0.2` | 贴吧广告净化、侧栏精简、阅读增强 | [`tieba-enhance.user.js`](./tieba-enhance/tieba-enhance.user.js) | [README](./tieba-enhance/README.md) |
+| **知乎阅读增强助手** | `1.5.4` | 知乎净化、阅读宽度、图片增强、夜间模式 | [`zhihu-enhance.user.js`](./zhihu-enhance/zhihu-enhance.user.js) | [README](./zhihu-enhance/README.md) |
+| **通用广告无感过滤助手** | `1.0.12` | 高置信广告无感过滤、保留正常内容、站点规则包 | [`ad-filter-hub.user.js`](./ad-filter-hub/ad-filter-hub.user.js) | [README](./ad-filter-hub/README.md) |
 
 ## 安装
 
@@ -43,6 +43,7 @@
 ```text
 js-hub/
 ├─ README.md                         # 总目录：安装、版本、导航
+├─ LICENSE                           # MIT 许可证全文
 ├─ index.html                        # 可视化脚本页：搜索、分类、快速入口
 ├─ .ref_js/                            # 外部参考脚本：按目标分组，一键更新
 ├─ copilot-enhance/                  # 单个脚本的独立发布单元
@@ -74,7 +75,7 @@ js-hub/
 ```
 
 - 目录、命名统一使用 kebab-case。
-- 脚本头必须包含 `@name`、`@namespace js-hub/<目录名>`、`@version`、`@author EFate`、`@license MIT`、`@updateURL`、`@downloadURL`。
+- 脚本头必须包含 `@name`、`@namespace js-hub/<目录名>`、`@version`、`@author EFate`、`@license MIT`、`@updateURL`、`@downloadURL`。`README.md` 必须链接根 `LICENSE` 并写明 MIT 授权摘要。
 - 新架构图放在 `.archify/<脚本名>-architecture.svg`，所有引用使用相对路径。
 - 新增或改名后同步更新根 README、`index.html` 和脚本自己的文档。
 - 详细设计流程见 [`.skills/js-design-system/SKILL.md`](./.skills/js-design-system/SKILL.md)。
@@ -85,3 +86,8 @@ js-hub/
 
 **EFate**
 
+## 许可证
+
+本项目采用 [MIT License](./LICENSE) 授权。
+
+你可以自由使用、复制、修改、合并、发布、分发、再许可和销售本脚本；再分发时必须保留原始版权声明和许可声明。脚本按“现状”提供，不附带任何明示或暗示担保。

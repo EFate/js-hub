@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         GitHub 加速 & 增强助手
 // @namespace    js-hub/github-accelerate
-// @version      1.5.8
+// @version      1.5.9
 // @description  GitHub 镜像加速下载 + Release 增强显示：多源节点发现（双聚合接口 + 内置公益镜像池兜底 + 自建节点，统一管理测速）、直链交付（只管发射，兼容 Gopeed）；并对 Release 文件分组排序、显示下载量、精确时间、折叠日志。
 // @author       EFate
+// @copyright    2026 EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/github-accelerate/github-accelerate.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/github-accelerate/github-accelerate.js
@@ -56,7 +57,7 @@
      * ==================================================================== */
 
     const NS = 'ghBoost';
-    const VERSION = '1.5.8';
+    const VERSION = '1.5.9';
     const VERSION_LABEL = 'v' + VERSION;
     const AUTHOR = 'EFate';
     const TAG = '[' + NS + ']';
@@ -2225,40 +2226,61 @@ html[data-color-mode="light"]{
             open: false,
             root: null,
 
+            trapFocus(e) {
+                if (e.key !== 'Tab' || !this.open) return;
+                const nodes = this.root.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])');
+                const list = [...nodes].filter((node) => node.offsetParent !== null);
+                if (!list.length) return;
+                const first = list[0];
+                const last = list[list.length - 1];
+                if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            },
+
             mount(root) {
                 this.root = root;
                 root.setAttribute('role', 'dialog');
                 root.setAttribute('aria-modal', 'true');
-                root.setAttribute('aria-label', 'GitHub 加速助手');
+                root.setAttribute('aria-labelledby', 'ghb-panel-title');
+                root.addEventListener('keydown', (e) => { if (e.key === 'Tab') this.trapFocus(e); });
                 root.setAttribute('aria-hidden', 'true');
                 root.tabIndex = -1;
                 root.innerHTML =
                     '<div class="ghb-head">' +
                     '  <span class="ghb-mark">' + Icons.mark + '</span>' +
-                    '  <h2>GitHub 加速助手</h2>' +
+                    '  <h2 id="ghb-panel-title">GitHub 加速助手</h2>' +
                     '  <span class="ghb-ver">' + VERSION_LABEL + '</span>' +
                     '  <span class="ghb-spacer"></span>' +
                     '  <button class="ghb-icon-btn" id="ghb-panel-close" title="关闭" aria-label="关闭设置面板">' + Icons.close + '</button>' +
                     '</div>' +
                     '<div class="ghb-tabs" role="tablist" aria-label="GitHub 加速助手功能">' +
-                    '  <button class="ghb-tab" role="tab" aria-controls="ghb-page-overview" aria-selected="false" data-tab="overview">概览</button>' +
-                    '  <button class="ghb-tab" role="tab" aria-controls="ghb-page-nodes" aria-selected="false" data-tab="nodes">节点</button>' +
-                    '  <button class="ghb-tab" role="tab" aria-controls="ghb-page-inject" aria-selected="false" data-tab="inject">注入</button>' +
-                    '  <button class="ghb-tab" role="tab" aria-controls="ghb-page-enhance" aria-selected="false" data-tab="enhance">增强</button>' +
-                    '  <button class="ghb-tab" role="tab" aria-controls="ghb-page-settings" aria-selected="false" data-tab="settings">设置</button>' +
+                    '  <button class="ghb-tab" id="ghb-tab-overview" role="tab" aria-controls="ghb-page-overview" aria-selected="false" data-tab="overview">概览</button>' +
+                    '  <button class="ghb-tab" id="ghb-tab-nodes" role="tab" aria-controls="ghb-page-nodes" aria-selected="false" tabindex="-1" data-tab="nodes">节点</button>' +
+                    '  <button class="ghb-tab" id="ghb-tab-inject" role="tab" aria-controls="ghb-page-inject" aria-selected="false" tabindex="-1" data-tab="inject">注入</button>' +
+                    '  <button class="ghb-tab" id="ghb-tab-enhance" role="tab" aria-controls="ghb-page-enhance" aria-selected="false" tabindex="-1" data-tab="enhance">增强</button>' +
+                    '  <button class="ghb-tab" id="ghb-tab-settings" role="tab" aria-controls="ghb-page-settings" aria-selected="false" tabindex="-1" data-tab="settings">设置</button>' +
                     '</div>' +
                     '<div class="ghb-body">' +
-                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-overview"></div>' +
-                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-nodes"></div>' +
-                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-inject"></div>' +
-                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-enhance"></div>' +
-                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-settings"></div>' +
+                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-overview" aria-labelledby="ghb-tab-overview"></div>' +
+                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-nodes" aria-labelledby="ghb-tab-nodes"></div>' +
+                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-inject" aria-labelledby="ghb-tab-inject"></div>' +
+                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-enhance" aria-labelledby="ghb-tab-enhance"></div>' +
+                    '  <div class="ghb-page" role="tabpanel" id="ghb-page-settings" aria-labelledby="ghb-tab-settings"></div>' +
                     '</div>' +
                     '<div class="ghb-foot"><span>作者 ' + AUTHOR + '</span><span id="ghb-panel-count"></span></div>';
 
                 root.querySelector('#ghb-panel-close').addEventListener('click', () => this.toggle());
                 root.querySelectorAll('.ghb-tab').forEach((btn) => {
                     btn.addEventListener('click', () => this.switch(btn.dataset.tab));
+                    btn.addEventListener('keydown', (e) => {
+                        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                        const tabs = [...root.querySelectorAll('.ghb-tab')];
+                        const index = tabs.indexOf(btn);
+                        const next = tabs[(index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+                        e.preventDefault();
+                        this.switch(next.dataset.tab);
+                        next.focus();
+                    });
                 });
                 this.renderOverviewPage();
                 this.renderNodesPage();
@@ -2292,11 +2314,13 @@ html[data-color-mode="light"]{
                     const on = b.dataset.tab === tab;
                     b.classList.toggle('ghb-on', on);
                     b.setAttribute('aria-selected', on ? 'true' : 'false');
+                    b.tabIndex = on ? 0 : -1;
                 });
                 this.root.querySelectorAll('.ghb-page').forEach((p) => {
                     const on = p.id === 'ghb-page-' + tab;
                     p.classList.toggle('ghb-on', on);
                     p.hidden = !on;
+                    p.setAttribute('aria-hidden', on ? 'false' : 'true');
                 });
             },
 

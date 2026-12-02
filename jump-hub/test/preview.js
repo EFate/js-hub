@@ -134,7 +134,7 @@ const html = `<!doctype html>
   .jh-panel-demo {
     position: relative !important; left: auto !important; top: auto !important;
     transform: none !important; opacity: 1 !important; pointer-events: auto !important;
-    width: 460px; max-width: 100%; max-height: none; margin: 0;
+    width: 520px; max-width: 100%; max-height: none; margin: 0;
   }
   .jh-panel-demo .jh-body { max-height: 520px; }
 </style>
