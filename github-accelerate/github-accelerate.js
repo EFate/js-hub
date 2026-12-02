@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub 加速 & 增强助手
-// @namespace    https://github.com/EFate
-// @version      1.5.6
+// @namespace    js-hub/github-accelerate
+// @version      1.5.7
 // @description  GitHub 镜像加速下载 + Release 增强显示：多源节点发现（双聚合接口 + 内置公益镜像池兜底 + 自建节点，统一管理测速）、直链交付（只管发射，兼容 Gopeed）；并对 Release 文件分组排序、显示下载量、精确时间、折叠日志。
 // @author       EFate
 // @license      MIT
@@ -21,7 +21,6 @@
 // @grant        GM_deleteValue
 // @grant        GM_xmlhttpRequest
 // @grant        GM_addStyle
-// @grant        GM_info
 // @grant        GM_registerMenuCommand
 // @grant        GM_unregisterMenuCommand
 // @run-at       document-idle
@@ -37,7 +36,7 @@
  *   L3  NETWORK     gmRequest · 节点多源降级 · 并发测速
  *   L4  STATE       Settings(三组偏好) + NodeStore（变更即广播）
  *   L5  CAPABILITY  Downloader 直链交付 · Injector 规则表驱动 · Enhancer 增强显示
- *   L6  VIEW        Launcher(右中) · Panel(节点/注入/增强/设置) · DlModal · Toast
+ *   L6  VIEW        Entry(页头) · Panel(节点/注入/增强/设置) · DlModal · Toast
  *   L7  BOOTSTRAP   装配 · Watcher(SPA 统一重扫：单 MutationObserver + turbo/pjax/soft-nav 三通道事件) · 菜单
  *
  *   依赖自上而下单向；SPA 重扫统一由 L7 Watcher 驱动 Injector/Enhancer，
@@ -57,7 +56,8 @@
      * ==================================================================== */
 
     const NS = 'ghBoost';
-    const VERSION = 'v' + (GM_info.script.version || '1.0.0');
+    const VERSION = '1.5.7';
+    const VERSION_LABEL = 'v' + VERSION;
     const AUTHOR = 'EFate';
     const TAG = '[' + NS + ']';
 
@@ -159,7 +159,7 @@
             label: 'Release 附件',
             desc: 'Release 页面上传的二进制附件',
             defaultOn: true,
-            selector: 'a[href*="/releases/download/"]:not(.markdown-body a), a[href*="/releases/expanded_assets/"]:not(.markdown-body a)',
+            selector: 'a[href*="/releases/download/"]:not(.markdown-body a)',
             container: (a) => a.closest('.Box-row, li, tr') || a.parentElement,
             name: (a) => a.textContent.trim()
         },
@@ -256,7 +256,6 @@
         showLauncher: true,
         autoDownload: false,              // 全自动下载：开=自动选最快镜像直发（无感）；关=每次下载弹窗手选
         showPageButtons: true,     // GitHub 页面内注入镜像加速按钮的主开关
-        launcherPos: null,
         lastTab: 'nodes',
         inject: Object.assign({}, DEFAULT_INJECT),
         enhance: Object.assign({}, ENHANCE_DEFAULT)
@@ -382,14 +381,16 @@
     };
 
     // 全部内联 SVG：规避 GitHub CSP 的 img-src 限制，也不再依赖任何外域图片
+    // 图标来源唯一：入口、面板与下载弹窗都复用这一份内联 SVG。
+    const SCRIPT_ICON = '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+        '<rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#2da44e"/>' +
+        '<rect x="14.7" y="6.2" width="2.6" height="9.6" rx="1.3" fill="#fff"/>' +
+        '<path d="M9.4 15.2h13.2l-6.6 6.8z" fill="#fff"/>' +
+        '<rect x="9.2" y="22.4" width="13.6" height="2.5" rx="1.25" fill="#fff" opacity=".85"/>' +
+        '<circle cx="24.5" cy="8" r="5.8" fill="#0d1117" opacity=".22"/>' +
+        '<path d="M25.7 4 22.4 8.9h2.1l-1.6 2.9 3-4.8h-1.9z" fill="#fff"/></svg>';
     const Icons = {
-        mark: '<svg viewBox="0 0 32 32" aria-hidden="true">' +
-            '<rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#2da44e"/>' +
-            '<rect x="14.7" y="6.2" width="2.6" height="9.6" rx="1.3" fill="#fff"/>' +
-            '<path d="M9.4 15.2h13.2l-6.6 6.8z" fill="#fff"/>' +
-            '<rect x="9.2" y="22.4" width="13.6" height="2.5" rx="1.25" fill="#fff" opacity=".85"/>' +
-            '<circle cx="24.5" cy="8" r="5.8" fill="#0d1117" opacity=".22"/>' +
-            '<path d="M25.7 4 22.4 8.9h2.1l-1.6 2.9 3-4.8h-1.9z" fill="#fff"/></svg>',
+        mark: SCRIPT_ICON,
         refresh: '<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-8 3.58-8 8s3.58 8 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>',
         close: '<svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
         download: '<svg viewBox="0 0 24 24"><path d="M11 3h2v8h3l-4 4-4-4h3V3zM4 19h16v2H4z"/></svg>',
@@ -1192,19 +1193,20 @@
 
         attach(container, link, scenario) {
             if (!container || !link || !link.href) return;
-            // 逐链接去重：更新日志正文一行常有多个下载链接，容器级去重会导致只出一个按钮
-            if (link.dataset.ghbLinked === '1') return;
-            // selector 已限定 github 域名（含 codeload.github.com），此处不再二次过滤
             const href = link.href;
             const name = scenario.name(link) || Utils.filenameFromUrl(href);
-            if (scenario.inline) {
-                link.dataset.ghbLinked = '1';
-                link.after(this.build(href, name));            // 正文内嵌：按钮紧跟各自链接
-            } else {
-                if (container.querySelector(':scope > .ghb-dl-btn')) return;   // 资产行等容器保持单按钮视觉
-                link.dataset.ghbLinked = '1';
-                container.appendChild(this.build(href, name));
+            const existing = scenario.inline
+                ? (link.nextElementSibling && link.nextElementSibling.matches('.ghb-dl-btn') ? link.nextElementSibling : null)
+                : Array.from(container.children).find((el) => el.matches('.ghb-dl-btn'));
+            if (existing) {
+                // React/Turbo 可能保留链接节点但删掉按钮；按真实 DOM 校验，而不是信任一次性 dataset 标记。
+                if (existing.dataset.ghbUrl === href) return;
+                existing.remove();
             }
+            const btn = this.build(href, name);
+            btn.dataset.ghbUrl = href;
+            if (scenario.inline) link.after(btn);
+            else container.appendChild(btn);
         },
 
         run() {
@@ -1381,50 +1383,49 @@
             const summary = details.querySelector('summary');
             const titleSpan = summary ? (summary.querySelector('.d-inline-flex.flex-items-center') || summary) : null;
             if (!titleSpan) return;
-            const dlBtn = titleSpan.querySelector('.gh-fetch-dl-btn');
+            let dlBtn = titleSpan.querySelector('.gh-fetch-dl-btn');
 
-            // 下载量按钮
-            if (this.active('downloadCount') && !summary.dataset.ghDlBtn) {
-                summary.dataset.ghDlBtn = '1';
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'Button Button--secondary Button--small ml-3 gh-fetch-dl-btn';
-                btn.innerHTML = '<span class="Button-content"><span class="Button-label">显示下载量</span></span>';
-                btn.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (details.dataset.ghFetching === '1') return;
-                    const refresh = !!details._assets;
-                    btn.querySelector('.Button-label').textContent = '获取中…';
-                    btn.disabled = true;
-                    this.fetchCounts(repo, tag).then((assets) => {
-                        details._assets = assets;
-                        this.injectCounts(details, assets);
-                        btn.querySelector('.Button-label').textContent = '刷新下载量';
-                        btn.disabled = false;
-                    }).catch(() => {
-                        btn.querySelector('.Button-label').textContent = '获取失败(限流)';
-                        btn.disabled = false;
+            // 下载量按钮：以真实 DOM 为幂等依据，宿主重渲染后能自动补回。
+            if (this.active('downloadCount')) {
+                if (!dlBtn) {
+                    dlBtn = document.createElement('button');
+                    dlBtn.type = 'button';
+                    dlBtn.className = 'Button Button--secondary Button--small ml-3 gh-fetch-dl-btn';
+                    dlBtn.innerHTML = '<span class="Button-content"><span class="Button-label">显示下载量</span></span>';
+                    dlBtn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (details.dataset.ghFetching === '1') return;
+                        details.dataset.ghFetching = '1';
+                        dlBtn.querySelector('.Button-label').textContent = '获取中…';
+                        dlBtn.disabled = true;
+                        this.fetchCounts(repo, tag).then((assets) => {
+                            details._assets = assets;
+                            this.injectCounts(details, assets);
+                            dlBtn.querySelector('.Button-label').textContent = '刷新下载量';
+                        }).catch(() => {
+                            dlBtn.querySelector('.Button-label').textContent = '获取失败(限流)';
+                        }).finally(() => {
+                            details.dataset.ghFetching = '';
+                            dlBtn.disabled = false;
+                        });
                     });
-                });
-                titleSpan.appendChild(btn);
+                    titleSpan.appendChild(dlBtn);
+                }
                 if (details._assets) this.injectCounts(details, details._assets);
-            } else if (!this.active('downloadCount')) {
-                if (dlBtn) { dlBtn.remove(); summary.dataset.ghDlBtn = ''; }
-                // 同时清掉已注入的计数
+            } else if (dlBtn) {
+                dlBtn.remove();
                 details.querySelectorAll('.gh-dl-count').forEach((el) => el.remove());
             }
 
             // OS / 架构 下拉 + 架构说明（与 groupSort 绑定，共用 buildSelect）
             if (this.active('groupSort')) {
-                if (!summary.dataset.ghOsSel) {
-                    summary.dataset.ghOsSel = '1';
+                if (!titleSpan.querySelector('.gh-os-select')) {
                     titleSpan.appendChild(this.buildSelect(
                         'gh-os-select', Arch.OS_OPTIONS, this._os || Arch.getCurrentOS(),
                         (v) => { this._os = v; }));
                 }
-                if (!summary.dataset.ghArchSel) {
-                    summary.dataset.ghArchSel = '1';
+                if (!titleSpan.querySelector('.gh-arch-select')) {
                     titleSpan.appendChild(this.buildSelect(
                         'gh-arch-select', Arch.ARCH_OPTIONS, this._arch || Arch.getCurrentArch(),
                         (v) => { this._arch = v; }));
@@ -1440,9 +1441,9 @@
                 }
             } else {
                 const os = titleSpan.querySelector('.gh-os-select');
-                if (os) { os.remove(); summary.dataset.ghOsSel = ''; }
+                if (os) os.remove();
                 const arch = titleSpan.querySelector('.gh-arch-select');
-                if (arch) { arch.remove(); summary.dataset.ghArchSel = ''; }
+                if (arch) arch.remove();
                 const help = titleSpan.querySelector('.gh-arch-help-btn');
                 if (help) help.remove();
             }
@@ -1470,7 +1471,14 @@
 
             // 幂等签名：行数 或 用户所选 OS/架构 任一变化才重排，避免 MutationObserver 死循环，
             // 同时保证切换 OS/架构下拉时文件顺序会真正重新排序（仅比较行数会导致切换失效）。
-            const sig = os + '|' + arch + '|' + rows.length;
+            const hrefSig = rows
+                .map((r) => {
+                    const link = r.querySelector('a[href*="/releases/download/"], a[href*="/archive/"], a[href*="/attestations/"]');
+                    return link ? (link.getAttribute('href') || '') : '';
+                })
+                .sort()
+                .join('|');
+            const sig = os + '|' + arch + '|' + hrefSig;
             if (details.dataset.ghSortSig === sig) return;
             details.dataset.ghSortSig = sig;
 
@@ -1623,7 +1631,7 @@
     };
 
     /* ======================================================================
-     * L6 · VIEW —— 样式表 / 启动器 / 面板 / 下载弹窗 / Toast
+     * L6 · VIEW —— 样式表 / 页头入口 / 面板 / 下载弹窗 / Toast
      * ==================================================================== */
 
     const CSS = `
@@ -1652,29 +1660,26 @@ html[data-color-mode="light"]{
 }
 .ghb-scope svg{width:1em;height:1em;fill:currentColor;flex:none;vertical-align:-.125em;}
 
-/* ---------- 启动器：右侧中部圆形按钮，可拖拽，默认贴右 ---------- */
+/* ---------- 入口：注入 GitHub 头部，不做悬浮球 ---------- */
 #ghb-launcher{
-  position:fixed; right:0; top:50%; transform:translateY(-50%);
-  margin-right:10px; z-index:2147483000;
-  width:44px; height:44px; padding:0;
-  display:flex; align-items:center; justify-content:center;
-  border:none; border-radius:50%;
-  background:var(--ghb-accent); color:#fff; cursor:pointer;
-  box-shadow:0 6px 20px rgba(0,0,0,.32);
-  transition:background .18s, box-shadow .18s, transform .18s, filter .18s;
-  font-family:inherit; line-height:1;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  height:32px; padding:0 10px; margin:0 8px;
+  border:1px solid var(--ghb-bd); border-radius:8px;
+  background:var(--ghb-bg-2); color:var(--ghb-fg); cursor:pointer;
+  font-family:inherit; font-size:12px; line-height:1;
+  transition:background .15s, border-color .15s, color .15s;
 }
-#ghb-launcher:hover{background:var(--ghb-accent-2); box-shadow:0 8px 26px rgba(0,0,0,.4); transform:translateY(-50%) scale(1.06);}
-#ghb-launcher.ghb-dragging{cursor:grabbing; filter:brightness(1.08); user-select:none; transform:translateY(-50%) scale(.96);}
-#ghb-launcher .ghb-lau-mark{width:26px;height:26px;display:block;}
-#ghb-launcher .ghb-lau-mark svg{width:26px;height:26px;}
+#ghb-launcher:hover{background:var(--ghb-bg-3); border-color:var(--ghb-fg-3);}
+#ghb-launcher .ghb-lau-mark{width:18px;height:18px;display:flex;align-items:center;justify-content:center;flex:none;}
+#ghb-launcher .ghb-lau-mark svg{width:18px;height:18px;}
 
 /* ---------- 遮罩 ---------- */
 #ghb-overlay{
   position:fixed; inset:0; z-index:2147483001;
-  background:rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity .2s;
+  background:rgba(0,0,0,.5); opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity .2s, visibility .2s;
 }
-#ghb-overlay.ghb-open{opacity:1; pointer-events:auto;}
+#ghb-overlay.ghb-open{opacity:1; visibility:visible; pointer-events:auto;}
 
 /* ---------- 面板：居中，三 Tab ---------- */
 #ghb-panel{
@@ -1683,10 +1688,10 @@ html[data-color-mode="light"]{
   background:var(--ghb-bg); border:1px solid var(--ghb-bd);
   border-radius:14px; box-shadow:var(--ghb-shadow);
   display:flex; flex-direction:column; overflow:hidden;
-  opacity:0; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
-  transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1);
+  opacity:0; visibility:hidden; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
+  transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1), visibility .22s;
 }
-#ghb-panel.ghb-open{opacity:1; transform:translate(-50%,-50%) scale(1); pointer-events:auto;}
+#ghb-panel.ghb-open{opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto;}
 
 .ghb-head{display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--ghb-bd-2); flex:none;}
 .ghb-head .ghb-mark{width:24px;height:24px;}
@@ -1813,9 +1818,9 @@ html[data-color-mode="light"]{
 #ghb-dl{
   position:fixed; inset:0; z-index:2147483003; display:flex;
   align-items:center; justify-content:center;
-  opacity:0; pointer-events:none; transition:opacity .2s;
+  opacity:0; visibility:hidden; pointer-events:none; transition:opacity .2s, visibility .2s;
 }
-#ghb-dl.ghb-open{opacity:1; pointer-events:auto;}
+#ghb-dl.ghb-open{opacity:1; visibility:visible; pointer-events:auto;}
 #ghb-dl .ghb-dl-bg{position:absolute; inset:0; background:rgba(0,0,0,.6);}
 #ghb-dl .ghb-card{
   position:relative; width:440px; max-width:calc(100vw - 32px); max-height:80vh;
@@ -1848,6 +1853,14 @@ html[data-color-mode="light"]{
 .ghb-dl-btn svg{width:12px; height:12px; fill:currentColor;}
 
 /* ---------- Toast ---------- */
+#ghb-launcher:focus-visible,
+#ghb-panel :focus-visible,
+#ghb-dl :focus-visible{outline:2px solid var(--ghb-accent); outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){
+  #ghb-launcher, #ghb-overlay, #ghb-panel, #ghb-dl, #ghb-toasts, .ghb-toast, .ghb-spin{
+    animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important;
+  }
+}
 #ghb-toasts{position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:2147483004; display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none;}
 .ghb-toast{
   display:flex; align-items:center; gap:8px; max-width:min(560px, calc(100vw - 32px));
@@ -1992,10 +2005,12 @@ html[data-color-mode="light"]{
             launcher.id = 'ghb-launcher';
             launcher.className = 'ghb-scope';
             launcher.type = 'button';
-            launcher.title = 'GitHub 加速助手（点击打开面板，按住可拖拽）';
+            launcher.title = '打开 GitHub 加速助手';
+            launcher.setAttribute('aria-label', '打开 GitHub 加速助手');
             launcher.innerHTML =
-                '<span class="ghb-lau-mark">' + Icons.mark + '</span>';
-            document.body.appendChild(launcher);
+                '<span class="ghb-lau-mark">' + Icons.mark + '</span><span>加速</span>';
+            const headerHost = document.querySelector('.AppHeader-globalBar-end, .HeaderMenu, header');
+            (headerHost || document.body).appendChild(launcher);
 
             const overlay = document.createElement('div');
             overlay.id = 'ghb-overlay';
@@ -2029,7 +2044,7 @@ html[data-color-mode="light"]{
                 '  </div>' +
                 '  <div class="ghb-dl-sub"><span id="ghb-dl-count"></span></div>' +
                 '  <div class="ghb-nodes" id="ghb-dl-nodes"></div>' +
-                '  <div class="ghb-foot"><span>' + VERSION + '</span><span>作者 ' + AUTHOR + '</span></div>' +
+                '  <div class="ghb-foot"><span>' + VERSION_LABEL + '</span><span>作者 ' + AUTHOR + '</span></div>' +
                 '</div>';
             document.body.appendChild(dl);
 
@@ -2042,82 +2057,19 @@ html[data-color-mode="light"]{
             this.Panel.mount(panel);
             this.DlModal.mount(dl);
             this.bindLauncher(launcher, overlay);
-            // 视口变化后把启动器拉回可视区（用户拖拽过才会干预）
-            window.addEventListener('resize', () => this.clampLauncher());
+            // 入口已嵌入宿主页头，无需悬浮或拖拽。
         },
 
         bindLauncher(launcher, overlay) {
-            let dragged = false;
-            launcher.addEventListener('mousedown', (e) => {
-                if (e.button !== 0) return;
-                const r = launcher.getBoundingClientRect();
-                const sx = e.clientX, sy = e.clientY, ox = r.left, oy = r.top;
-                let moved = false;
-                launcher.classList.add('ghb-dragging');
-
-                const onMove = (ev) => {
-                    const dx = ev.clientX - sx, dy = ev.clientY - sy;
-                    if (!moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
-                    moved = true;
-                    launcher.style.right = 'auto';
-                    launcher.style.transform = 'none';
-                    launcher.style.left = Math.max(0, Math.min(window.innerWidth - r.width, ox + dx)) + 'px';
-                    launcher.style.top = Math.max(0, Math.min(window.innerHeight - r.height, oy + dy)) + 'px';
-                };
-                const onUp = () => {
-                    document.removeEventListener('mousemove', onMove);
-                    document.removeEventListener('mouseup', onUp);
-                    launcher.classList.remove('ghb-dragging');
-                    if (moved) {
-                        dragged = true;
-                        Settings.set({ launcherPos: { left: launcher.style.left, top: launcher.style.top } });
-                        setTimeout(() => { dragged = false; }, 0);
-                    }
-                };
-                document.addEventListener('mousemove', onMove);
-                document.addEventListener('mouseup', onUp);
-                e.preventDefault();
-            });
-
-            launcher.addEventListener('click', () => {
-                if (dragged) return;
-                this.Panel.toggle();
-            });
+            launcher.addEventListener('click', () => this.Panel.toggle());
             overlay.addEventListener('click', () => this.Panel.toggle());
         },
 
         restoreLauncherPos() {
-            const pos = Settings.get().launcherPos;
-            const l = this.el.launcher;
-            if (pos && pos.left && pos.top) {
-                // 必须把 right 置 auto，否则 CSS 的 right:0 会与 inline left 冲突导致贴右
-                l.style.transform = 'none';
-                l.style.right = 'auto';
-                l.style.left = pos.left;
-                l.style.top = pos.top;
-                this.clampLauncher();   // 换显示器 / 窗口变小后，旧坐标可能落在视口外
-            }
             this.applyLauncherVisible();
         },
 
-        /**
-         * 把已拖拽过的启动器拉回可视区（仅处理 inline left/top 已存在的情况，
-         * 未拖拽时保持 CSS 的贴右布局）。窗口缩放/旋转后调用，避免按钮漂到
-         * 视口外既看不见也点不到，只能靠重置设置找回。
-         */
-        clampLauncher() {
-            const l = this.el.launcher;
-            if (!l || !l.style.left) return;
-            const r = l.getBoundingClientRect();
-            const left = Math.max(0, Math.min(window.innerWidth - r.width, r.left));
-            const top = Math.max(0, Math.min(window.innerHeight - r.height, r.top));
-            l.style.right = 'auto';
-            l.style.transform = 'none';
-            l.style.left = left + 'px';
-            l.style.top = top + 'px';
-        },
-
-        /** 启动器显示状态的唯一写入口：设置项、DOM、面板勾选框三者同步 */
+        /** 页头入口显示状态的唯一写入口：设置项、DOM、面板勾选框三者同步 */
         setLauncherVisible(on) {
             Settings.set({ showLauncher: !!on });
             this.applyLauncherVisible();
@@ -2191,6 +2143,9 @@ html[data-color-mode="light"]{
                 if (!h) {
                     h = document.createElement('div');
                     h.id = 'ghb-toasts';
+                    h.setAttribute('role', 'status');
+                    h.setAttribute('aria-live', 'polite');
+                    h.setAttribute('aria-atomic', 'false');
                     document.body.appendChild(h);
                 }
                 return h;
@@ -2245,11 +2200,16 @@ html[data-color-mode="light"]{
 
             mount(root) {
                 this.root = root;
+                root.setAttribute('role', 'dialog');
+                root.setAttribute('aria-modal', 'true');
+                root.setAttribute('aria-label', 'GitHub 加速助手');
+                root.setAttribute('aria-hidden', 'true');
+                root.tabIndex = -1;
                 root.innerHTML =
                     '<div class="ghb-head">' +
                     '  <span class="ghb-mark">' + Icons.mark + '</span>' +
                     '  <h2>GitHub 加速助手</h2>' +
-                    '  <span class="ghb-ver">' + VERSION + '</span>' +
+                    '  <span class="ghb-ver">' + VERSION_LABEL + '</span>' +
                     '  <span class="ghb-spacer"></span>' +
                     '  <button class="ghb-icon-btn" id="ghb-panel-close" title="关闭">' + Icons.close + '</button>' +
                     '</div>' +
@@ -2282,7 +2242,16 @@ html[data-color-mode="light"]{
                 this.open = !this.open;
                 View.el.panel.classList.toggle('ghb-open', this.open);
                 View.el.overlay.classList.toggle('ghb-open', this.open);
-                if (this.open) this.refresh();
+                View.el.panel.setAttribute('aria-hidden', this.open ? 'false' : 'true');
+                if (this.open) {
+                    this._lastFocus = document.activeElement;
+                    this.refresh();
+                    View.el.panel.focus();
+                } else if (this._lastFocus && typeof this._lastFocus.focus === 'function') {
+                    this._lastFocus.focus();
+                } else if (View.el.launcher) {
+                    View.el.launcher.focus();
+                }
             },
 
             switch(tab) {
@@ -2509,8 +2478,8 @@ html[data-color-mode="light"]{
 
                 page.innerHTML =
                     this.switchRow('ghb-s-autorefresh', '启动时刷新节点', '打开页面时若缓存过期则自动拉取最新节点', s.refreshOnStart) +
-                    this.switchRow('ghb-s-launcher', '显示侧边启动器', '关闭后可用油猴菜单「打开加速面板」呼出', s.showLauncher) +
-                    this.switchRow('ghb-s-pagebtn', '显示页面内镜像按钮', '关闭后 GitHub 页面不出现注入的加速按钮，可用面板或启动器手动打开弹窗', s.showPageButtons) +
+                    this.switchRow('ghb-s-launcher', '显示页头入口', '关闭后可用油猴菜单「打开加速面板」呼出', s.showLauncher) +
+                    this.switchRow('ghb-s-pagebtn', '显示页面内镜像按钮', '关闭后 GitHub 页面不出现注入的加速按钮，可用面板或页头入口手动打开弹窗', s.showPageButtons) +
                     this.switchRow('ghb-s-auto', '全自动下载', '开启：自动选最快镜像直发（无感，失败自动换下一个）；关闭：每次下载先弹窗手选镜像', s.autoDownload) +
                     '<div class="ghb-setting">' +
                     '  <span class="ghb-label"><span class="ghb-lt">恢复默认设置</span>' +
@@ -2518,7 +2487,7 @@ html[data-color-mode="light"]{
                     '  <button class="ghb-btn ghb-danger" id="ghb-s-reset">' + Icons.reset + '重置</button>' +
                     '</div>' +
                     '<div class="ghb-about">' +
-                    '  <b>' + VERSION + '</b> · 作者 ' + AUTHOR + '<br>' +
+                    '  <b>' + VERSION_LABEL + '</b> · 作者 ' + AUTHOR + '<br>' +
                     '  本脚本不接管下载：只负责挑选可用镜像并生成直链，下载一律走浏览器原生通道，Gopeed / IDM 等工具可正常接管。<br>' +
                     '  若浏览器无反应，点「复制链接」粘贴进下载工具即可。' +
                     '</div>';
@@ -2539,7 +2508,7 @@ html[data-color-mode="light"]{
     
                 page.querySelector('#ghb-s-launcher').addEventListener('change', (e) => {
                     View.setLauncherVisible(e.target.checked);
-                    View.Toast.info('侧边启动器已' + (e.target.checked ? '显示' : '隐藏'));
+                    View.Toast.info('页头入口已' + (e.target.checked ? '显示' : '隐藏'));
                 });
                 page.querySelector('#ghb-s-reset').addEventListener('click', () => {
                     resetAll();
@@ -2706,34 +2675,64 @@ html[data-color-mode="light"]{
      *   ② 无兜底轮询：初始扫描 + 路由变化 + turbo/pjax 事件 + 突变驱动
      *      已全覆盖，轮询属纯冗余开销；
      *   ③ 模块间 try/catch 隔离，单个模块异常不拖垮其余。 */
+    const RELEASE_PATH_RE = /^\/[^/]+\/[^/]+\/releases/;
+    const isReleasePage = () => RELEASE_PATH_RE.test(location.pathname);
     const HIT_SEL = [
         'a[href*="codeload"]', 'a[href*="/releases/download"]', 'a[href*="/archive/"]',
         'a[href*="/zipball/"]', 'a[href*="/tarball/"]',
         'a[href*="/expanded_assets"]', 'a[href*="/releases/tag/"]', '#raw-url',
         'a[href*="/raw/"]', 'a[download]', 'a[href$=".patch"]', 'a[href$=".diff"]',
-        'a[href*="/info/lfs/"]', 'relative-time', '.markdown-body'
+        'a[href*="/info/lfs/"]', 'relative-time', '.markdown-body',
+        'include-fragment', 'turbo-frame', 'details', '[data-test-selector="release-card"]'
     ].join(',');
 
     const Watcher = {
         _timer: null,
+        _settleTimer: null,
+
+        scan() {
+            try { Injector.run(); } catch (e) { Log.warn('Injector 异常', e); }
+            try { Enhancer.scan(); } catch (e) { Log.warn('Enhancer 异常', e); }
+        },
 
         schedule(ms) {
             clearTimeout(this._timer);
             this._timer = setTimeout(() => {
-                try { Injector.run(); } catch (e) { Log.warn('Injector 异常', e); }
-                try { Enhancer.scan(); } catch (e) { Log.warn('Enhancer 异常', e); }
+                this._timer = null;
+                this.scan();
+                // Release 资产由 include-fragment 懒加载，命中后补一轮短延迟扫描，
+                // 覆盖“先出现空壳、下一帧才替换成资产列表”的渲染时序。
+                if (isReleasePage()) {
+                    clearTimeout(this._settleTimer);
+                    this._settleTimer = setTimeout(() => this.scan(), 280);
+                }
             }, ms || 0);
         },
 
+        routeChanged() {
+            this.schedule(0);
+            setTimeout(() => this.schedule(80), 420);
+        },
+
         start() {
-            this.schedule(500);
+            this.schedule(120);
             let lastHref = location.href;
             const mo = new MutationObserver((records) => {
-                if (location.href !== lastHref) { lastHref = location.href; this.schedule(500); return; }
+                if (location.href !== lastHref) {
+                    lastHref = location.href;
+                    this.routeChanged();
+                    return;
+                }
                 for (const m of records) {
+                    if (m.type === 'attributes') {
+                        if (m.target && m.target.matches && m.target.matches(HIT_SEL)) {
+                            this.schedule(INJECT_DEBOUNCE);
+                            return;
+                        }
+                        continue;
+                    }
                     for (const n of m.addedNodes) {
                         if (n.nodeType !== 1) continue;
-                        // 一次子树查询代替 HTML 序列化：成本差约两个数量级
                         if ((n.matches && n.matches(HIT_SEL)) || n.querySelector(HIT_SEL)) {
                             this.schedule(INJECT_DEBOUNCE);
                             return;
@@ -2741,12 +2740,26 @@ html[data-color-mode="light"]{
                     }
                 }
             });
-            mo.observe(document.body, { childList: true, subtree: true });
-            // 路由事件三通道全覆盖：Turbo 导航 / 旧版 pjax / React 软导航（soft-nav）
-            document.addEventListener('turbo:load', () => this.schedule(300));
-            document.addEventListener('pjax:end', () => this.schedule(300));
-            document.addEventListener('soft-nav:end', () => this.schedule(300));
-            document.addEventListener('soft-nav:react-done', () => this.schedule(300));
+            // 观察 documentElement 而不是 body：Turbo 局部替换 body 时观察器不会失联。
+            mo.observe(document.documentElement, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['href', 'open', 'hidden', 'data-target']
+            });
+            // 路由事件覆盖 Turbo / pjax / React soft-nav；details 展开与 fragment 替换单独补扫。
+            document.addEventListener('turbo:load', () => this.routeChanged());
+            document.addEventListener('pjax:end', () => this.routeChanged());
+            document.addEventListener('soft-nav:end', () => this.routeChanged());
+            document.addEventListener('soft-nav:react-done', () => this.routeChanged());
+            document.addEventListener('turbo:frame-load', () => this.schedule(40));
+            document.addEventListener('include-fragment-replace', () => this.schedule(40));
+            document.addEventListener('toggle', (e) => {
+                if (e.target && e.target.matches && e.target.matches('details')) this.schedule(40);
+            }, true);
+            document.addEventListener('load', () => {
+                if (isReleasePage()) this.schedule(80);
+            }, true);
         }
     };
 
@@ -2763,9 +2776,9 @@ html[data-color-mode="light"]{
             ['🚀 打开加速面板', () => { if (!View.Panel.open) View.Panel.toggle(); }],
             ['🔄 刷新镜像节点', () => loadNodes('菜单').then((ok) =>
                 ok ? View.Toast.ok('已刷新 ' + NodeStore.nodes.length + ' 个节点') : View.Toast.err('刷新失败'))],
-            ['👁 侧边启动器' + onOff(st.showLauncher), () => {
+            ['👁 页头入口' + onOff(st.showLauncher), () => {
                 View.setLauncherVisible(!Settings.get().showLauncher);
-                View.Toast.info('侧边启动器已' + (Settings.get().showLauncher ? '显示' : '隐藏'));
+                View.Toast.info('页头入口已' + (Settings.get().showLauncher ? '显示' : '隐藏'));
                 refreshMenu();
             }],
             ['⚡ 全自动下载' + onOff(st.autoDownload), () => {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         知乎阅读增强助手
 // @namespace    js-hub/zhihu-enhance
-// @version      1.5.2
+// @version      1.5.3
 // @description  净化（登录弹窗/侧边栏/顶栏）、阅读（时间置顶/原图/限高/聚焦框/角标高亮/GIF/阅读宽度自定）、链接直链化、夜间模式 —— 11 个开关 + 1 项数值调节，4 组分类，菜单打开设置面板，零依赖零网络请求
 // @author       EFate
 // @license      MIT
@@ -14,6 +14,7 @@
 // @grant        GM_unregisterMenuCommand
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/zhihu-enhance/zhihu-enhance.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/zhihu-enhance/zhihu-enhance.user.js
+// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cpath d='M9 7h12a2 2 0 0 1 2 2v16H11a3 3 0 0 1-3-3V8z' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M12 12h7M12 16h7M12 20h4' stroke='%235bd68f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E
 // ==/UserScript==
 
 (function () {
@@ -23,7 +24,8 @@
     // L1 配置层 · 选项定义表（一切开关的唯一来源）与存储键约定 zh.*
     // ======================================================================
 
-    var VERSION = '1.5.2';
+    var VERSION = '1.5.3';
+    var SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z"/><path d="M8 8h6M8 11.5h6M8 15h3"/></svg>';
     var PREFIX = 'zh';           // 存储键前缀：zh.<开关名>
     var MARK = 'data-zhx';       // DOM 幂等标记前缀：data-zhx-<任务>
     // 文章页阅读宽度的「默认值」（px）。它同时是数值项 readWidth 的默认值 —— 用户可在设置
@@ -818,19 +820,26 @@
             font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
             color:var(--zhx-fg); font-size:13px; line-height:1.5;
         }
-        #zhx-overlay { position:fixed; top:0; right:0; bottom:0; left:0; z-index:2147483001; background:rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity .2s; }
-        #zhx-overlay.zhx-open { opacity:1; pointer-events:auto; }
+        #zhx-overlay { position:fixed; top:0; right:0; bottom:0; left:0; z-index:2147483001; background:rgba(0,0,0,.5); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .2s, visibility .2s; }
+        #zhx-overlay.zhx-open { opacity:1; visibility:visible; pointer-events:auto; }
         #zhx-panel { position:fixed; left:50%; top:50%; z-index:2147483002; width:460px; max-width:calc(100vw - 32px); max-height:84vh;
             background:var(--zhx-bg); border:1px solid var(--zhx-bd); border-radius:14px; box-shadow:var(--zhx-shadow);
-            display:flex; flex-direction:column; overflow:hidden; opacity:0; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
-            transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1); }
-        #zhx-panel.zhx-open { opacity:1; transform:translate(-50%,-50%) scale(1); pointer-events:auto; }
+            display:flex; flex-direction:column; overflow:hidden; opacity:0; visibility:hidden; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
+            transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1), visibility .22s; }
+        #zhx-panel.zhx-open { opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto; }
         .zhx-head { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--zhx-bd-2); flex:none; }
+        .zhx-brand { width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; background:var(--zhx-accent); color:var(--zhx-accent-fg); flex:none; }
+        .zhx-brand svg { width:16px; height:16px; }
         .zhx-head h2 { margin:0; font-size:15px; font-weight:600; color:var(--zhx-fg); }
         .zhx-ver { font-size:11px; color:var(--zhx-fg-2); border:1px solid var(--zhx-bd); border-radius:999px; padding:1px 7px; }
         .zhx-icon-btn { margin-left:auto; width:28px; height:28px; display:flex; align-items:center; justify-content:center; border:none; border-radius:6px;
             background:transparent; color:var(--zhx-fg-2); cursor:pointer; font-size:16px; transition:background .15s, color .15s; }
         .zhx-icon-btn:hover { background:var(--zhx-bg-3); color:var(--zhx-fg); }
+        #zhx-panel :focus-visible, #zhx-overlay:focus-visible { outline:2px solid var(--zhx-accent); outline-offset:2px; }
+        @media (prefers-color-scheme: light) {
+            .zhx-scope { --zhx-bg:#f7faf8; --zhx-bg-2:#ffffff; --zhx-bg-3:#eef4f1; --zhx-bd:#d5e0da; --zhx-bd-2:#e4ece7; --zhx-fg:#101820; --zhx-fg-2:#4d5f68; --zhx-accent:#18794e; --zhx-accent-2:#11623e; --zhx-accent-fg:#ffffff; --zhx-shadow:0 16px 44px rgba(16,24,32,.16); }
+        }
+        @media (prefers-reduced-motion: reduce) { #zhx-overlay,#zhx-panel,.zhx-switch i,.zhx-switch i::after,.zhx-toast,.zhx-range::-webkit-slider-thumb{animation-duration:.01ms !important;transition-duration:.01ms !important;} }
         .zhx-body { flex:1; overflow-y:auto; min-height:180px; padding:6px 0 12px; }
         .zhx-body::-webkit-scrollbar { width:8px; }
         .zhx-body::-webkit-scrollbar-thumb { background:var(--zhx-bd); border-radius:4px; }
@@ -885,6 +894,9 @@
         if (document.getElementById('zhx-toasts')) return;
         var toasts = document.createElement('div');
         toasts.id = 'zhx-toasts';
+        toasts.setAttribute('role', 'status');
+        toasts.setAttribute('aria-live', 'polite');
+        toasts.setAttribute('aria-atomic', 'false');
         document.body.appendChild(toasts);
     }
 
@@ -900,8 +912,13 @@
         var panel = document.createElement('div');
         panel.id = 'zhx-panel';
         panel.className = 'zhx-scope';
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-modal', 'true');
+        panel.setAttribute('aria-label', '知乎阅读增强助手设置');
+        panel.setAttribute('aria-hidden', 'true');
+        panel.tabIndex = -1;
         panel.innerHTML =
-            '<div class="zhx-head"><h2>知乎阅读增强</h2><span class="zhx-ver">v' + VERSION + '</span>' +
+            '<div class="zhx-head"><span class="zhx-brand">' + SCRIPT_ICON + '</span><h2>知乎阅读增强</h2><span class="zhx-ver">v' + VERSION + '</span>' +
             '<button class="zhx-icon-btn" title="关闭（Esc）">✕</button></div>' +
             '<div class="zhx-body"></div>' +
             '<div class="zhx-foot">改动即时生效，无需刷新页面。</div>';
@@ -1008,8 +1025,18 @@
         }
     }
 
-    function openPanel() { mountUI(); els.overlay.classList.add('zhx-open'); els.panel.classList.add('zhx-open'); }
-    function closePanel() { els.overlay.classList.remove('zhx-open'); els.panel.classList.remove('zhx-open'); }
+    function openPanel() {
+        mountUI();
+        els.overlay.classList.add('zhx-open');
+        els.panel.classList.add('zhx-open');
+        els.panel.setAttribute('aria-hidden', 'false');
+        els.panel.focus();
+    }
+    function closePanel() {
+        els.overlay.classList.remove('zhx-open');
+        els.panel.classList.remove('zhx-open');
+        els.panel.setAttribute('aria-hidden', 'true');
+    }
 
     function toast(msg, kind) {
         if (!document.body) return;

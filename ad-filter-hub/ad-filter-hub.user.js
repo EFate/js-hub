@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.10
+// @version      1.0.11
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
 // @license      MIT
@@ -13,6 +13,7 @@
 // @grant        none
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/ad-filter-hub/ad-filter-hub.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/ad-filter-hub/ad-filter-hub.user.js
+// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cpath d='M16 5l9 4v7c0 5.5-3.8 9.2-9 11-5.2-1.8-9-5.5-9-11V9z' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M10 12h12l-4.5 5v5l-3 1.5V17z' fill='none' stroke='%235bd68f' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E
 // ==/UserScript==
 
 (function (root, factory) {
@@ -26,7 +27,9 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.10';
+    var VERSION = '1.0.11';
+    var ZERO_INJECTION = true;
+    var SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 19 6v5.5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z"/><path d="M8.5 9h7l-2.6 3v3.5l-1.9 1V12z"/></svg>';
     var STYLE_ID = 'afh-style';
     var MARK = 'data-afh-hidden';
 

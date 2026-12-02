@@ -1,4 +1,11 @@
 # 更新日志
+## v1.2.5（2026-12-02）
+
+- 新增专属“助手气泡 + 修正标记”图标，面板与脚本管理器共用识别。
+- 面板补齐 `:focus-visible`、`prefers-reduced-motion`、`aria-live` 与 `aria-hidden`。
+- 关闭状态使用 `visibility:hidden` 移出可访问树，打开后聚焦面板。
+- 版本按 PATCH 递增。
+
 
 ## v1.2.4（2026-11-06）
 
