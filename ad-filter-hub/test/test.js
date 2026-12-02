@@ -1,437 +1,213 @@
 'use strict';
 
-const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const SCRIPT = path.join(__dirname, '../ad-filter-hub.user.js');
-const SRC = fs.existsSync(SCRIPT) ? fs.readFileSync(SCRIPT, 'utf8') : '';
+const SRC = fs.readFileSync(SCRIPT, 'utf8');
+const api = require('../ad-filter-hub.user.js');
 
-let JSDOM;
-try { JSDOM = require('../../.tmp/node_modules/jsdom').JSDOM; }
-catch (e) { JSDOM = null; }
+let JSDOM = null;
+try { JSDOM = require('../../.tmp/node_modules/jsdom').JSDOM; } catch (e) { JSDOM = null; }
 
 let pass = 0;
 let fail = 0;
-function ok(cond, msg) {
-  if (cond) { pass++; }
-  else { fail++; console.error('  FAIL: ' + msg); }
-}
-function eq(actual, expected, msg) {
-  ok(actual === expected, msg + '（期望 ' + JSON.stringify(expected) + '，实际 ' + JSON.stringify(actual) + '）');
-}
+function ok(value, message) { if (value) pass++; else { fail++; console.error('  FAIL: ' + message); } }
+function eq(actual, expected, message) { ok(actual === expected, message + '（期望 ' + JSON.stringify(expected) + '，实际 ' + JSON.stringify(actual) + '）'); }
 function group(name) { console.log('== ' + name + ' =='); }
+function makeDom(html, url) { if (!JSDOM) throw new Error('jsdom missing'); return new JSDOM(html, { url: url || 'https://example.com/' }); }
+function install(dom) { const w = dom.window; api.install({ window: w, document: w.document, location: w.location }); return w.__afhRuntime; }
+function waitTick() { return new Promise(function (resolve) { setTimeout(resolve, 0); }); }
 
-const api = require('../ad-filter-hub.user.js');
-
-// ---------------------------------------------------------------------------
-// 1. Meta and source guards
-// ---------------------------------------------------------------------------
-group('Meta 与护栏');
-ok(SRC.includes('// @name         '), '@name 存在');
-ok(SRC.includes('// @namespace    js-hub/ad-filter-hub'), '@namespace 正确');
-ok(SRC.includes('// @author       EFate'), '@author EFate');
-ok(SRC.includes('// @license      MIT'), '@license MIT');
-ok(SRC.includes('// @updateURL'), '@updateURL 存在');
-ok(SRC.includes('// @downloadURL'), '@downloadURL 存在');
-ok(SRC.includes('// @run-at       document-start'), '@run-at document-start');
-ok(SRC.includes('// @match        *://*/*'), '@match 全站');
-ok(!SRC.includes('// @noframes'), '覆盖子 frame');
-ok(SRC.includes('// @match        https://bxs.lozhy.top/*'), '显式匹配 bxs');
-ok(SRC.includes('// @match        https://cn8.91short.com/*'), '显式匹配 cn8');
-ok(SRC.includes("var VERSION = '1.0.14'"), 'VERSION 常量 1.0.14');
-ok(SRC.includes('// @version      1.0.14'), 'Meta 版本 1.0.14');
-eq(api.VERSION, '1.0.14', '导出 VERSION = 1.0.14');
-ok(!SRC.includes(':has('), '无 :has()');
+group('Meta 与硬性护栏');
+ok(SRC.includes("var VERSION = '1.0.15'"), 'VERSION 为 1.0.15');
+ok(SRC.includes('// @version      1.0.15'), 'Meta 版本为 1.0.15');
+eq(api.VERSION, '1.0.15', '导出 VERSION');
+ok(SRC.includes('// @license      MIT'), 'MIT 许可');
+ok(SRC.includes('// @run-at       document-start'), 'document-start');
+ok(SRC.includes('// @match        *://*/*'), '全站匹配');
+ok(SRC.includes('// @include      *://*/*'), '手机脚本 include');
+ok(SRC.includes('ZERO_INJECTION = true'), '零 UI 声明');
 ok(!SRC.includes('setInterval('), '无 setInterval');
-ok(!SRC.includes('@require'), '零依赖');
-ok(!SRC.includes('GM_xmlhttpRequest'), '零网络请求');
-ok(!SRC.includes("addEventListener('keydown'") && !SRC.includes('addEventListener("keydown"'), '无全局 keydown');
-ok(!SRC.includes("addEventListener('keyup'") && !SRC.includes('addEventListener("keyup"'), '无全局 keyup');
+ok(!SRC.includes("querySelectorAll('*')") && !SRC.includes('querySelectorAll("*")'), '无全文档星号扫描');
+ok(!SRC.includes('.style.setProperty'), '不写内联样式');
+ok(!SRC.includes("removeAttribute('srcdoc')") && !SRC.includes('removeAttribute("srcdoc")'), '不清空 srcdoc');
+ok(!SRC.includes("setAttribute('src', 'about:blank')") && !SRC.includes('setAttribute("src", "about:blank")'), '不把 iframe 改成 about:blank');
+ok(!SRC.includes('stopImmediatePropagation'), '不阻断完整事件链');
+ok(!SRC.includes(':has('), '不使用 :has()');
+ok(SRC.includes('SCRIPT_ICON'), '专属图标存在');
+group('环境与站点 Profile');
+eq(api.normalizeHost('https://www.qinav.com/'), 'qinav.com', 'www 归一');
+eq(api.normalizeHost('m.rousewu.cc'), 'rousewu.cc', 'm 子域归一');
+eq(api.getSiteKey('a.b.example.co.uk'), 'example.co.uk', '站群键处理二级后缀');
+eq(api.isThirdParty('ads.example.net', 'www.example.com'), true, '跨站判断');
+eq(api.isThirdParty('img.example.com', 'www.example.com'), false, '同站判断');
+eq(api.findSiteProfile('xen.wtos.top').mode, api.MODES.SAFE, 'xen 进入 SAFE');
+eq(api.findSiteProfile('bxs.lozhy.top').mode, api.MODES.SAFE, 'bxs 进入 SAFE');
+eq(api.findSiteProfile('lso.lozhy.top').mode, api.MODES.SAFE, 'lso 进入 SAFE');
+eq(api.findSiteProfile('roum29.xyz').mode, api.MODES.CONSERVATIVE, '肉色屋进入 CONSERVATIVE');
+eq(api.findSiteProfile('51sptv.com').mode, api.MODES.NORMAL, '51视频进入 NORMAL');
+eq(api.findSiteProfile('qpv.yzfnb8.pics').mode, api.MODES.CONSERVATIVE, 'QPv 进入 CONSERVATIVE');
+eq(api.findSiteProfile('example.com').mode, api.MODES.NORMAL, '普通站点使用平衡策略');
+eq(api.findSiteProfile('xen.wtos.top').hideSelectors.length, 0, 'xen 无 DOM 隐藏选择器');
 
-// ---------------------------------------------------------------------------
-// 2. Host normalization and rules
-// ---------------------------------------------------------------------------
-group('主机归一与站点规则');
-eq(api.normalizeHost('https://d2jj9xdphpyf9i.cloudfront.net/'), 'd2jj9xdphpyf9i.cloudfront.net', '归一 bare host');
-eq(api.normalizeHost('www.wwwlameicom1.com'), 'wwwlameicom1.com', '去掉 www');
-eq(api.normalizeHost('m.rousewu.cc'), 'rousewu.cc', '归一小说站');
-ok(api.getRules('d2jj9xdphpyf9i.cloudfront.net').some(r => r.id === '51-video'), '51 视频规则命中');
-ok(api.getRules('liz04.com').some(r => r.id === 'liz-drama'), '荔枝规则命中');
-ok(api.getRules('qinav.com').some(r => r.id === 'qinav'), 'Qinav 规则命中');
-ok(api.getRules('example.com').length === 0, '普通站点无站点规则');
-
-// ---------------------------------------------------------------------------
-// 3. Pure classification
-// ---------------------------------------------------------------------------
-group('纯函数分类');
-function makeDom(html, url) {
-  if (!JSDOM) { throw new Error('jsdom missing'); }
-  return new JSDOM(html, { url: url || 'https://example.com/' });
+group('规则引擎');
+function ctx(url, type, host, options) {
+  return api.createContext(Object.assign({ pageHost: host || 'example.com', pageUrl: 'https://' + (host || 'example.com') + '/', targetUrl: url, resourceType: type }, options || {}));
 }
+eq(api.evaluateNetwork(ctx('https://clickadu.io/ad.js', api.RESOURCE_TYPES.SCRIPT)).action, api.ACTIONS.BLOCK_INSERTION, '明确广告 script 被阻断');
+eq(api.evaluateNetwork(ctx('https://clickadu.io/ad.mp4', api.RESOURCE_TYPES.VIDEO)).action, api.ACTIONS.ALLOW, '视频资源始终放行');
+eq(api.evaluateNetwork(ctx('https://clickadu.io/', api.RESOURCE_TYPES.DOCUMENT, 'example.com', { isTopNavigation: true })).action, api.ACTIONS.ALLOW, '主文档始终放行');
+eq(api.evaluateNetwork(ctx('https://clickadu.io/pop', api.RESOURCE_TYPES.POPUP)).action, api.ACTIONS.BLOCK_POPUP, '广告弹窗被阻断');
+eq(api.evaluateNetwork(ctx('https://example.com/app.js', api.RESOURCE_TYPES.SCRIPT)).action, api.ACTIONS.ALLOW, '第一方普通脚本放行');
+eq(api.evaluateNetwork(ctx('https://unknown-cdn.example.net/app.js', api.RESOURCE_TYPES.SCRIPT)).action, api.ACTIONS.OBSERVE_ONLY, '无强证据第三方脚本只观察');
+eq(api.evaluateNetwork(ctx('https://qpv.yzfnb8.pics/000/flink/url.php?id=1', api.RESOURCE_TYPES.POPUP, 'qpv.yzfnb8.pics', { userGesture: { isTrusted: true, popupCount: 0 } })).action, api.ACTIONS.BLOCK_POPUP, '站点精确 flink 弹窗阻断');
+eq(api.evaluateNetwork(ctx('https://xen.wtos.top/view', api.RESOURCE_TYPES.NAVIGATION, 'xen.wtos.top', { isTopNavigation: true })).action, api.ACTIONS.ALLOW, 'xen 主文档不被网络规则拦截');
+eq(api.evaluateNetwork(ctx('https://clickadu.io/ad.js', api.RESOURCE_TYPES.SCRIPT, 'xen.wtos.top')).action, api.ACTIONS.BLOCK_INSERTION, 'SAFE 模式仍阻断明确广告域');
+
+group('CSS 安全');
+const normalCss = api.buildStyle(api.findSiteProfile('51sptv.com'));
+const lizCss = api.buildStyle(api.findSiteProfile('liz04.com'));
+const safeCss = api.buildStyle(api.findSiteProfile('xen.wtos.top'));
+ok(normalCss.includes('.xqbj-component-ssp-float-icon'), 'NORMAL CSS 含精确广告图标');
+ok(lizCss.includes('.ad-configured'), '站点 CSS 含精确广告位');
+ok(normalCss.includes('[data-afh-state="hidden"]'), 'CSS 含统一隐藏状态');
+eq(safeCss, '', 'SAFE 模式不注入 DOM CSS');
+ok(!normalCss.includes('article.ad-item'), '容器 article 不进入全局 CSS');
+ok(!normalCss.includes('#banner'), '站点 banner 不进入全局 CSS');
+ok(!normalCss.includes('iframe[srcdoc]'), '不全局隐藏 srcdoc iframe');
+ok(!normalCss.includes('[class*="ad"]'), '不全局模糊匹配 ad class');
+ok(!normalCss.includes('html{') && !normalCss.includes('body{') && !normalCss.includes('main{'), '不隐藏页面根节点');
+group('DOM 高置信与内容保护');
 {
-  const dom = makeDom('<article class="post-card">普通视频卡</article><article class="post-card ad-item">广告</article><video></video><a rel="sponsored" href="https://ad.example">广告</a>');
+  const dom = makeDom('<main id="app"><article id="ad" class="ad-item">广告</article><article id="mixed" class="ad-item"><video></video><span>广告</span></article><a id="sponsor" rel="sponsored" href="/000/flink/url.php?id=1"><section><h2>正文</h2><p>必须保留</p></section></a><div id="placement" class="ad-placement"><video></video></div></main>', 'https://51sptv.com/');
   const d = dom.window.document;
-  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window) };
-  eq(api.classify(d.querySelector('.post-card:not(.ad-item)'), 'example.com', env), 'content', '普通内容卡判为内容');
-  eq(api.classify(d.querySelector('video'), 'example.com', env), 'content', 'video 判为内容');
-  eq(api.classify(d.querySelector('.ad-item'), 'example.com', env), 'ad', 'ad-item 判为广告');
-  eq(api.classify(d.querySelector('a[rel=sponsored]'), 'example.com', env), 'ad', 'sponsored 链接判为广告');
-}
-{
-  const dom = makeDom('<iframe srcdoc="<a href=https://x>ad</a>"></iframe><iframe src="/embed/952394.html"></iframe>', 'https://www.qinav.com/');
-  const d = dom.window.document;
-  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window) };
-  eq(api.classify(d.querySelectorAll('iframe')[0], 'qinav.com', env), 'ad', 'Qinav srcdoc 广告 iframe');
-  eq(api.classify(d.querySelectorAll('iframe')[1], 'qinav.com', env), 'content', 'Qinav embed 播放 iframe 保留');
-}
-{
-  const dom = makeDom('<div class="ad-configured ad-configured--1">海报广告</div><div class="home-banner-carousel">轮播</div>');
-  const d = dom.window.document;
-  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window) };
-  eq(api.classify(d.querySelector('.ad-configured'), 'liz04.com', env), 'ad', '荔枝海报广告');
-  eq(api.classify(d.querySelector('.home-banner-carousel'), 'wwwlameicom1.com', env), 'ad', '辣妹轮播广告');
+  const profile = api.findSiteProfile('51sptv.com');
+  eq(api.evaluateElement(d.getElementById('ad'), profile, '51sptv.com').action, api.ACTIONS.HIDE_ELEMENT, '纯广告 article 可隐藏');
+  eq(api.evaluateElement(d.getElementById('mixed'), profile, '51sptv.com').action, api.ACTIONS.ALLOW, '含 video 的广告容器保留');
+  eq(api.evaluateElement(d.getElementById('sponsor'), profile, '51sptv.com').action, api.ACTIONS.ALLOW, 'sponsored 包裹 section 内容保留');
+  eq(api.evaluateElement(d.getElementById('placement'), profile, '51sptv.com').action, api.ACTIONS.ALLOW, '含 video 的 ad-placement 保留');
+  eq(api.evaluateElement(d.getElementById('app'), profile, '51sptv.com').action, api.ACTIONS.ALLOW, 'main 根节点保留');
+  eq(api.evaluateElement(d.body, profile, '51sptv.com').action, api.ACTIONS.ALLOW, 'body 保留');
 }
 
-// ---------------------------------------------------------------------------
-// 4. URL guard
-// ---------------------------------------------------------------------------
-group('URL 拦截');
-ok(api.isAdUrl('https://adv1.clickadu.io/get/2062499'), 'clickadu URL 命中');
-ok(api.isAdUrl('https://js.juicyads.com/jp.php'), 'juicyads URL 命中');
-ok(api.isAdUrl('https://tsyndicate.com/iframes2/x.html'), 'tsyndicate URL 命中');
-ok(api.isAdUrl('https://sexymeet.tv/video-chat/free-coins-video-chat?utm_source=trackdesk'), 'popunder URL 命中');
-ok(!api.isAdUrl('https://d2jj9xdphpyf9i.cloudfront.net/category/rdsj/'), '正常栏目 URL 保留');
-ok(!api.isAdUrl('https://xanimu.ws/389625-video/'), '正常视频 URL 保留');
-ok(api.isAdUrl('//tsyndicate.com/iframes2/x.html'), '协议相对广告 URL 命中');
-
-// ---------------------------------------------------------------------------
-// 5. CSS output
-// ---------------------------------------------------------------------------
-group('CSS 输出');
-const cssGlobal = api.buildStyle('example.com');
-ok(!cssGlobal.includes('article.ad-item'), '容器规则 ad-item 不进前置 CSS');
-ok(!cssGlobal.includes('a[rel~="sponsored"]'), '链接容器规则 sponsored 不进前置 CSS');
-ok(!cssGlobal.includes('a[href*="/flink/url.php"]'), 'flink 链接容器不进前置 CSS');
-ok(cssGlobal.includes('.ad-placement'), '叶子广告位仍进前置 CSS');
-ok(cssGlobal.includes('img[data-id^="ad"]'), '广告图片资源仍进前置 CSS');
-ok(!/(^|\n)(html|body|main|#app|#root)(\{|:)/.test(cssGlobal), '页面根节点不进前置 CSS');
-ok(!cssGlobal.includes(':has('), 'CSS 无 :has');
-const cssLiz = api.buildStyle('liz04.com');
-ok(cssLiz.includes('.ad-configured'), '荔枝站点 CSS 包含 ad-configured');
-const cssQpv = api.buildStyle('qpv.yzfnb8.pics');
-ok(!cssQpv.includes('a.btn-danger.btn-lg'), 'QPv 外链按钮容器不进前置 CSS');
-ok(cssQpv.includes('img[src^="http"][src$=".gif"]'), 'QPv 外部 GIF 广告进前置 CSS');
-ok(!cssQpv.includes('.ua220d.TypeB_u0d6fc'), 'QPv 手机广告容器不进前置 CSS');
-ok(!cssQpv.includes('a[href*="/000/flink/url.php"]'), 'QPv 广告占位锚点不进前置 CSS');
-ok(!cssQpv.includes('.u702fe'), 'QPv 构建器容器不进前置 CSS');
-ok(!api.buildStyle('qinav.com').includes('iframe[srcdoc]'), '弱语义 srcdoc iframe 不进前置 CSS');
-ok(!api.buildStyle('rousewu.cc').includes('#banner'), '弱语义 #banner 不进前置 CSS');
-
-// ---------------------------------------------------------------------------
-// 6. jsdom e2e install
-// ---------------------------------------------------------------------------
-group('document-start 就绪重试');
+group('事务隐藏与回滚');
 {
-  let handler = null;
-  let appended = false;
-  const fakeDoc = {
-    documentElement: null,
-    head: null,
-    createElement: function () { return { style: {}, setAttribute: function () {} }; },
-    getElementById: function () { return null; },
-    addEventListener: function (name, fn) { if (name === 'readystatechange') handler = fn; },
-    querySelectorAll: function () { return []; }
-  };
-  const env = {
-    window: { location: { hostname: 'example.com' }, addEventListener: function () {}, open: function () {} },
-    document: fakeDoc,
-    location: { hostname: 'example.com' },
-    MutationObserver: null
-  };
-  eq(api.mountWhenReady(env), false, 'documentElement 未就绪时返回 false');
-  fakeDoc.documentElement = { appendChild: function (node) { if (node.id === 'afh-style') appended = true; } };
-  ok(typeof handler === 'function', '注册 readystatechange 重试');
-  handler();
-  ok(appended, 'documentElement 就绪后样式挂载');
-}
-group('document-start 早期观察器');
-{
-  let appended = false;
-  let earlyCallback = null;
-  let observedRoot = null;
-  const fakeDoc = {
-    documentElement: null,
-    head: null,
-    createElement: function () { return { style: {}, setAttribute: function () {} }; },
-    getElementById: function () { return null; },
-    addEventListener: function () {},
-    removeEventListener: function () {},
-    querySelectorAll: function () { return []; }
-  };
-  function FakeObserver(cb) { earlyCallback = cb; }
-  FakeObserver.prototype.observe = function (root) { observedRoot = root; };
-  FakeObserver.prototype.disconnect = function () {};
-  const env = {
-    window: { location: { hostname: 'example.com' }, addEventListener: function () {}, open: function () {} },
-    document: fakeDoc,
-    location: { hostname: 'example.com' },
-    MutationObserver: FakeObserver
-  };
-  eq(api.mountWhenReady(env), false, '根节点未就绪时返回 false');
-  eq(observedRoot, fakeDoc, '早期观察器观察 document');
-  fakeDoc.documentElement = { appendChild: function (node) { if (node.id === 'afh-style') appended = true; } };
-  earlyCallback();
-  ok(appended, '根节点创建后由早期观察器挂载样式');
-}
-group('jsdom 端到端');
-if (!JSDOM) {
-  ok(false, 'jsdom 可用');
-} else {
-  const dom = makeDom(`
-    <html><head></head><body>
-      <div class="xqbj-component-ssp-float-icon">广告</div>
-      <article class="post-card">正常视频卡</article>
-      <video></video>
-      <a rel="sponsored" href="https://ad.example">广告</a>
-    </body></html>`, 'https://d2jj9xdphpyf9i.cloudfront.net/');
+  const dom = makeDom('<main id="app"><div id="ad" class="ad-configured">广告</div><p>正常正文</p></main>', 'https://liz04.com/');
   const w = dom.window;
-  let opened = 'NO_CALL';
-  w.open = function (url) { opened = 'CALLED:' + url; return 'native'; };
-  const installed = api.install({ window: w, document: w.document, location: w.location, getComputedStyle: w.getComputedStyle.bind(w), MutationObserver: w.MutationObserver });
-  eq(installed, true, 'install 返回 true');
-  const style = w.document.getElementById('afh-style');
-  ok(style && style.textContent.includes('.ad-placement'), 'document-start 样式已注入安全广告位规则');
-
-  const ad = w.document.querySelector('.xqbj-component-ssp-float-icon');
-  const normal = w.document.querySelector('.post-card');
-  const video = w.document.querySelector('video');
-  eq(ad.getAttribute('data-afh-hidden'), '1', '广告节点被标记隐藏');
-  eq(normal.getAttribute('data-afh-hidden'), null, '正常内容卡未标记');
-  eq(video.getAttribute('data-afh-hidden'), null, 'video 未标记');
-
-  const late = w.document.createElement('div');
-  late.className = 'ad-placement';
-  w.document.body.appendChild(late);
-  // MutationObserver callback is async in jsdom; run a direct sweep for deterministic assertion.
-  api.sweep(w.document, 'd2jj9xdphpyf9i.cloudfront.net', { getComputedStyle: w.getComputedStyle.bind(w) });
-  eq(late.getAttribute('data-afh-hidden'), '1', '动态插入广告被 sweep 隐藏');
-
-  eq(api.install({ window: w, document: w.document, location: w.location, getComputedStyle: w.getComputedStyle.bind(w), MutationObserver: w.MutationObserver }), false, '重复 install 幂等');
-
-  const link = w.document.querySelector('a[rel=sponsored]');
-  const evt = new w.MouseEvent('click', { bubbles: true, cancelable: true });
-  link.dispatchEvent(evt);
-  ok(evt.defaultPrevented, '广告链接点击被拦截');
-
-  eq(w.open('https://adv1.clickadu.io/get/1'), null, '广告弹窗 URL 返回 null');
-  eq(opened, 'NO_CALL', '广告 URL 未调用原生 open');
-  eq(w.open('https://example.com/video/1'), 'native', '正常 URL 调用原生 open');
-  ok(opened.includes('https://example.com/video/1'), '正常 URL 未被拦截');
-}
-
-// ---------------------------------------------------------------------------
-// 7. Mutation tests
-// ---------------------------------------------------------------------------
-group('变异反证');
-{
-  const dom = makeDom('<article class="post-card ad-item">广告</article><video></video>');
-  const d = dom.window.document;
-  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window) };
-  const savedGlobal = api.GLOBAL_SELECTORS.slice();
-  api.GLOBAL_SELECTORS.length = 0;
-  eq(api.classify(d.querySelector('.ad-item'), 'example.com', env), 'none', '全局广告选择器移除后 ad-item 不再命中');
-  api.GLOBAL_SELECTORS.push(...savedGlobal);
-  eq(api.classify(d.querySelector('.ad-item'), 'example.com', env), 'ad', '恢复后 ad-item 再次命中');
-
-  const savedContent = api.CONTENT_SELECTORS.slice();
-  const videoIndex = api.CONTENT_SELECTORS.indexOf('video');
-  api.CONTENT_SELECTORS.splice(videoIndex, 1);
-  eq(api.classify(d.querySelector('video'), 'example.com', env), 'none', '内容白名单移除后 video 不再受保护');
-  api.CONTENT_SELECTORS.push(...savedContent);
-  eq(api.classify(d.querySelector('video'), 'example.com', env), 'content', '恢复后 video 再次受保护');
-
-  const savedPatterns = api.URL_BLOCK_PATTERNS.slice();
-  api.URL_BLOCK_PATTERNS.length = 0;
-  ok(!api.isAdUrl('https://adv1.clickadu.io/get/1'), 'URL 模式移除后广告 URL 不再命中');
-  api.URL_BLOCK_PATTERNS.push(...savedPatterns);
-  ok(api.isAdUrl('https://adv1.clickadu.io/get/1'), '恢复后广告 URL 再次命中');
-}
-
-group('混合内容与 Shadow DOM');
-{
-  const dom = makeDom('<article id="mixed" class="ad-item"><video></video><span>广告</span></article><article id="only-ad" class="ad-item">广告</article>');
-  const d = dom.window.document;
-  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
-  eq(api.classify(d.getElementById('mixed'), 'example.com', env), 'content', '含 video 的广告容器不整块隐藏');
-  eq(api.classify(d.getElementById('only-ad'), 'example.com', env), 'ad', '纯广告容器仍判广告');
-  api.sweep(d, 'example.com', env);
-  eq(d.getElementById('mixed').getAttribute('data-afh-hidden'), null, '混合容器 sweep 后保留');
-  eq(d.getElementById('only-ad').getAttribute('data-afh-hidden'), '1', '纯广告容器 sweep 后隐藏');
-  const mixedAd = d.createElement('img');
-  mixedAd.className = 'ad-placement';
-  mixedAd.setAttribute('src', 'https://ads.example/banner.gif');
-  d.getElementById('mixed').appendChild(mixedAd);
-  api.sweep(d, 'example.com', env);
-  eq(d.getElementById('mixed').getAttribute('data-afh-hidden'), null, '混合容器仍保留');
-  eq(mixedAd.getAttribute('data-afh-hidden'), '1', '混合容器内的广告子节点被隐藏');
+  const runtime = install(dom);
+  const ad = w.document.getElementById('ad');
+  eq(ad.getAttribute('data-afh-state'), 'hidden', '广告位被可逆标记');
+  ok(!ad.hasAttribute('style'), '不修改内联样式');
+  eq(w.document.getElementById('app').getAttribute('data-afh-state'), null, '应用根节点保留');
+  ok(runtime.stats.hidden >= 1, '统计记录隐藏数量');
+  api.stop(w);
+  eq(ad.getAttribute('data-afh-state'), null, 'stop 后恢复隐藏标记');
 }
 {
-  const dom = makeDom('<div id="host"></div>');
-  const shadow = dom.window.document.getElementById('host').attachShadow({ mode: 'open' });
-  shadow.innerHTML = '<div class="ad-placement">广告</div><article class="post-card">内容</article>';
-  api.sweep(dom.window.document, 'example.com', { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 });
-  eq(shadow.querySelector('.ad-placement').getAttribute('data-afh-hidden'), '1', 'Shadow DOM 广告被 sweep 隐藏');
-  eq(shadow.querySelector('.post-card').getAttribute('data-afh-hidden'), null, 'Shadow DOM 内容保留');
+  const dom = makeDom('<main id="app"><div id="collapse" class="ad-placement">' + '正文'.repeat(180) + '</div></main>', 'https://liz04.com/');
+  const w = dom.window;
+  const runtime = api.createRuntime({ window: w, document: w.document, location: w.location }, api.findSiteProfile('liz04.com'));
+  const tx = api.runTransaction(runtime, [w.document.getElementById('collapse')]);
+  eq(runtime.mode, api.MODES.SAFE, '正文塌缩触发 SAFE');
+  eq(w.document.getElementById('collapse').getAttribute('data-afh-state'), null, '熔断后撤销节点标记');
+  ok(tx.rolledBack || runtime.mode === api.MODES.SAFE, '事务被回滚');
 }
+
+group('动态资源拦截');
 {
-  const dom = makeDom('<img id="wide" src="https://ads.example/banner.jpg"><img id="thumb" src="https://pic.example/cover.jpg">');
-  const d = dom.window.document;
-  const wide = d.getElementById('wide');
-  wide.style.position = 'absolute';
-  wide.getBoundingClientRect = function () { return { width: 390, height: 120 }; };
-  const thumb = d.getElementById('thumb');
-  thumb.style.position = 'static';
-  thumb.getBoundingClientRect = function () { return { width: 203, height: 143 }; };
-  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
-  eq(api.classify(wide, 'example.com', env), 'ad', '跨站宽幅绝对 JPG 广告兜底');
-  eq(api.classify(thumb, 'example.com', env), 'none', '静态 JPG 封面保留');
-  const overlay = d.createElement('div');
-  overlay.className = 'player-overlay';
-  overlay.innerHTML = '<span>广告</span><img src="https://ads.example/popup.jpg">';
-  overlay.style.position = 'fixed';
-  overlay.style.zIndex = '9999';
-  overlay.getBoundingClientRect = function () { return { width: 390, height: 300 }; };
-  d.body.appendChild(overlay);
-  eq(api.classify(overlay, 'example.com', env), 'ad', '高覆盖外链媒体浮层判为广告');
+  const dom = makeDom('<main id="app">正文</main>', 'https://example.com/');
+  const w = dom.window;
+  install(dom);
+  const adScript = w.document.createElement('script');
+  adScript.src = 'https://clickadu.io/ad.js';
+  eq(adScript.getAttribute('src'), null, '广告 script src 未写入');
+  eq(adScript.getAttribute('data-afh-blocked'), '1', '广告 script 被标记阻断');
+  const normalScript = w.document.createElement('script');
+  normalScript.src = 'https://example.com/app.js';
+  w.document.head.appendChild(normalScript);
+  eq(normalScript.getAttribute('src'), 'https://example.com/app.js', '普通 script 未被阻断');
+  const adFrame = w.document.createElement('iframe');
+  adFrame.src = 'https://tsyndicate.com/frame.html';
+  eq(adFrame.getAttribute('src'), null, '广告 iframe src 未写入');
+  const playerFrame = w.document.createElement('iframe');
+  playerFrame.src = 'https://example.com/embed/1.html';
+  w.document.body.appendChild(playerFrame);
+  eq(playerFrame.getAttribute('src'), 'https://example.com/embed/1.html', '播放器 iframe 放行');
+  const srcdocFrame = w.document.createElement('iframe');
+  srcdocFrame.setAttribute('srcdoc', '<main><video></video></main>');
+  w.document.body.appendChild(srcdocFrame);
+  eq(srcdocFrame.getAttribute('srcdoc'), '<main><video></video></main>', 'srcdoc 原文保留');
 }
-
-group('cn8 与 lozhy 精确规则');
+group('弹窗与点击');
 {
-  const dom = makeDom('<img id="ad" class="lazy imgad33" data-id="ad33" data-cover="https://cdn2.dd.frcfwb.cn/imc/2js-s.gif"><img id="normal" class="lazy cover" src="/cover.jpg"><iframe id="ad-frame" srcdoc="<a target=\'_blank\' href=\'https://ads.example/click.php\'>ad</a>"></iframe><iframe id="video-frame" srcdoc="<video src=\'https://cdn.example/video.m3u8\'></video>"></iframe><iframe id="player" src="/embed/1.html"></iframe>', 'https://cn8.91short.com/short/home_category_list/hd');
-  const d = dom.window.document;
-  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
-  eq(api.classify(d.getElementById('ad'), 'cn8.91short.com', env), 'ad', 'cn8 imgad33 判为广告');
-  eq(api.classify(d.getElementById('normal'), 'cn8.91short.com', env), 'none', 'cn8 普通封面保留');
-  eq(api.classify(d.getElementById('ad-frame'), 'lso.lozhy.top', env), 'ad', '带跳转链接的 srcdoc 广告 iframe 判为广告');
-  eq(api.classify(d.getElementById('video-frame'), 'lso.lozhy.top', env), 'content', '含真实视频的 srcdoc iframe 保留');
-  eq(api.classify(d.getElementById('player'), 'lso.lozhy.top', env), 'content', 'lozhy embed 播放 iframe 保留');
-  const appFrame = d.createElement('iframe');
-  appFrame.setAttribute('srcdoc', '<main><article>内容</article><nav>导航</nav></main>');
-  d.body.appendChild(appFrame);
-  eq(api.classify(appFrame, 'lso.lozhy.top', env), 'content', 'srcdoc 应用外壳 iframe 保留');
-  const linkFrame = d.createElement('iframe');
-  linkFrame.setAttribute('srcdoc', '<a href="/1">1</a><a href="/2">2</a><a href="/3">3</a>');
-  d.body.appendChild(linkFrame);
-  eq(api.classify(linkFrame, 'lso.lozhy.top', env), 'content', 'srcdoc 多链接内容 iframe 保留');
-  const css = api.buildStyle('cn8.91short.com');
-  ok(css.includes('img[class*="imgad"]'), '通用 imgad 规则进前置 CSS');
+  const dom = makeDom('<main id="app"><a id="ad" href="https://clickadu.io/x">广告</a><a id="ok" href="#ok">正常</a></main>', 'https://example.com/');
+  const w = dom.window;
+  const opened = [];
+  w.open = function (url) { opened.push(url); return { url: url }; };
+  install(dom);
+  const runtime = w.__afhRuntime;
+  runtime.lastGesture = { isTrusted: true, time: Date.now(), popupCount: 0 };
+  eq(w.open('https://clickadu.io/pop'), null, '广告弹窗返回空');
+  runtime.lastGesture = { isTrusted: true, time: Date.now(), popupCount: 1 };
+  eq(w.open('https://example.com/pop'), null, '同一次点击的额外弹窗被阻断');
+  runtime.lastGesture = { isTrusted: true, time: Date.now(), popupCount: 0 };
+  const adClick = new w.MouseEvent('click', { bubbles: true, cancelable: true });
+  w.document.getElementById('ad').dispatchEvent(adClick);
+  ok(adClick.defaultPrevented, '广告链接导航被取消');
+  const okClick = new w.MouseEvent('click', { bubbles: true, cancelable: true });
+  w.document.getElementById('ok').dispatchEvent(okClick);
+  ok(!okClick.defaultPrevented, '普通链接点击保留');
+  eq(opened.length, 0, '广告弹窗未调用原生 open');
 }
 
-group('页面根节点与大 iframe 防白屏');
+group('增量观察器');
+(async function () {
+  const dom = makeDom('<main id="app"><p>正常内容</p></main>', 'https://example.com/');
+  install(dom);
+  const w = dom.window;
+  const ad = w.document.createElement('div');
+  ad.className = 'xqbj-component-ssp-float-icon';
+  w.document.getElementById('app').appendChild(ad);
+  await waitTick();
+  eq(ad.getAttribute('data-afh-state'), 'hidden', '新增广告节点由观察器隐藏');
+  const normal = w.document.createElement('p');
+  normal.textContent = '新增正常内容';
+  w.document.getElementById('app').appendChild(normal);
+  await waitTick();
+  eq(normal.getAttribute('data-afh-state'), null, '新增正常节点保留');
+})();
+
+group('审计、诊断与幂等');
 {
-  const dom = makeDom('<main id="app"><img src="https://ads.example/banner.jpg"><a href="https://example.com">内容</a></main><iframe id="big" srcdoc="<a href=\'https://example.com\'>app</a>"></iframe><iframe id="small" srcdoc="<a href=\'https://ads.example/click\'>ad</a>"></iframe>');
-  const d = dom.window.document;
-  const app = d.getElementById('app');
-  app.style.position = 'fixed';
-  app.style.zIndex = '9999';
-  app.getBoundingClientRect = function () { return { width: 390, height: 700 }; };
-  const big = d.getElementById('big');
-  big.getBoundingClientRect = function () { return { width: 390, height: 600 }; };
-  const small = d.getElementById('small');
-  small.getBoundingClientRect = function () { return { width: 300, height: 90 }; };
-  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
-  eq(api.isContentRoot(app), true, 'main/app 根节点受保护');
-  eq(api.classify(app, 'example.com', env), 'content', '高层级 app 根节点不判广告');
-  eq(api.classify(big, 'example.com', env), 'none', '大 iframe 弱链接不判广告');
-  const bigStrong = d.createElement('iframe');
-  bigStrong.setAttribute('srcdoc', '<script>window.open("https://clickadu.io/x")</script>');
-  bigStrong.getBoundingClientRect = function () { return { width: 390, height: 600 }; };
-  d.body.appendChild(bigStrong);
-  eq(api.classify(bigStrong, 'example.com', env), 'none', '大 iframe 即使含广告脚本也不整块隐藏');
-  const appRoot = d.createElement('div');
-  appRoot.id = 'site-shell';
-  appRoot.className = 'site-layout';
-  appRoot.innerHTML = '<header>站点头</header><nav>导航</nav><main>内容</main><a href="/1">1</a><a href="/2">2</a><a href="/3">3</a><a href="/4">4</a><a href="/5">5</a>';
-  appRoot.style.position = 'fixed';
-  appRoot.style.zIndex = '9999';
-  appRoot.getBoundingClientRect = function () { return { width: 390, height: 700 }; };
-  d.body.appendChild(appRoot);
-  eq(api.isContentRoot(appRoot), true, '多导航应用外壳受保护');
-  eq(api.classify(appRoot, 'example.com', env), 'content', '多导航应用外壳不判广告');
-  const noLabel = d.createElement('div');
-  noLabel.className = 'floating-shell';
-  noLabel.innerHTML = '<img src="https://ads.example/popup.jpg">';
-  noLabel.style.position = 'fixed';
-  noLabel.style.zIndex = '9999';
-  noLabel.getBoundingClientRect = function () { return { width: 390, height: 300 }; };
-  d.body.appendChild(noLabel);
-  eq(api.classify(noLabel, 'example.com', env), 'none', '无广告标签的高层浮层不直接判广告');
-  eq(api.classify(small, 'example.com', env), 'ad', '小 iframe 广告链接仍判广告');
-  api.sweep(d, 'example.com', env);
-  eq(app.getAttribute('data-afh-hidden'), null, 'sweep 不隐藏 app 根节点');
+  const dom = makeDom('<main id="app"><div class="xqbj-component-ssp-float-icon">广告</div></main>', 'https://example.com/');
+  install(dom);
+  const w = dom.window;
+  const diag = api.diagnostics(w);
+  ok(diag.running === true, '诊断显示运行中');
+  eq(diag.profile, 'global-balanced', '诊断返回 Profile');
+  ok(diag.stats.hidden >= 1, '诊断统计隐藏数量');
+  ok(diag.recentAudit.length >= 1, '审计有记录');
+  eq(api.install({ window: w, document: w.document, location: w.location }), false, 'install 幂等');
+  ok(api.setMode('SAFE', w), '可切换 SAFE');
+  eq(w.document.getElementById('afh-style'), null, 'SAFE 移除前置 CSS');
+  api.stop(w);
+  eq(api.diagnostics(w).running, false, 'stop 后诊断停止');
 }
 
-group('容器规则安全化');
+group('SAFE 站点不碰 DOM');
 {
-  const dom = makeDom('<a id="wrapper" rel="sponsored" href="/000/flink/url.php?id=1"><main><video></video><span>内容</span></main></a><a id="section-wrapper" rel="sponsored" href="/000/flink/url.php?id=2"><section><h2>正文标题</h2><p>正文内容必须保留。</p></section></a><article id="ad-only" class="ad-item">广告</article>');
-  const d = dom.window.document;
-  const env = { getComputedStyle: dom.window.getComputedStyle.bind(dom.window), innerWidth: 390 };
-  eq(api.classify(d.getElementById('wrapper'), 'example.com', env), 'content', '赞助链接包裹的内容根不判广告');
-  eq(api.classify(d.getElementById('section-wrapper'), 'example.com', env), 'content', '赞助链接包裹的 section 内容不判广告');
-  api.sweep(d, 'example.com', env);
-  eq(d.getElementById('wrapper').getAttribute('data-afh-hidden'), null, '赞助链接包裹的内容根保留');
-  eq(d.getElementById('section-wrapper').getAttribute('data-afh-hidden'), null, '赞助链接包裹的 section 保留');
-  eq(d.getElementById('ad-only').getAttribute('data-afh-hidden'), '1', '纯广告容器仍由 JS 隐藏');
+  const dom = makeDom('<main id="app"><div id="could-hide" class="ad-placement">广告</div><section>真实内容</section></main>', 'https://xen.wtos.top/');
+  const w = dom.window;
+  const runtime = install(dom);
+  eq(runtime.mode, api.MODES.SAFE, 'xen 运行时为 SAFE');
+  eq(w.document.getElementById('afh-style'), null, 'xen 不注入前置 CSS');
+  eq(w.document.getElementById('could-hide').getAttribute('data-afh-state'), null, 'xen 不修改疑似广告节点');
+  eq(w.document.querySelector('section').getAttribute('data-afh-state'), null, 'xen 内容节点保持原样');
+  ok(runtime.observer === null, 'xen 不启动 DOM 观察器');
 }
 
-group('QPv 桌面与手机广告');
-{
-  const dom = makeDom('<img src="https://6y8j.sspic.net/a.gif"><img src="https://pic.havzy1.com/pic/1.jpg"><a class="btn btn-danger btn-lg" href="https://ahy.ydjp8.beauty/ydjp/">入口</a>', 'https://qpv.yzfnb8.pics/cn/home/web/');
-  const d = dom.window.document;
-  const env = {
-    innerWidth: 390,
-    getComputedStyle: function (el) {
-      const gif = (el.getAttribute('src') || '').endsWith('.gif');
-      return { position: gif ? 'absolute' : 'static', zIndex: 'auto' };
-    }
-  };
-  const fakeRect = function (w, h) { return function () { return { width: w, height: h, top: 0, left: 0, right: w, bottom: h, x: 0, y: 0 }; }; };
-  d.querySelectorAll('img')[0].getBoundingClientRect = fakeRect(390, 49);
-  eq(api.classify(d.querySelectorAll('img')[0], 'qpv.yzfnb8.pics', env), 'ad', 'QPv 外部 GIF 判为广告');
-  eq(api.classify(d.querySelectorAll('img')[1], 'qpv.yzfnb8.pics', env), 'none', 'QPv 内容 JPG 保留');
-  eq(api.classify(d.querySelector('a.btn-danger'), 'qpv.yzfnb8.pics', env), 'ad', 'QPv 外链按钮判为广告');
-  const flink = d.createElement('a');
-  flink.setAttribute('href', '/000/flink/url.php?id=2099&type=1');
-  d.body.appendChild(flink);
-  eq(api.classify(flink, 'qpv.yzfnb8.pics', env), 'ad', 'QPv flink 广告占位锚点判为广告');
-  const wide = d.createElement('img');
-  wide.setAttribute('src', 'https://img.alicdn.com/ad.gif');
-  wide.getBoundingClientRect = fakeRect(390, 49);
-  d.body.appendChild(wide);
-  eq(api.classify(wide, 'example.com', env), 'ad', '跨站宽幅绝对 GIF 兜底判为广告');
-}
-
-const asyncChecks = [];
-if (JSDOM) {
-  asyncChecks.push((async function () {
-    const dom = makeDom('<html><head></head><body><div class="post-card">内容</div></body></html>', 'https://example.com/');
-    const w = dom.window;
-    api.install({ window: w, document: w.document, location: w.location, getComputedStyle: w.getComputedStyle.bind(w), MutationObserver: w.MutationObserver });
-    const late = w.document.createElement('div');
-    late.className = 'ad-placement';
-    w.document.body.appendChild(late);
-    await new Promise(function (resolve) { setTimeout(resolve, 0); });
-    eq(late.getAttribute('data-afh-hidden'), '1', '真实 MutationObserver 自动隐藏动态广告');
-  })());
-}
-
-Promise.all(asyncChecks).then(function () {
+setTimeout(function () {
   console.log('\nPASS ' + pass + ' / FAIL ' + fail);
   process.exit(fail ? 1 : 0);
-});
-
-
-
-
-
+}, 40);
