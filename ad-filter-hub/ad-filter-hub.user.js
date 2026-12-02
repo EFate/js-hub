@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.12
+// @version      1.0.13
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
 // @copyright    2026 EFate
@@ -14,7 +14,7 @@
 // @grant        none
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/ad-filter-hub/ad-filter-hub.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/ad-filter-hub/ad-filter-hub.user.js
-// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cpath d='M16 5l9 4v7c0 5.5-3.8 9.2-9 11-5.2-1.8-9-5.5-9-11V9z' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M10 12h12l-4.5 5v5l-3 1.5V17z' fill='none' stroke='%235bd68f' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E
+// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M16%205.8%2024%209.2v6.1c0%204.7-3.2%207.9-8%209.4-4.8-1.5-8-4.7-8-9.4V9.2z%22%2F%3E%3Cpath%20d%3D%22M11%2012h10l-3.4%204.1v4.2l-3.2%201.5v-5.7z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // ==/UserScript==
 
 (function (root, factory) {
@@ -28,9 +28,9 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.12';
+    var VERSION = '1.0.13';
     var ZERO_INJECTION = true;
-    var SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 19 6v5.5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z"/><path d="M8.5 9h7l-2.6 3v3.5l-1.9 1V12z"/></svg>';
+    var SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5.8 24 9.2v6.1c0 4.7-3.2 7.9-8 9.4-4.8-1.5-8-4.7-8-9.4V9.2z"/><path d="M11 12h10l-3.4 4.1v4.2l-3.2 1.5v-5.7z"/></g></svg>`;
     var STYLE_ID = 'afh-style';
     var MARK = 'data-afh-hidden';
 

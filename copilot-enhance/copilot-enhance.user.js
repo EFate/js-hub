@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Copilot 增强助手
 // @namespace    js-hub/copilot-enhance
-// @version      1.2.6
+// @version      1.2.7
 // @description  为 Microsoft Copilot 增加地区解锁与附件上传网络增强——3 个开关、2 组分类，菜单打开设置面板，零依赖
 // @author       EFate
 // @copyright    2026 EFate
@@ -22,7 +22,7 @@
 // @grant        GM_registerMenuCommand
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/copilot-enhance/copilot-enhance.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/copilot-enhance/copilot-enhance.user.js
-// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cpath d='M8 9h16v11H13l-5 4z' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M12 13h8M16 10v6' stroke='%235bd68f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E
+// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2010h16v10.5h-9.7L8.5%2024z%22%2F%3E%3Cpath%20d%3D%22M12.5%2015.2h7M16%2011.7v7%22%2F%3E%3Cpath%20d%3D%22M24%207.5v3M22.5%209h3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // ==/UserScript==
 
 (function () {
@@ -32,8 +32,8 @@
     // L1 配置层 · 版本、存储前缀、功能开关目录、选项定义表（一切开关的唯一来源）
     // ======================================================================
 
-    var VERSION = '1.2.6';
-    var SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h6M12 7v6"/></svg>';
+    var VERSION = '1.2.7';
+    var SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10h16v10.5h-9.7L8.5 24z"/><path d="M12.5 15.2h7M16 11.7v7"/><path d="M24 7.5v3M22.5 9h3"/></g></svg>`;
     var PREFIX = 'cp';               // 存储键前缀：cp.<开关名>
     var MARK_ATTR = 'data-cp-retry';
     var GROUPS = ['地区', '上传'];
@@ -521,6 +521,7 @@
         '--cp-bg:#0b1014;--cp-bg-2:#101820;--cp-bg-3:#17242e;',
         '--cp-bd:#263641;--cp-bd-2:#1b2932;--cp-bd-strong:#506575;',
         '--cp-fg:#e9eef2;--cp-fg-2:#a3b1bb;--cp-fg-3:#788892;',
+        '--cp-icon-bg:#080d10;--cp-icon-fg:#5bd68f;--cp-icon-bd:#263641;',
         '--cp-focus:#8be9b5;--cp-focus-ring:0 0 0 3px rgba(91,214,143,.28);',
         '--cp-shadow:0 20px 70px rgba(0,0,0,.42);',
         'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;',
@@ -542,8 +543,8 @@
         '#cp-panel.cp-open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}',
         '.cp-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--cp-bd-2);flex:none;}',
         '.cp-head h2{margin:0;font-size:15px;font-weight:600;color:var(--cp-fg);}',
-        '.cp-brand{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--cp-accent);color:var(--cp-accent-fg);flex:none;}',
-        '.cp-brand svg{width:16px;height:16px;}',
+        '.cp-brand{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:transparent;color:var(--cp-icon-fg);}',
+        '.cp-brand svg{width:24px;height:24px;display:block;}',
         '.cp-head .cp-ver{font-size:11px;color:var(--cp-fg-2);border:1px solid var(--cp-bd);border-radius:999px;padding:1px 7px;}',
         '.cp-tabs{display:flex;border-bottom:1px solid var(--cp-bd-2);flex:none;background:var(--cp-bg-2);}',
         '.cp-tabs{overflow-x:auto;scrollbar-width:none;} .cp-tabs::-webkit-scrollbar{display:none;}',

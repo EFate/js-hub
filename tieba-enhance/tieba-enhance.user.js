@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         贴吧清爽净化助手
 // @namespace    js-hub/tieba-enhance
-// @version      1.0.2
+// @version      1.0.3
 // @description  净化（广告/活动横幅/悬浮器件/会员推广）、精简（右侧栏居中/签名档/楼层杂物/彩名恢复）、阅读（帖子宽屏/图片原图/楼主高亮）、中转链接直链化 —— 12 个开关，4 组分类，菜单打开设置面板，零依赖零网络请求
 // @author       EFate
 // @copyright    2026 EFate
@@ -15,7 +15,7 @@
 // @grant        GM_registerMenuCommand
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/tieba-enhance/tieba-enhance.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/tieba-enhance/tieba-enhance.user.js
-// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cpath d='M7 9h18v12H14l-6 4z' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M11 13h10M11 17h6' stroke='%235bd68f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E
+// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%209.2h18v11.6H14.2l-6.1%204.2z%22%2F%3E%3Cpath%20d%3D%22M11%2013h10M11%2016.3h7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // ==/UserScript==
 
 (function () {
@@ -25,8 +25,8 @@
     // L1 配置层 · 选项定义表（一切开关的唯一来源）、选择器表与存储键约定 tb.*
     // ======================================================================
 
-    var VERSION = '1.0.2';
-    var SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 3z"/><path d="M8 9h8M8 12.5h5"/></svg>';
+    var VERSION = '1.0.3';
+    var SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9.2h18v11.6H14.2l-6.1 4.2z"/><path d="M11 13h10M11 16.3h7"/></g></svg>`;
     var PREFIX = 'tb';           // 存储键前缀：tb.<开关名>
     var MARK = 'data-tb';        // DOM 幂等标记前缀：data-tb-<任务>
     var LZ_CLASS = 'tbx-lz-floor';   // 楼主楼层高亮类（L3 出样式，L5 打标）
@@ -447,6 +447,7 @@
         '--tb-bg:#0b1014;--tb-bg-2:#101820;--tb-bg-3:#17242e;',
         '--tb-bd:#263641;--tb-bd-2:#1b2932;--tb-bd-strong:#506575;',
         '--tb-fg:#e9eef2;--tb-fg-2:#a3b1bb;--tb-fg-3:#788892;',
+        '--tb-icon-bg:#080d10;--tb-icon-fg:#5bd68f;--tb-icon-bd:#263641;',
         '--tb-focus:#8be9b5;--tb-focus-ring:0 0 0 3px rgba(91,214,143,.28);',
         '--tb-shadow:0 20px 70px rgba(0,0,0,.42);',
         'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;',
@@ -468,8 +469,8 @@
         '#tb-panel.tb-open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}',
         '.tb-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--tb-bd-2);flex:none;}',
         '.tb-head h2{margin:0;font-size:15px;font-weight:600;color:var(--tb-fg);}',
-        '.tb-brand{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--tb-accent);color:var(--tb-accent-fg);flex:none;}',
-        '.tb-brand svg{width:16px;height:16px;}',
+        '.tb-brand{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:transparent;color:var(--tb-icon-fg);}',
+        '.tb-brand svg{width:24px;height:24px;display:block;}',
         '.tb-head .tb-ver{font-size:11px;color:var(--tb-fg-2);border:1px solid var(--tb-bd);border-radius:999px;padding:1px 7px;}',
         '.tb-tabs{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--tb-bd-2);flex:none;background:var(--tb-bg-2);}',
         '.tb-tabs::-webkit-scrollbar{display:none;}',

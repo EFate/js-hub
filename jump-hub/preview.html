@@ -41,6 +41,7 @@ html{
   --jh-bd:#263641; --jh-bd-2:#1b2932; --jh-bd-strong:#506575;
   --jh-fg:#e9eef2; --jh-fg-2:#a3b1bb; --jh-fg-3:#788892;
   --jh-focus:#8be9b5; --jh-focus-ring:0 0 0 3px rgba(91,214,143,.28);
+  --jh-icon-bg:#080d10; --jh-icon-fg:#5bd68f; --jh-icon-bd:#263641;
   --jh-shadow:0 20px 70px rgba(0,0,0,.42);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
   color:var(--jh-fg); font-size:13px; line-height:1.5;
@@ -65,8 +66,8 @@ html{
 .jh-panel-demo.jh-open{opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto;}
 
 .jh-head{display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--jh-bd-2); flex:none;}
-.jh-brand{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--jh-accent);color:var(--jh-accent-fg);flex:none;}
-.jh-brand svg{width:16px;height:16px;}
+.jh-brand{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:transparent;color:var(--jh-icon-fg);}
+.jh-brand svg{width:24px;height:24px;display:block;}
 .jh-head h2{margin:0; font-size:15px; font-weight:600; color:var(--jh-fg);}
 .jh-head .jh-ver{font-size:11px; color:var(--jh-fg-2); border:1px solid var(--jh-bd); border-radius:999px; padding:1px 7px;}
 .jh-spacer{flex:1;}
@@ -151,9 +152,9 @@ html{
       <p class="cap">打开面板就能看到当前页命中的规则、三项累计数字与最近事件；「怎么用」一栏写明：什么都不用做，直接点链接。</p>
       <div class="stage"><div class="jh-scope jh-open jh-panel-demo" role="dialog" aria-labelledby="jh-title" aria-modal="true" aria-hidden="false" tabindex="-1">
 			<div class="jh-head">
-				<span class="jh-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h9v13H4z"></path><path d="M9 12h11M16 8l4 4-4 4"></path></svg></span>
+				<span class="jh-brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"></rect><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.2 8.3h10.2v15.4H7.2z"></path><path d="M12 16h12m-3.8-3.8L24 16l-3.8 3.8"></path></g></svg></span>
 				<h2 id="jh-title">链接直跳</h2>
-				<span class="jh-ver">v1.3.8</span>
+				<span class="jh-ver">v1.3.9</span>
 				<span class="jh-spacer"></span>
 				<button class="jh-icon-btn" data-act="close" title="关闭" aria-label="关闭设置面板"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"></path></svg></button>
 			</div>
@@ -193,27 +194,27 @@ html{
 			<h3>最近事件</h3>
 			
 				<div class="jh-row">
-					<span class="jh-k">15:46:10</span>
+					<span class="jh-k">16:07:37</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="k9x2">k9x2</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:45:45</span>
+					<span class="jh-k">16:07:12</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://github.com/EFate/js-hub">https://github.com/EFate/js-hub</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:44:56</span>
+					<span class="jh-k">16:06:23</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="7w3q">7w3q</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:43:44</span>
+					<span class="jh-k">16:05:11</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://example.com/post/2026">https://example.com/post/2026</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:42:32</span>
+					<span class="jh-k">16:03:59</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://pan.baidu.com/s/1abcdef?pwd=k9x2">https://pan.baidu.com/s/1abcdef?pwd=k9x2</span>
 				</div>
@@ -296,9 +297,9 @@ html{
       <p class="cap">5 个功能开关、49 条站点规则的逐条停用、不处理名单，以及数据清理。</p>
       <div class="stage"><div class="jh-scope jh-open jh-panel-demo" role="dialog" aria-labelledby="jh-title" aria-modal="true" aria-hidden="false" tabindex="-1">
 			<div class="jh-head">
-				<span class="jh-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h9v13H4z"></path><path d="M9 12h11M16 8l4 4-4 4"></path></svg></span>
+				<span class="jh-brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"></rect><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.2 8.3h10.2v15.4H7.2z"></path><path d="M12 16h12m-3.8-3.8L24 16l-3.8 3.8"></path></g></svg></span>
 				<h2 id="jh-title">链接直跳</h2>
-				<span class="jh-ver">v1.3.8</span>
+				<span class="jh-ver">v1.3.9</span>
 				<span class="jh-spacer"></span>
 				<button class="jh-icon-btn" data-act="close" title="关闭" aria-label="关闭设置面板"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"></path></svg></button>
 			</div>
@@ -338,27 +339,27 @@ html{
 			<h3>最近事件</h3>
 			
 				<div class="jh-row">
-					<span class="jh-k">15:46:10</span>
+					<span class="jh-k">16:07:37</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="k9x2">k9x2</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:45:45</span>
+					<span class="jh-k">16:07:12</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://github.com/EFate/js-hub">https://github.com/EFate/js-hub</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:44:56</span>
+					<span class="jh-k">16:06:23</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="7w3q">7w3q</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:43:44</span>
+					<span class="jh-k">16:05:11</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://example.com/post/2026">https://example.com/post/2026</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:42:32</span>
+					<span class="jh-k">16:03:59</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://pan.baidu.com/s/1abcdef?pwd=k9x2">https://pan.baidu.com/s/1abcdef?pwd=k9x2</span>
 				</div>
@@ -441,9 +442,9 @@ html{
       <p class="cap">面板跟随宿主明暗自动切换，浅色下同样是一套变量。</p>
       <div class="stage light"><div class="jh-scope jh-open jh-panel-demo jh-light" role="dialog" aria-labelledby="jh-title" aria-modal="true" aria-hidden="false" tabindex="-1">
 			<div class="jh-head">
-				<span class="jh-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h9v13H4z"></path><path d="M9 12h11M16 8l4 4-4 4"></path></svg></span>
+				<span class="jh-brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"></rect><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.2 8.3h10.2v15.4H7.2z"></path><path d="M12 16h12m-3.8-3.8L24 16l-3.8 3.8"></path></g></svg></span>
 				<h2 id="jh-title">链接直跳</h2>
-				<span class="jh-ver">v1.3.8</span>
+				<span class="jh-ver">v1.3.9</span>
 				<span class="jh-spacer"></span>
 				<button class="jh-icon-btn" data-act="close" title="关闭" aria-label="关闭设置面板"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"></path></svg></button>
 			</div>
@@ -483,27 +484,27 @@ html{
 			<h3>最近事件</h3>
 			
 				<div class="jh-row">
-					<span class="jh-k">15:46:10</span>
+					<span class="jh-k">16:07:37</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="k9x2">k9x2</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:45:45</span>
+					<span class="jh-k">16:07:12</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://github.com/EFate/js-hub">https://github.com/EFate/js-hub</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:44:56</span>
+					<span class="jh-k">16:06:23</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="7w3q">7w3q</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:43:44</span>
+					<span class="jh-k">16:05:11</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://example.com/post/2026">https://example.com/post/2026</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">15:42:32</span>
+					<span class="jh-k">16:03:59</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://pan.baidu.com/s/1abcdef?pwd=k9x2">https://pan.baidu.com/s/1abcdef?pwd=k9x2</span>
 				</div>

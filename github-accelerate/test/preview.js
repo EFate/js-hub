@@ -72,7 +72,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 <style>html,body{margin:0;min-height:100%;background:#070b0f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif}.preview-note{position:fixed;left:18px;top:18px;z-index:2147483006;max-width:330px;padding:10px 12px;border:1px solid #263641;border-radius:10px;background:#0b1014;color:#a3b1bb;font-size:12px;line-height:1.6}.preview-note b{color:#e9eef2}.preview-host{position:relative;z-index:2147483005;display:flex;justify-content:flex-end;padding:14px 18px;background:#fff;border-bottom:1px solid #d5e0da}</style>
 </head>
 <body>
-<div class="preview-note"><b>GitHub 加速助手 v${window.__ghBoostPreviewVersion || '1.5.9'}</b><br>概览页：状态指标、节点健康度与快捷动作。</div>
+<div class="preview-note"><b>GitHub 加速助手 v${window.__ghBoostPreviewVersion || '1.5.10'}</b><br>概览页：状态指标、节点健康度与快捷动作。</div>
 <div class="preview-host"><button style="height:32px;padding:0 12px;border:1px solid #d5e0da;border-radius:8px;background:#f7faf8;color:#101820">加速</button></div>
 ${panel.outerHTML}
 ${overlay.outerHTML}

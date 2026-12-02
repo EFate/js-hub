@@ -56,8 +56,8 @@ ok(SRC.indexOf(':has(') === -1, 'querySelector 无 :has()（旧内核抛异常�
 ok(SRC.indexOf('setInterval(') === -1, '无 setInterval 轮询');
 ok(SRC.indexOf('@require') === -1, '零依赖：无 @require');
 ok(SRC.indexOf('GM_xmlhttpRequest') === -1, '零网络请求：无 GM_xmlhttpRequest');
-ok(SRC.indexOf('// @version      1.0.2') > -1, 'Meta @version = 1.0.2');
-ok(SRC.indexOf("var VERSION = '1.0.2'") > -1, 'VERSION 常量 = 1.0.2（两处同步）');
+ok(SRC.indexOf('// @version      1.0.3') > -1, 'Meta @version = 1.0.3');
+ok(SRC.indexOf("var VERSION = '1.0.3'") > -1, 'VERSION 常量 = 1.0.3（两处同步）');
 ok(SRC.indexOf('// @author       EFate') > -1, 'Meta 含 @author EFate');
 ok(SRC.indexOf('// @license      MIT') > -1, 'Meta 含 @license MIT');
 ok(SRC.indexOf('// @updateURL') > -1 && SRC.indexOf('// @downloadURL') > -1, 'Meta 含 updateURL/downloadURL');

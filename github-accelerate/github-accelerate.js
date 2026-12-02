@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         GitHub 加速 & 增强助手
 // @namespace    js-hub/github-accelerate
-// @version      1.5.9
+// @version      1.5.10
 // @description  GitHub 镜像加速下载 + Release 增强显示：多源节点发现（双聚合接口 + 内置公益镜像池兜底 + 自建节点，统一管理测速）、直链交付（只管发射，兼容 Gopeed）；并对 Release 文件分组排序、显示下载量、精确时间、折叠日志。
 // @author       EFate
 // @copyright    2026 EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/github-accelerate/github-accelerate.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/github-accelerate/github-accelerate.js
-// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235bd68f'/%3E%3Crect x='14.7' y='6.2' width='2.6' height='9.6' rx='1.3' fill='%230b1014'/%3E%3Cpath d='M9.4 15.2h13.2l-6.6 6.8z' fill='%230b1014'/%3E%3Crect x='9.2' y='22.4' width='13.6' height='2.5' rx='1.25' fill='%230b1014' opacity='.85'/%3E%3Ccircle cx='24.5' cy='8' r='5.8' fill='%23000' opacity='.22'/%3E%3Cpath d='M25.7 4 22.4 8.9h2.1l-1.6 2.9 3-4.8h-1.9z' fill='%230b1014'/%3E%3C/svg%3E
+// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10.5%209v14M12.5%209h3.7a3.3%203.3%200%200%201%203.3%203.3v1.2M21%2018v6m-2.5-2.5L21%2024l2.5-2.5%22%2F%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%227.5%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2225%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2214%22%20r%3D%222%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // @match        *://github.com/*
 // @match        *://gist.github.com/*
 // @match        *://*.github.com/*
@@ -57,7 +57,7 @@
      * ==================================================================== */
 
     const NS = 'ghBoost';
-    const VERSION = '1.5.9';
+    const VERSION = '1.5.10';
     const VERSION_LABEL = 'v' + VERSION;
     const AUTHOR = 'EFate';
     const TAG = '[' + NS + ']';
@@ -383,13 +383,7 @@
 
     // 全部内联 SVG：规避 GitHub CSP 的 img-src 限制，也不再依赖任何外域图片
     // 图标来源唯一：入口、面板与下载弹窗都复用这一份内联 SVG。
-    const SCRIPT_ICON = '<svg viewBox="0 0 32 32" aria-hidden="true">' +
-        '<rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#5bd68f"/>' +
-        '<rect x="14.7" y="6.2" width="2.6" height="9.6" rx="1.3" fill="#0b1014"/>' +
-        '<path d="M9.4 15.2h13.2l-6.6 6.8z" fill="#0b1014"/>' +
-        '<rect x="9.2" y="22.4" width="13.6" height="2.5" rx="1.25" fill="#0b1014" opacity=".85"/>' +
-        '<circle cx="24.5" cy="8" r="5.8" fill="#07120c" opacity=".22"/>' +
-        '<path d="M25.7 4 22.4 8.9h2.1l-1.6 2.9 3-4.8h-1.9z" fill="#0b1014"/></svg>';
+    const SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 9v14M12.5 9h3.7a3.3 3.3 0 0 1 3.3 3.3v1.2M21 18v6m-2.5-2.5L21 24l2.5-2.5"/><circle cx="10.5" cy="7.5" r="2"/><circle cx="10.5" cy="25" r="2"/><circle cx="20" cy="14" r="2"/></g></svg>`;
     const Icons = {
         mark: SCRIPT_ICON,
         refresh: '<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-8 3.58-8 8s3.58 8 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>',
