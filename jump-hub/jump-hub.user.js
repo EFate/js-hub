@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         链接直跳助手
 // @namespace    js-hub/jump-hub
-// @version      1.3.8
+// @version      1.3.9
 // @description  点一次链接就直接到目标网站：跳过「安全提示 / 即将离开 / 确认跳转」这类中转页，网盘链接自动带上旁边写着的提取码直达并解锁，统一在新标签页打开。全自动、全程零提示，不用选文字、不用点第二次、不用手输提取码。
 // @author       EFate
 // @copyright    2026 EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/jump-hub/jump-hub.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/jump-hub/jump-hub.user.js
-// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cpath d='M7 8h10v16H7z' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M13 16h13M21 11l5 5-5 5' fill='none' stroke='%235bd68f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E
+// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7.2%208.3h10.2v15.4H7.2z%22%2F%3E%3Cpath%20d%3D%22M12%2016h12m-3.8-3.8L24%2016l-3.8%203.8%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // @match        *://*/*
 // @exclude      *://localhost:*/*
 // @exclude      *://127.0.0.1:*/*
@@ -67,8 +67,8 @@
 (function () {
 	"use strict";
 
-	const VERSION = "1.3.8";
-	const SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h9v13H4z"/><path d="M9 12h11M16 8l4 4-4 4"/></svg>';
+	const VERSION = "1.3.9";
+	const SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.2 8.3h10.2v15.4H7.2z"/><path d="M12 16h12m-3.8-3.8L24 16l-3.8 3.8"/></g></svg>`;
 	const ATTR = "data-jh";
 	const KEY = {
 		opt: "jh.opt",
@@ -1865,6 +1865,7 @@ html{
   --jh-bd:#263641; --jh-bd-2:#1b2932; --jh-bd-strong:#506575;
   --jh-fg:#e9eef2; --jh-fg-2:#a3b1bb; --jh-fg-3:#788892;
   --jh-focus:#8be9b5; --jh-focus-ring:0 0 0 3px rgba(91,214,143,.28);
+  --jh-icon-bg:#080d10; --jh-icon-fg:#5bd68f; --jh-icon-bd:#263641;
   --jh-shadow:0 20px 70px rgba(0,0,0,.42);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
   color:var(--jh-fg); font-size:13px; line-height:1.5;
@@ -1889,8 +1890,8 @@ html{
 #jh-panel.jh-open{opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto;}
 
 .jh-head{display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--jh-bd-2); flex:none;}
-.jh-brand{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--jh-accent);color:var(--jh-accent-fg);flex:none;}
-.jh-brand svg{width:16px;height:16px;}
+.jh-brand{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:transparent;color:var(--jh-icon-fg);}
+.jh-brand svg{width:24px;height:24px;display:block;}
 .jh-head h2{margin:0; font-size:15px; font-weight:600; color:var(--jh-fg);}
 .jh-head .jh-ver{font-size:11px; color:var(--jh-fg-2); border:1px solid var(--jh-bd); border-radius:999px; padding:1px 7px;}
 .jh-spacer{flex:1;}

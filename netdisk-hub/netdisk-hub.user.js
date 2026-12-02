@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         网盘直链下载助手
 // @namespace    js-hub/netdisk-hub
-// @version      1.5.18
+// @version      1.5.19
 // @description  百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链获取与下载调度工具：勾选文件自动换取直链，支持 API 下载（直接下载 / 复制直链 / 推送 IDM）与 Aria2 下载（RPC 推送 / 命令行生成）双通道，配置极简、开箱即用。
 // @author       EFate
 // @copyright    2026 EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/netdisk-hub/netdisk-hub.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/netdisk-hub/netdisk-hub.user.js
-// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cellipse cx='16' cy='10' rx='8' ry='3' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M8 10v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M8 16v6c0 1.7 3.6 3 8 3 1.2 0 2.4-.1 3.4-.3' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M20 22v5M17 24l3 3 3-3' fill='none' stroke='%235bd68f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E
+// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cellipse%20cx%3D%2214.5%22%20cy%3D%229.5%22%20rx%3D%227.2%22%20ry%3D%222.5%22%2F%3E%3Cpath%20d%3D%22M7.3%209.5v5c0%201.4%203.2%202.5%207.2%202.5%201.2%200%202.3-.1%203.3-.4M7.3%2014.5v5c0%201.4%203.2%202.5%207.2%202.5M24%2018v7m-2.7-2.7L24%2025l2.7-2.7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // @match        *://pan.baidu.com/*
 // @match        *://yun.baidu.com/*
 // @match        *://pan.quark.cn/*
@@ -65,8 +65,8 @@
 (function () {
 	"use strict";
 
-	const VERSION = "1.5.18";
-	const SCRIPT_ICON = '<svg class="nd-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6.5" rx="7" ry="2.5"/><path d="M5 6.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5"/><path d="M5 11.5v5c0 1.4 3.1 2.5 7 2.5 1 0 2-.1 2.8-.3"/><path d="M16.5 16v5M14 18.5l2.5 2.5 2.5-2.5"/></svg>';
+	const VERSION = "1.5.19";
+	const SCRIPT_ICON = String.raw`<svg class="nd-ico" viewBox="0 0 32 32" width="14" height="14" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="14.5" cy="9.5" rx="7.2" ry="2.5"/><path d="M7.3 9.5v5c0 1.4 3.2 2.5 7.2 2.5 1.2 0 2.3-.1 3.3-.4M7.3 14.5v5c0 1.4 3.2 2.5 7.2 2.5M24 18v7m-2.7-2.7L24 25l2.7-2.7"/></g></svg>`;
 	const KEY = {
 		aria: "nd.aria",
 		opt: "nd.opt",
@@ -2234,7 +2234,7 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
   color-scheme:dark;
   --nd-bg:#0b1014;--nd-bg-2:#101820;--nd-bg-3:#17242e;
   --nd-bd:#263641;--nd-bd-2:#1b2932;
-  --nd-fg:#e9eef2;--nd-fg-2:#a3b1bb;--nd-fg-3:#788892;
+  --nd-fg:#e9eef2;--nd-fg-2:#a3b1bb;--nd-fg-3:#788892;--nd-icon-bg:#080d10;--nd-icon-fg:#5bd68f;--nd-icon-bd:#263641;
   --nd-shadow:0 20px 70px rgba(0,0,0,.42);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Noto Sans SC",sans-serif;
   color:var(--nd-fg);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased;
@@ -2256,8 +2256,8 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
   transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1),visibility .22s;}
 #nd-panel.nd-open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}
 .nd-head{display:flex;align-items:center;gap:10px;padding:15px 16px;border-bottom:1px solid var(--nd-bd-2);flex:none;}
-.nd-mark{width:26px;height:26px;border-radius:7px;background:var(--nd-accent);color:var(--nd-accent-fg);display:flex;align-items:center;justify-content:center;flex:none;}
-.nd-mark .nd-ico{width:15px;height:15px;stroke-width:1.9;}
+.nd-mark{width:30px;height:30px;background:transparent;color:var(--nd-icon-fg);display:flex;align-items:center;justify-content:center;flex:none;}
+.nd-mark .nd-ico{width:24px;height:24px;display:block;}
 .nd-head h2{margin:0;font-size:15px;font-weight:600;color:var(--nd-fg);letter-spacing:.2px;}
 .nd-ver{font-size:11px;color:var(--nd-fg-3);border:1px solid var(--nd-bd);border-radius:6px;padding:1px 7px;}
 .nd-grow{flex:1;}

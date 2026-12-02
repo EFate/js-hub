@@ -25,8 +25,8 @@ eq(keys.filter(k=>api.OPT_DEFS[k].type==='bool').length,3,'全部为布尔开关
 eq(api.OPT_DEFS.regionUnlock.def,true,'地区解锁默认开启');
 keys.forEach(k=>ok(api.OPT_DEFS[k].label&&api.OPT_DEFS[k].tip,k+' 有标签与说明'));
 group('护栏');
-ok(SRC.indexOf('// @version      1.2.6')>-1,'版本 1.2.6');
-ok(SRC.indexOf("var VERSION = '1.2.6'")>-1,'VERSION 同步');
+ok(SRC.indexOf('// @version      1.2.7')>-1,'版本 1.2.7');
+ok(SRC.indexOf("var VERSION = '1.2.7'")>-1,'VERSION 同步');
 ok(SRC.indexOf('backgroundModel')===-1&&SRC.indexOf('autoSelectModel')===-1,'自动切模型代码已删除');
 ok(SRC.indexOf('FLAG_TABLE')===-1&&SRC.indexOf('patchConfig')===-1,'旧解锁补丁已删除');
 ok(SRC.indexOf(':has(')===-1,'无 :has()');

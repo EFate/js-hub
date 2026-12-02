@@ -2,7 +2,7 @@
 
 ## GitHub 加速助手（github-accelerate.js）
 
-版本：`1.5.9`
+版本：`1.5.10`
 
 一款基于 Tampermonkey / Violentmonkey 的 GitHub 下载加速与 Release 页面增强脚本。安装后 GitHub 页面顶部工具栏会出现「加速」入口，全部功能通过面板统一管理。
 

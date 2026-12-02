@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         知乎阅读增强助手
 // @namespace    js-hub/zhihu-enhance
-// @version      1.5.4
+// @version      1.5.5
 // @description  净化（登录弹窗/侧边栏/顶栏）、阅读（时间置顶/原图/限高/聚焦框/角标高亮/GIF/阅读宽度自定）、链接直链化、夜间模式 —— 11 个开关 + 1 项数值调节，4 组分类，菜单打开设置面板，零依赖零网络请求
 // @author       EFate
 // @copyright    2026 EFate
@@ -15,7 +15,7 @@
 // @grant        GM_unregisterMenuCommand
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/zhihu-enhance/zhihu-enhance.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/zhihu-enhance/zhihu-enhance.user.js
-// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cpath d='M9 7h12a2 2 0 0 1 2 2v16H11a3 3 0 0 1-3-3V8z' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M12 12h7M12 16h7M12 20h4' stroke='%235bd68f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E
+// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9.4%207h10.9a2.2%202.2%200%200%201%202.2%202.2v15.4h-11a2.2%202.2%200%200%201-2.1-2.2zM12.8%2012h6.2M12.8%2016h6.2M12.8%2020h3.2M22.5%209.2v15.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // ==/UserScript==
 
 (function () {
@@ -25,8 +25,8 @@
     // L1 配置层 · 选项定义表（一切开关的唯一来源）与存储键约定 zh.*
     // ======================================================================
 
-    var VERSION = '1.5.4';
-    var SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z"/><path d="M8 8h6M8 11.5h6M8 15h3"/></svg>';
+    var VERSION = '1.5.5';
+    var SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 7h10.9a2.2 2.2 0 0 1 2.2 2.2v15.4h-11a2.2 2.2 0 0 1-2.1-2.2zM12.8 12h6.2M12.8 16h6.2M12.8 20h3.2M22.5 9.2v15.4"/></g></svg>`;
     var PREFIX = 'zh';           // 存储键前缀：zh.<开关名>
     var MARK = 'data-zhx';       // DOM 幂等标记前缀：data-zhx-<任务>
     // 文章页阅读宽度的「默认值」（px）。它同时是数值项 readWidth 的默认值 —— 用户可在设置
@@ -819,6 +819,7 @@
             --zhx-accent:#5bd68f; --zhx-accent-2:#3fbd76; --zhx-accent-fg:#07120c;
             --zhx-good:#5bd68f; --zhx-warn:#e5b35b; --zhx-bad:#ff7b72;
             --zhx-focus:#8be9b5; --zhx-focus-ring:0 0 0 3px rgba(91,214,143,.28);
+            --zhx-icon-bg:#080d10; --zhx-icon-fg:#5bd68f; --zhx-icon-bd:#263641;
             --zhx-shadow:0 20px 70px rgba(0,0,0,.42);
             font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
             color:var(--zhx-fg); font-size:13px; line-height:1.5;
@@ -831,8 +832,8 @@
             transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1), visibility .22s; }
         #zhx-panel.zhx-open { opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto; }
         .zhx-head { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--zhx-bd-2); flex:none; }
-        .zhx-brand { width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; background:var(--zhx-accent); color:var(--zhx-accent-fg); flex:none; }
-        .zhx-brand svg { width:16px; height:16px; }
+        .zhx-brand { width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; flex:none; background:transparent; color:var(--zhx-icon-fg); }
+        .zhx-brand svg { width:24px; height:24px; display:block; }
         .zhx-head h2 { margin:0; font-size:15px; font-weight:600; color:var(--zhx-fg); }
         .zhx-ver { font-size:11px; color:var(--zhx-fg-2); border:1px solid var(--zhx-bd); border-radius:999px; padding:1px 7px; }
         .zhx-icon-btn { margin-left:auto; width:28px; height:28px; display:flex; align-items:center; justify-content:center; border:none; border-radius:6px;
