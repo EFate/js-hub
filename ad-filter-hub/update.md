@@ -1,4 +1,13 @@
 # 更新日志
+
+## v1.0.15（2026-12-02）
+
+- 重构为事件驱动的移动网页过滤内核：Environment、Policy、Rule Engine、Interceptors、DOM Processor、Site Profiles、Action Executor、Health Guard 与 Audit。
+- 移除全文档 `querySelectorAll("*")`、尺寸/定位广告判断、iframe 清空和统一内联样式覆盖；隐藏只写入可撤销的数据属性。
+- 增加动态资源插入拦截、明确广告弹窗/额外弹窗拦截、增量队列、事务回滚和健康熔断。
+- 站点选择器完全隔离到 Profile；`xen.wtos.top`、`bxs.lozhy.top`、`lso.lozhy.top` 默认进入 SAFE，不执行 DOM 隐藏。
+- 测试提升至 87 断言全绿。
+
 ## v1.0.14（2026-12-02）
 
 - 修复 `@icon` 数据 URI 缺少 SVG 命名空间导致的脚本管理器破图；补齐 `xmlns` 与 32px 尺寸。

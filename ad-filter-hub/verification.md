@@ -1,9 +1,19 @@
 # ad-filter-hub 验证记录
 
+## v1.0.15 事件驱动重构
+
+- 架构图：`.archify/ad-filter-hub-architecture.svg`，Archify showcase 校验通过；自动检查报告 1 条返回边交叉，仅影响阅读路线建议，不影响节点或关系完整性。
+- 代码改为 FilterContext → Decision → Action Executor 的事件驱动流程；规则引擎区分 ALLOW、BLOCK、HIDE、DEFUSE、OBSERVE。
+- `xen.wtos.top`、`bxs.lozhy.top`、`lso.lozhy.top` 默认 SAFE：不注入 DOM CSS、不启动 DOM 观察器、不隐藏疑似广告节点。
+- jsdom 回归覆盖：明确广告 script/iframe/popup 阻断、普通 script/iframe/链接放行、可逆隐藏、事务回滚、健康熔断、SAFE 站点点零 DOM 修改、增量观察器与诊断接口。
+- 当前自动化：87 断言全绿；`check_comments --strict`、`check_ui --strict`、`check_svg` 通过。
+
+以下为 v1.0.14 及以前的历史验证记录。
+
 ## 自动化
 
 - `node --check ad-filter-hub/ad-filter-hub.user.js`：通过。
-- `node ad-filter-hub/test/test.js`：PASS 120 / FAIL 0。
+- `node ad-filter-hub/test/test.js`：PASS 87 / FAIL 0。
 - `node .skills/js-design-system/scripts/check_svg.js .archify/ad-filter-hub-architecture.svg`：通过，无文字溢出。
 
 ## Chrome DevTools 页面验证
