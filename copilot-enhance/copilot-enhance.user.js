@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Copilot 增强助手
 // @namespace    js-hub/copilot-enhance
-// @version      1.2.4
+// @version      1.2.5
 // @description  为 Microsoft Copilot 增加地区解锁与附件上传网络增强——3 个开关、2 组分类，菜单打开设置面板，零依赖
 // @author       EFate
 // @license      MIT
@@ -21,6 +21,7 @@
 // @grant        GM_registerMenuCommand
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/copilot-enhance/copilot-enhance.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/copilot-enhance/copilot-enhance.user.js
+// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cpath d='M8 9h16v11H13l-5 4z' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M12 13h8M16 10v6' stroke='%235bd68f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E
 // ==/UserScript==
 
 (function () {
@@ -30,7 +31,8 @@
     // L1 配置层 · 版本、存储前缀、功能开关目录、选项定义表（一切开关的唯一来源）
     // ======================================================================
 
-    var VERSION = '1.2.4';
+    var VERSION = '1.2.5';
+    var SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h6M12 7v6"/></svg>';
     var PREFIX = 'cp';               // 存储键前缀：cp.<开关名>
     var MARK_ATTR = 'data-cp-retry';
     var GROUPS = ['地区', '上传'];
@@ -526,15 +528,17 @@
         '--cp-bd:#d0d7de;--cp-bd-2:#d8dee4;',
         '--cp-fg:#1f2328;--cp-fg-2:#59636e;--cp-fg-3:#818b98;',
         '--cp-shadow:0 16px 44px rgba(31,35,40,.16);}}',
-        '#cp-overlay{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;}',
-        '#cp-overlay.cp-open{opacity:1;pointer-events:auto;}',
+        '#cp-overlay{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.5);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s;}',
+        '#cp-overlay.cp-open{opacity:1;visibility:visible;pointer-events:auto;}',
         '#cp-panel{position:fixed;left:50%;top:50%;z-index:2147483002;width:460px;max-width:calc(100vw - 32px);max-height:84vh;',
         'background:var(--cp-bg);border:1px solid var(--cp-bd);border-radius:14px;box-shadow:var(--cp-shadow);',
-        'display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:translate(-50%,-46%) scale(.97);pointer-events:none;',
-        'transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1);}',
-        '#cp-panel.cp-open{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}',
+        'display:flex;flex-direction:column;overflow:hidden;opacity:0;visibility:hidden;transform:translate(-50%,-46%) scale(.97);pointer-events:none;',
+        'transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1),visibility .22s;}',
+        '#cp-panel.cp-open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}',
         '.cp-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--cp-bd-2);flex:none;}',
         '.cp-head h2{margin:0;font-size:15px;font-weight:600;color:var(--cp-fg);}',
+        '.cp-brand{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--cp-accent);color:var(--cp-accent-fg);flex:none;}',
+        '.cp-brand svg{width:16px;height:16px;}',
         '.cp-head .cp-ver{font-size:11px;color:var(--cp-fg-2);border:1px solid var(--cp-bd);border-radius:999px;padding:1px 7px;}',
         '.cp-tabs{display:flex;border-bottom:1px solid var(--cp-bd-2);flex:none;background:var(--cp-bg-2);}',
         '.cp-tab{flex:1;padding:10px 0;border:none;background:transparent;cursor:pointer;font-family:inherit;font-size:13px;',
@@ -579,7 +583,9 @@
         'opacity:0;transform:translateY(12px);transition:opacity .22s,transform .22s;}',
         '.cp-toast.cp-show{opacity:1;transform:none;}',
         '.cp-toast.cp-info{background:#1f6feb;} .cp-toast.cp-ok{background:var(--cp-good);}',
-        '.cp-toast.cp-warn{background:#9e6a03;} .cp-toast.cp-err{background:#b62324;}'
+        '.cp-toast.cp-warn{background:#9e6a03;} .cp-toast.cp-err{background:#b62324;}',
+        '#cp-panel :focus-visible,#cp-overlay:focus-visible{outline:2px solid var(--cp-accent);outline-offset:2px;}',
+        '@media (prefers-reduced-motion: reduce){#cp-overlay,#cp-panel,.cp-switch i,.cp-switch i::after,.cp-tab,.cp-btn,.cp-toast{animation-duration:.01ms !important;transition-duration:.01ms !important;}}'
     ].join('\n');
 
     var uiBuilt = false;
@@ -594,6 +600,9 @@
         if (!host) {
             host = document.createElement('div');
             host.id = 'cp-toasts';
+            host.setAttribute('role', 'status');
+            host.setAttribute('aria-live', 'polite');
+            host.setAttribute('aria-atomic', 'false');
             document.body.appendChild(host);
         }
         var el = document.createElement('div');
@@ -673,9 +682,15 @@
         panel.className = 'cp-scope';
         panel.setAttribute('role', 'dialog');
         panel.setAttribute('aria-label', 'Copilot 增强助手设置');
+        panel.setAttribute('aria-modal', 'true');
+        panel.setAttribute('aria-hidden', 'true');
+        panel.tabIndex = -1;
 
         var head = document.createElement('div');
         head.className = 'cp-head';
+        var brand = document.createElement('span');
+        brand.className = 'cp-brand';
+        brand.innerHTML = SCRIPT_ICON;
         var h2 = document.createElement('h2');
         h2.textContent = 'Copilot 增强助手';
         var ver = document.createElement('span');
@@ -686,6 +701,7 @@
         closeBtn.id = 'cp-close';
         closeBtn.textContent = '✕';
         closeBtn.setAttribute('aria-label', '关闭');
+        head.appendChild(brand);
         head.appendChild(h2);
         head.appendChild(ver);
         head.appendChild(closeBtn);
@@ -741,14 +757,17 @@
         buildUI();
         refreshStatus();
         document.getElementById('cp-overlay').classList.add('cp-open');
-        document.getElementById('cp-panel').classList.add('cp-open');
+        var panel = document.getElementById('cp-panel');
+        panel.classList.add('cp-open');
+        panel.setAttribute('aria-hidden', 'false');
+        panel.focus();
     }
 
     function closePanel() {
         var o = document.getElementById('cp-overlay');
         var p = document.getElementById('cp-panel');
         if (o) o.classList.remove('cp-open');
-        if (p) p.classList.remove('cp-open');
+        if (p) { p.classList.remove('cp-open'); p.setAttribute('aria-hidden', 'true'); }
     }
 
     // 面板事件：委托一次；开关即时生效，文本框在 change 时落盘

@@ -52,15 +52,17 @@ html{
 }
 .jh-scope svg{width:1em;height:1em;fill:currentColor;flex:none;vertical-align:-.125em;}
 
-.jh-overlay-demo{position:fixed; inset:0; z-index:2147483001; background:rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity .2s;}
-.jh-overlay-demo.jh-open{opacity:1; pointer-events:auto;}
+.jh-overlay-demo{position:fixed; inset:0; z-index:2147483001; background:rgba(0,0,0,.5); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .2s, visibility .2s;}
+.jh-overlay-demo.jh-open{opacity:1; visibility:visible; pointer-events:auto;}
 .jh-panel-demo{position:fixed; left:50%; top:50%; z-index:2147483002; width:460px; max-width:calc(100vw - 32px); max-height:84vh;
   background:var(--jh-bg); border:1px solid var(--jh-bd); border-radius:14px; box-shadow:var(--jh-shadow);
-  display:flex; flex-direction:column; overflow:hidden; opacity:0; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
-  transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1);}
-.jh-panel-demo.jh-open{opacity:1; transform:translate(-50%,-50%) scale(1); pointer-events:auto;}
+  display:flex; flex-direction:column; overflow:hidden; opacity:0; visibility:hidden; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
+  transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1), visibility .22s;}
+.jh-panel-demo.jh-open{opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto;}
 
 .jh-head{display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--jh-bd-2); flex:none;}
+.jh-brand{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--jh-accent);color:var(--jh-accent-fg);flex:none;}
+.jh-brand svg{width:16px;height:16px;}
 .jh-head h2{margin:0; font-size:15px; font-weight:600; color:var(--jh-fg);}
 .jh-head .jh-ver{font-size:11px; color:var(--jh-fg-2); border:1px solid var(--jh-bd); border-radius:999px; padding:1px 7px;}
 .jh-spacer{flex:1;}
@@ -129,6 +131,8 @@ html{
 .jh-toast.jh-show{opacity:1; transform:none;}
 .jh-toast.jh-info{background:#1f6feb;} .jh-toast.jh-ok{background:var(--jh-good);}
 .jh-toast.jh-warn{background:#9e6a03;} .jh-toast.jh-err{background:#b62324;}
+.jh-panel-demo :focus-visible,.jh-overlay-demo:focus-visible{outline:2px solid var(--jh-accent);outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){.jh-overlay-demo,.jh-panel-demo,.jh-toast,.jh-tab,.jh-btn,.jh-switch i,.jh-switch i::after{animation-duration:.01ms !important;transition-duration:.01ms !important;}}
 </style>
 </head>
 <body>
@@ -140,11 +144,11 @@ html{
     <div class="cell">
       <h2>概览</h2>
       <p class="cap">打开面板就能看到当前页命中的规则、三项累计数字与最近事件；「怎么用」一栏写明：什么都不用做，直接点链接。</p>
-      <div class="stage"><div class="jh-scope jh-open jh-panel-demo" role="dialog" aria-label="链接直跳助手">
+      <div class="stage"><div class="jh-scope jh-open jh-panel-demo" role="dialog" aria-label="链接直跳助手" aria-modal="true" aria-hidden="false" tabindex="-1">
 			<div class="jh-head">
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.775 3.275a.75.75 0 0 0 1.06 1.06l1.25-1.25a2 2 0 1 1 2.83 2.83l-2.5 2.5a2 2 0 0 1-2.83 0 .75.75 0 0 0-1.06 1.06 3.5 3.5 0 0 0 4.95 0l2.5-2.5a3.5 3.5 0 0 0-4.95-4.95l-1.25 1.25Zm-4.69 9.64a2 2 0 0 1 0-2.83l2.5-2.5a2 2 0 0 1 2.83 0 .75.75 0 0 0 1.06-1.06 3.5 3.5 0 0 0-4.95 0l-2.5 2.5a3.5 3.5 0 0 0 4.95 4.95l1.25-1.25a.75.75 0 0 0-1.06-1.06l-1.25 1.25a2 2 0 0 1-2.83 0Z"></path></svg>
+				<span class="jh-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h9v13H4z"></path><path d="M9 12h11M16 8l4 4-4 4"></path></svg></span>
 				<h2>链接直跳</h2>
-				<span class="jh-ver">v1.3.6</span>
+				<span class="jh-ver">v1.3.7</span>
 				<span class="jh-spacer"></span>
 				<button class="jh-icon-btn" data-act="close" title="关闭"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"></path></svg></button>
 			</div>
@@ -184,27 +188,27 @@ html{
 			<h3>最近事件</h3>
 			
 				<div class="jh-row">
-					<span class="jh-k">09:17:07</span>
+					<span class="jh-k">14:10:29</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="k9x2">k9x2</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:16:42</span>
+					<span class="jh-k">14:10:04</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://github.com/EFate/js-hub">https://github.com/EFate/js-hub</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:15:53</span>
+					<span class="jh-k">14:09:15</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="7w3q">7w3q</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:14:41</span>
+					<span class="jh-k">14:08:03</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://example.com/post/2026">https://example.com/post/2026</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:13:29</span>
+					<span class="jh-k">14:06:51</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://pan.baidu.com/s/1abcdef?pwd=k9x2">https://pan.baidu.com/s/1abcdef?pwd=k9x2</span>
 				</div>
@@ -285,11 +289,11 @@ html{
     <div class="cell">
       <h2>设置</h2>
       <p class="cap">5 个功能开关、49 条站点规则的逐条停用、不处理名单，以及数据清理。</p>
-      <div class="stage"><div class="jh-scope jh-open jh-panel-demo" role="dialog" aria-label="链接直跳助手">
+      <div class="stage"><div class="jh-scope jh-open jh-panel-demo" role="dialog" aria-label="链接直跳助手" aria-modal="true" aria-hidden="false" tabindex="-1">
 			<div class="jh-head">
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.775 3.275a.75.75 0 0 0 1.06 1.06l1.25-1.25a2 2 0 1 1 2.83 2.83l-2.5 2.5a2 2 0 0 1-2.83 0 .75.75 0 0 0-1.06 1.06 3.5 3.5 0 0 0 4.95 0l2.5-2.5a3.5 3.5 0 0 0-4.95-4.95l-1.25 1.25Zm-4.69 9.64a2 2 0 0 1 0-2.83l2.5-2.5a2 2 0 0 1 2.83 0 .75.75 0 0 0 1.06-1.06 3.5 3.5 0 0 0-4.95 0l-2.5 2.5a3.5 3.5 0 0 0 4.95 4.95l1.25-1.25a.75.75 0 0 0-1.06-1.06l-1.25 1.25a2 2 0 0 1-2.83 0Z"></path></svg>
+				<span class="jh-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h9v13H4z"></path><path d="M9 12h11M16 8l4 4-4 4"></path></svg></span>
 				<h2>链接直跳</h2>
-				<span class="jh-ver">v1.3.6</span>
+				<span class="jh-ver">v1.3.7</span>
 				<span class="jh-spacer"></span>
 				<button class="jh-icon-btn" data-act="close" title="关闭"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"></path></svg></button>
 			</div>
@@ -329,27 +333,27 @@ html{
 			<h3>最近事件</h3>
 			
 				<div class="jh-row">
-					<span class="jh-k">09:17:07</span>
+					<span class="jh-k">14:10:29</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="k9x2">k9x2</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:16:42</span>
+					<span class="jh-k">14:10:04</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://github.com/EFate/js-hub">https://github.com/EFate/js-hub</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:15:53</span>
+					<span class="jh-k">14:09:15</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="7w3q">7w3q</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:14:41</span>
+					<span class="jh-k">14:08:03</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://example.com/post/2026">https://example.com/post/2026</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:13:29</span>
+					<span class="jh-k">14:06:51</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://pan.baidu.com/s/1abcdef?pwd=k9x2">https://pan.baidu.com/s/1abcdef?pwd=k9x2</span>
 				</div>
@@ -430,11 +434,11 @@ html{
     <div class="cell">
       <h2>浅色主题</h2>
       <p class="cap">面板跟随宿主明暗自动切换，浅色下同样是一套变量。</p>
-      <div class="stage light"><div class="jh-scope jh-open jh-panel-demo jh-light" role="dialog" aria-label="链接直跳助手">
+      <div class="stage light"><div class="jh-scope jh-open jh-panel-demo jh-light" role="dialog" aria-label="链接直跳助手" aria-modal="true" aria-hidden="false" tabindex="-1">
 			<div class="jh-head">
-				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.775 3.275a.75.75 0 0 0 1.06 1.06l1.25-1.25a2 2 0 1 1 2.83 2.83l-2.5 2.5a2 2 0 0 1-2.83 0 .75.75 0 0 0-1.06 1.06 3.5 3.5 0 0 0 4.95 0l2.5-2.5a3.5 3.5 0 0 0-4.95-4.95l-1.25 1.25Zm-4.69 9.64a2 2 0 0 1 0-2.83l2.5-2.5a2 2 0 0 1 2.83 0 .75.75 0 0 0 1.06-1.06 3.5 3.5 0 0 0-4.95 0l-2.5 2.5a3.5 3.5 0 0 0 4.95 4.95l1.25-1.25a.75.75 0 0 0-1.06-1.06l-1.25 1.25a2 2 0 0 1-2.83 0Z"></path></svg>
+				<span class="jh-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h9v13H4z"></path><path d="M9 12h11M16 8l4 4-4 4"></path></svg></span>
 				<h2>链接直跳</h2>
-				<span class="jh-ver">v1.3.6</span>
+				<span class="jh-ver">v1.3.7</span>
 				<span class="jh-spacer"></span>
 				<button class="jh-icon-btn" data-act="close" title="关闭"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"></path></svg></button>
 			</div>
@@ -474,27 +478,27 @@ html{
 			<h3>最近事件</h3>
 			
 				<div class="jh-row">
-					<span class="jh-k">09:17:07</span>
+					<span class="jh-k">14:10:29</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="k9x2">k9x2</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:16:42</span>
+					<span class="jh-k">14:10:04</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://github.com/EFate/js-hub">https://github.com/EFate/js-hub</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:15:53</span>
+					<span class="jh-k">14:09:15</span>
 					<span class="jh-pill">带提取码</span>
 					<span class="jh-v jh-mono" title="7w3q">7w3q</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:14:41</span>
+					<span class="jh-k">14:08:03</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://example.com/post/2026">https://example.com/post/2026</span>
 				</div>
 				<div class="jh-row">
-					<span class="jh-k">09:13:29</span>
+					<span class="jh-k">14:06:51</span>
 					<span class="jh-pill">免中转</span>
 					<span class="jh-v jh-mono" title="https://pan.baidu.com/s/1abcdef?pwd=k9x2">https://pan.baidu.com/s/1abcdef?pwd=k9x2</span>
 				</div>

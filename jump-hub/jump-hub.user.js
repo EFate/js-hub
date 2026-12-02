@@ -1,12 +1,13 @@
 // ==UserScript==
 // @name         链接直跳助手
 // @namespace    js-hub/jump-hub
-// @version      1.3.6
+// @version      1.3.7
 // @description  点一次链接就直接到目标网站：跳过「安全提示 / 即将离开 / 确认跳转」这类中转页，网盘链接自动带上旁边写着的提取码直达并解锁，统一在新标签页打开。全自动、全程零提示，不用选文字、不用点第二次、不用手输提取码。
 // @author       EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/jump-hub/jump-hub.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/jump-hub/jump-hub.user.js
+// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cpath d='M7 8h10v16H7z' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M13 16h13M21 11l5 5-5 5' fill='none' stroke='%235bd68f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E
 // @match        *://*/*
 // @exclude      *://localhost:*/*
 // @exclude      *://127.0.0.1:*/*
@@ -65,7 +66,8 @@
 (function () {
 	"use strict";
 
-	const VERSION = "1.3.6";
+	const VERSION = "1.3.7";
+	const SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h9v13H4z"/><path d="M9 12h11M16 8l4 4-4 4"/></svg>';
 	const ATTR = "data-jh";
 	const KEY = {
 		opt: "jh.opt",
@@ -1873,15 +1875,17 @@ html{
 }
 .jh-scope svg{width:1em;height:1em;fill:currentColor;flex:none;vertical-align:-.125em;}
 
-#jh-overlay{position:fixed; inset:0; z-index:2147483001; background:rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity .2s;}
-#jh-overlay.jh-open{opacity:1; pointer-events:auto;}
+#jh-overlay{position:fixed; inset:0; z-index:2147483001; background:rgba(0,0,0,.5); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .2s, visibility .2s;}
+#jh-overlay.jh-open{opacity:1; visibility:visible; pointer-events:auto;}
 #jh-panel{position:fixed; left:50%; top:50%; z-index:2147483002; width:460px; max-width:calc(100vw - 32px); max-height:84vh;
   background:var(--jh-bg); border:1px solid var(--jh-bd); border-radius:14px; box-shadow:var(--jh-shadow);
-  display:flex; flex-direction:column; overflow:hidden; opacity:0; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
-  transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1);}
-#jh-panel.jh-open{opacity:1; transform:translate(-50%,-50%) scale(1); pointer-events:auto;}
+  display:flex; flex-direction:column; overflow:hidden; opacity:0; visibility:hidden; transform:translate(-50%,-46%) scale(.97); pointer-events:none;
+  transition:opacity .22s, transform .22s cubic-bezier(.4,0,.2,1), visibility .22s;}
+#jh-panel.jh-open{opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto;}
 
 .jh-head{display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--jh-bd-2); flex:none;}
+.jh-brand{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--jh-accent);color:var(--jh-accent-fg);flex:none;}
+.jh-brand svg{width:16px;height:16px;}
 .jh-head h2{margin:0; font-size:15px; font-weight:600; color:var(--jh-fg);}
 .jh-head .jh-ver{font-size:11px; color:var(--jh-fg-2); border:1px solid var(--jh-bd); border-radius:999px; padding:1px 7px;}
 .jh-spacer{flex:1;}
@@ -1950,6 +1954,8 @@ html{
 .jh-toast.jh-show{opacity:1; transform:none;}
 .jh-toast.jh-info{background:#1f6feb;} .jh-toast.jh-ok{background:var(--jh-good);}
 .jh-toast.jh-warn{background:#9e6a03;} .jh-toast.jh-err{background:#b62324;}
+#jh-panel :focus-visible,#jh-overlay:focus-visible{outline:2px solid var(--jh-accent);outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){#jh-overlay,#jh-panel,.jh-toast,.jh-tab,.jh-btn,.jh-switch i,.jh-switch i::after{animation-duration:.01ms !important;transition-duration:.01ms !important;}}
 `;
 
 	const ICON = {
@@ -1973,6 +1979,9 @@ html{
 			if (!box) {
 				box = document.createElement("div");
 				box.id = "jh-toasts";
+				box.setAttribute("role", "status");
+				box.setAttribute("aria-live", "polite");
+				box.setAttribute("aria-atomic", "false");
 				(document.body || document.documentElement).appendChild(box);
 			}
 			const el = document.createElement("div");
@@ -2156,9 +2165,9 @@ html{
 	function panelHTML() {
 		return `
 		<div id="jh-overlay"></div>
-		<div id="jh-panel" class="jh-scope ${uiLight ? "jh-light" : ""}" role="dialog" aria-label="链接直跳助手">
+		<div id="jh-panel" class="jh-scope ${uiLight ? "jh-light" : ""}" role="dialog" aria-label="链接直跳助手" aria-modal="true" aria-hidden="true" tabindex="-1">
 			<div class="jh-head">
-				${ICON.link}
+				<span class="jh-brand">${SCRIPT_ICON}</span>
 				<h2>链接直跳</h2>
 				<span class="jh-ver">v${VERSION}</span>
 				<span class="jh-spacer"></span>
@@ -2203,14 +2212,21 @@ html{
 		const ov = document.getElementById("jh-overlay");
 		const pn = document.getElementById("jh-panel");
 		if (ov) ov.classList.add("jh-open");
-		if (pn) pn.classList.add("jh-open");
+		if (pn) {
+			pn.classList.add("jh-open");
+			pn.setAttribute("aria-hidden", "false");
+			pn.focus();
+		}
 	}
 
 	function closePanel() {
 		const ov = document.getElementById("jh-overlay");
 		const pn = document.getElementById("jh-panel");
 		if (ov) ov.classList.remove("jh-open");
-		if (pn) pn.classList.remove("jh-open");
+		if (pn) {
+			pn.classList.remove("jh-open");
+			pn.setAttribute("aria-hidden", "true");
+		}
 	}
 
 	function switchTab(tab) {

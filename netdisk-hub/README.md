@@ -1,6 +1,6 @@
 # 网盘直链下载助手（netdisk-hub）
 
-版本：`1.5.16`
+版本：`1.5.17`
 
 一个油猴脚本（Tampermonkey / Violentmonkey / ScriptCat）：在网盘页面勾选文件 → 换取直链 → 推送给 Aria2 / IDM / 浏览器下载。
 

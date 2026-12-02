@@ -1,12 +1,13 @@
 // ==UserScript==
 // @name         网盘直链下载助手
 // @namespace    js-hub/netdisk-hub
-// @version      1.5.16
+// @version      1.5.17
 // @description  百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链获取与下载调度工具：勾选文件自动换取直链，支持 API 下载（直接下载 / 复制直链 / 推送 IDM）与 Aria2 下载（RPC 推送 / 命令行生成）双通道，配置极简、开箱即用。
 // @author       EFate
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/netdisk-hub/netdisk-hub.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/netdisk-hub/netdisk-hub.user.js
+// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cellipse cx='16' cy='10' rx='8' ry='3' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M8 10v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M8 16v6c0 1.7 3.6 3 8 3 1.2 0 2.4-.1 3.4-.3' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M20 22v5M17 24l3 3 3-3' fill='none' stroke='%235bd68f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E
 // @match        *://pan.baidu.com/*
 // @match        *://yun.baidu.com/*
 // @match        *://pan.quark.cn/*
@@ -63,7 +64,8 @@
 (function () {
 	"use strict";
 
-	const VERSION = "1.5.16";
+	const VERSION = "1.5.17";
+	const SCRIPT_ICON = '<svg class="nd-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6.5" rx="7" ry="2.5"/><path d="M5 6.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5"/><path d="M5 11.5v5c0 1.4 3.1 2.5 7 2.5 1 0 2-.1 2.8-.3"/><path d="M16.5 16v5M14 18.5l2.5 2.5 2.5-2.5"/></svg>';
 	const KEY = {
 		aria: "nd.aria",
 		opt: "nd.opt",
@@ -2025,7 +2027,7 @@
 			btn.setAttribute("tabindex", "0");
 			btn.title = (provider ? provider.name + " · " : "") + "打开下载助手";
 			// 图标自带内联表现属性：即便样式尚未生效，也不会被填充成实心色块
-			btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg><span>下载助手</span>';
+			btn.innerHTML = SCRIPT_ICON + '<span>下载助手</span>';
 			btn.addEventListener("click", (e) => {
 				e.preventDefault();
 				e.stopPropagation();
@@ -2379,7 +2381,7 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
 	 */
 	const ICON = {
 		download: '<svg class="nd-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.4v7.8"/><path d="M4.8 7.1 8 10.3l3.2-3.2"/><path d="M2.8 13.6h10.4"/></svg>',
-		empty: '<svg class="nd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 14.1a3.5 3.5 0 0 0 5 .4l2.4-2.4a3.5 3.5 0 0 0-5-5l-1.3 1.4"/><path d="M13.7 9.9a3.5 3.5 0 0 0-5-.4l-2.4 2.4a3.5 3.5 0 0 0 5 5l1.3-1.4"/></svg>'
+		empty: '<svg class="nd-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 14.1a3.5 3.5 0 0 0 5 .4l2.4-2.4a3.5 3.5 0 0 0-5-5l-1.3 1.4"/><path d="M13.7 9.9a3.5 3.5 0 0 0-5-.4l-2.4 2.4a3.5 3.5 0 0 0 5 5l1.3-1.4"/></svg>'
 	};
 
 	/* ==========================================================================
@@ -2424,7 +2426,7 @@ html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-acc
 <div id="nd-overlay"></div>
 <div id="nd-panel" role="dialog" aria-label="网盘直链下载助手" aria-modal="true" aria-hidden="true" tabindex="-1">
   <div class="nd-head">
-    <div class="nd-mark">${ICON.download}</div>
+    <div class="nd-mark">${SCRIPT_ICON}</div>
     <h2>网盘直链下载助手</h2>
     <span class="nd-ver">v${VERSION}</span>
     <span class="nd-grow"></span>

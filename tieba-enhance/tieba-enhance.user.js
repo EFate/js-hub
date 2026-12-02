@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         贴吧清爽净化助手
 // @namespace    js-hub/tieba-enhance
-// @version      1.0.0
+// @version      1.0.1
 // @description  净化（广告/活动横幅/悬浮器件/会员推广）、精简（右侧栏居中/签名档/楼层杂物/彩名恢复）、阅读（帖子宽屏/图片原图/楼主高亮）、中转链接直链化 —— 12 个开关，4 组分类，菜单打开设置面板，零依赖零网络请求
 // @author       EFate
 // @license      MIT
@@ -14,6 +14,7 @@
 // @grant        GM_registerMenuCommand
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/tieba-enhance/tieba-enhance.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/tieba-enhance/tieba-enhance.user.js
+// @icon         data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1014'/%3E%3Cpath d='M7 9h18v12H14l-6 4z' fill='none' stroke='%235bd68f' stroke-width='2'/%3E%3Cpath d='M11 13h10M11 17h6' stroke='%235bd68f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E
 // ==/UserScript==
 
 (function () {
@@ -23,7 +24,8 @@
     // L1 配置层 · 选项定义表（一切开关的唯一来源）、选择器表与存储键约定 tb.*
     // ======================================================================
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.0.1';
+    var SCRIPT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 3z"/><path d="M8 9h8M8 12.5h5"/></svg>';
     var PREFIX = 'tb';           // 存储键前缀：tb.<开关名>
     var MARK = 'data-tb';        // DOM 幂等标记前缀：data-tb-<任务>
     var LZ_CLASS = 'tbx-lz-floor';   // 楼主楼层高亮类（L3 出样式，L5 打标）
@@ -452,15 +454,17 @@
         '--tb-bd:#d0d7de;--tb-bd-2:#d8dee4;',
         '--tb-fg:#1f2328;--tb-fg-2:#59636e;--tb-fg-3:#818b98;',
         '--tb-shadow:0 16px 44px rgba(31,35,40,.16);}}',
-        '#tb-overlay{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;}',
-        '#tb-overlay.tb-open{opacity:1;pointer-events:auto;}',
+        '#tb-overlay{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.5);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s;}',
+        '#tb-overlay.tb-open{opacity:1;visibility:visible;pointer-events:auto;}',
         '#tb-panel{position:fixed;left:50%;top:50%;z-index:2147483002;width:460px;max-width:calc(100vw - 32px);max-height:84vh;',
         'background:var(--tb-bg);border:1px solid var(--tb-bd);border-radius:14px;box-shadow:var(--tb-shadow);',
-        'display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:translate(-50%,-46%) scale(.97);pointer-events:none;',
-        'transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1);}',
-        '#tb-panel.tb-open{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}',
+        'display:flex;flex-direction:column;overflow:hidden;opacity:0;visibility:hidden;transform:translate(-50%,-46%) scale(.97);pointer-events:none;',
+        'transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1),visibility .22s;}',
+        '#tb-panel.tb-open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}',
         '.tb-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--tb-bd-2);flex:none;}',
         '.tb-head h2{margin:0;font-size:15px;font-weight:600;color:var(--tb-fg);}',
+        '.tb-brand{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--tb-accent);color:var(--tb-accent-fg);flex:none;}',
+        '.tb-brand svg{width:16px;height:16px;}',
         '.tb-head .tb-ver{font-size:11px;color:var(--tb-fg-2);border:1px solid var(--tb-bd);border-radius:999px;padding:1px 7px;}',
         '.tb-tabs{display:flex;border-bottom:1px solid var(--tb-bd-2);flex:none;background:var(--tb-bg-2);}',
         '.tb-tab{flex:1;padding:10px 0;border:none;background:transparent;cursor:pointer;font-family:inherit;font-size:13px;',
@@ -484,7 +488,10 @@
         '.tb-switch input:checked + i::after{transform:translateX(18px);}',
         '.tb-icon-btn{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:none;border-radius:6px;',
         'background:transparent;color:var(--tb-fg-2);cursor:pointer;font-size:14px;transition:background .15s,color .15s;}',
-        '.tb-icon-btn:hover{background:var(--tb-bg-3);color:var(--tb-fg);}'
+        '.tb-icon-btn:hover{background:var(--tb-bg-3);color:var(--tb-fg);}',
+        '#tb-panel :focus-visible,#tb-overlay:focus-visible{outline:2px solid var(--tb-accent);outline-offset:2px;}',
+        '.tb-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}',
+        '@media (prefers-reduced-motion: reduce){#tb-overlay,#tb-panel,.tb-switch i,.tb-switch i::after,.tb-tab,.tb-icon-btn{animation-duration:.01ms !important;transition-duration:.01ms !important;}}'
     ].join('\n');
 
     var uiBuilt = false;
@@ -532,9 +539,15 @@
         panel.className = 'tb-scope';
         panel.setAttribute('role', 'dialog');
         panel.setAttribute('aria-label', '贴吧清爽净化助手设置');
+        panel.setAttribute('aria-modal', 'true');
+        panel.setAttribute('aria-hidden', 'true');
+        panel.tabIndex = -1;
 
         var head = document.createElement('div');
         head.className = 'tb-head';
+        var brand = document.createElement('span');
+        brand.className = 'tb-brand';
+        brand.innerHTML = SCRIPT_ICON;
         var h2 = document.createElement('h2');
         h2.textContent = '贴吧清爽净化助手';
         var ver = document.createElement('span');
@@ -545,6 +558,7 @@
         closeBtn.id = 'tb-close';
         closeBtn.textContent = '✕';
         closeBtn.setAttribute('aria-label', '关闭');
+        head.appendChild(brand);
         head.appendChild(h2);
         head.appendChild(ver);
         head.appendChild(closeBtn);
@@ -578,6 +592,12 @@
         panel.appendChild(head);
         panel.appendChild(tabs);
         panel.appendChild(body);
+        var live = document.createElement('div');
+        live.id = 'tb-live';
+        live.className = 'tb-live';
+        live.setAttribute('role', 'status');
+        live.setAttribute('aria-live', 'polite');
+        panel.appendChild(live);
         document.body.appendChild(overlay);
         document.body.appendChild(panel);
         uiBuilt = true;
@@ -586,14 +606,17 @@
     function openPanel() {
         buildUI();
         document.getElementById('tb-overlay').classList.add('tb-open');
-        document.getElementById('tb-panel').classList.add('tb-open');
+        var panel = document.getElementById('tb-panel');
+        panel.classList.add('tb-open');
+        panel.setAttribute('aria-hidden', 'false');
+        panel.focus();
     }
 
     function closePanel() {
         var o = document.getElementById('tb-overlay');
         var p = document.getElementById('tb-panel');
         if (o) o.classList.remove('tb-open');
-        if (p) p.classList.remove('tb-open');
+        if (p) { p.classList.remove('tb-open'); p.setAttribute('aria-hidden', 'true'); }
     }
 
     function bindPanelEvents() {
