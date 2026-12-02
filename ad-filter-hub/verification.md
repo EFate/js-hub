@@ -3,7 +3,7 @@
 ## 自动化
 
 - `node --check ad-filter-hub/ad-filter-hub.user.js`：通过。
-- `node ad-filter-hub/test/test.js`：PASS 108 / FAIL 0。
+- `node ad-filter-hub/test/test.js`：PASS 120 / FAIL 0。
 - `node .skills/js-design-system/scripts/check_svg.js .archify/ad-filter-hub-architecture.svg`：通过，无文字溢出。
 
 ## Chrome DevTools 页面验证
@@ -93,3 +93,13 @@ Chrome DevTools 对已渲染页面逐站注入站点规则并统计可见节点�
 - 用户反馈内容与广告共存在同一个 frame 内；旧逻辑会在 frame 层整块隐藏，导致白屏。
 - 现在大尺寸 iframe（宽度不低于视口 80%、高度不低于视口 50%）永不整块隐藏，即使 srcdoc 内出现广告脚本。
 - 广告过滤继续在 frame 内部节点层执行；小尺寸广告 iframe 仍可隐藏。
+## v1.0.10 容器安全与 frame 防白屏
+
+- 根因：旧版把 `article.ad-item`、`a[rel~="sponsored"]`、`/flink/url.php` 等可能包裹内容根的容器选择器直接放进 document-start CSS，CSS 在 JS 内容判定之前执行，容器一旦包住正文或 frame 就会整块白屏。
+- 拆分 `CSS_SAFE_SELECTORS` 与 `JS_ONLY_SELECTORS`：前置 CSS 只保留图片、广告 iframe、悬浮件、显式广告位等叶子/资源级规则；文章卡、赞助链接、轮播、构建器容器与应用外壳一律交给 JS。
+- `classify` 改为内容优先：先检查 `html/body/main/#app/#root`、应用外壳、video/player、多链接/多区块内容，再检查广告选择器。
+- `hideElement` 与 `sweep` 增加二次内容保护；保护祖先会移除 `data-afh-hidden` 并恢复可见，避免残留白块。
+- `iframe[srcdoc]` 的内容识别扩展到 `main/article/nav/form/audio/canvas`、多链接、多控件和长文本应用界面；大 frame 永不整块隐藏。
+- 宽幅外链图片兜底改为短横幅比例门槛，降低正常主视觉被误判风险。
+- jsdom 回归：120 断言全绿，覆盖赞助链接包裹内容根、纯 `article.ad-item` 仍可隐藏、srcdoc 应用外壳保留、CSS 不包含容器规则。
+- 真实站点边界：`xen.wtos.top` 与 `bxs.lozhy.top` 在本次 Chrome DevTools 复验中仍返回 nginx 403，无法读取真实 DOM；本版结论基于用户样本结构、通用规则与确定性 jsdom 回归，不声称完成该站点的像素级实测。

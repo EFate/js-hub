@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         通用广告无感过滤助手
 // @namespace    js-hub/ad-filter-hub
-// @version      1.0.9
+// @version      1.0.10
 // @description  document-start 前置样式 + DOM 观察器，按高置信规则隐藏调研站点广告与常见联盟广告，保留视频、漫画、小说与正常导航内容；零 UI、零网络请求。
 // @author       EFate
 // @license      MIT
@@ -26,11 +26,11 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    var VERSION = '1.0.9';
+    var VERSION = '1.0.10';
     var STYLE_ID = 'afh-style';
     var MARK = 'data-afh-hidden';
 
-    // L1/L2：全局高置信广告选择器。只收录显式广告命名，避免宽泛 class*=ad 误伤 upload/header 等正常内容。
+    // L1：全局高置信广告选择器，只用于 JS 分类。容器型命中仍先经过内容根检查。
     var GLOBAL_SELECTORS = [
         'article.ad-item',
         '.xqbj-component-ssp-float-icon',
@@ -43,6 +43,7 @@
         '.post-card-ads',
         '.home-benefits-float',
         'a[rel~="sponsored"]',
+        'a[href*="/flink/url.php"]',
         'iframe[src*="HereByAD"]',
         'iframe[id="HereByAD1"]',
         'iframe[src*="tsyndicate.com"]',
@@ -51,13 +52,41 @@
         'img[data-id^="ad"]'
     ];
 
-    // L2：弱语义选择器只交给 JS 分类，前置 CSS 不隐藏，防止误伤正常内容。
-    var JS_ONLY_SELECTORS = [
+    // L1：只允许这些叶子/资源级选择器进入 document-start CSS。
+    // 链接、文章卡、轮播和应用外壳不进前置 CSS，避免容器包住正文时整块白屏。
+    var CSS_SAFE_SELECTORS = [
+        '.xqbj-component-ssp-float-icon',
+        '.xqbj-component-ssp-popup-icon-container',
+        '.ad-placement',
+        '.ad-configured',
+        '.hg-ssp-floating',
+        '.exo-native-widget-item',
+        '.post-card-ads',
         '.home-benefits-float',
+        'iframe[src*="HereByAD"]',
+        'iframe[id="HereByAD1"]',
+        'iframe[src*="tsyndicate.com"]',
+        'iframe[src*="forkedspare.com"]',
+        'img[class*="imgad"]',
+        'img[data-id^="ad"]'
+    ];
+
+    // L2：弱语义/容器选择器只交给 JS 分类，前置 CSS 永不隐藏。
+    var JS_ONLY_SELECTORS = [
+        'article.ad-item',
+        'a.xqbj-component-ssp-list-item',
+        'a[rel~="sponsored"]',
+        'a[href*="/flink/url.php"]',
         'iframe[srcdoc]',
         '.popup-container',
         '.home-banner-carousel',
+        'a.home-banner[href*="channelCode"]',
         '#banner',
+        '.u702fe.TypeB_u17f6c',
+        '.u702fe.TypeA_u82adc',
+        '.ua220d.TypeB_u0d6fc',
+        '.ua220d.TypeA_u34a89',
+        'a.btn-danger.btn-lg[href^="http"]'
     ];
 
     // L2：内容白名单。只在没有广告证据时生效。
@@ -100,6 +129,10 @@
                 'article.ad-item',
                 'a.xqbj-component-ssp-list-item'
             ],
+            cssSelectors: [
+                '.xqbj-component-ssp-float-icon',
+                '.xqbj-component-ssp-popup-icon-container'
+            ],
             protect: []
         },
         {
@@ -116,6 +149,11 @@
                 'iframe[src*="forkedspare.com"]',
                 '.exo-native-widget-item'
             ],
+            cssSelectors: [
+                'iframe[src*="HereByAD"]',
+                'iframe[src*="forkedspare.com"]',
+                '.exo-native-widget-item'
+            ],
             protect: []
         },
         {
@@ -126,12 +164,18 @@
                 'a.hg-hero__cover-link[rel~="sponsored"]',
                 'a[rel~="sponsored"]'
             ],
+            cssSelectors: ['.hg-ssp-floating'],
             protect: []
         },
         {
             id: 'liz-drama',
             hosts: ['liz04.com'],
             selectors: [
+                '.ad-placement',
+                '.ad-configured',
+                'img.ad-placement__image'
+            ],
+            cssSelectors: [
                 '.ad-placement',
                 '.ad-configured',
                 'img.ad-placement__image'
@@ -146,6 +190,7 @@
                 '.post-card-ads',
                 'a[rel~="sponsored"]'
             ],
+            cssSelectors: ['.post-card-ads'],
             protect: []
         },
         {
@@ -156,12 +201,14 @@
                 '.home-benefits-float',
                 'a.home-banner[href*="channelCode"]'
             ],
+            cssSelectors: ['.home-benefits-float'],
             protect: []
         },
         {
             id: 'rouman',
             hosts: ['roum29.xyz', 'rouman5.com'],
             selectors: ['iframe[src*="tsyndicate.com"]'],
+            cssSelectors: ['iframe[src*="tsyndicate.com"]'],
             protect: []
         },
         {
@@ -182,6 +229,7 @@
                 'a.btn-danger.btn-lg[href^="http"]',
                 'a[href*="/000/flink/url.php"]'
             ],
+            cssSelectors: ['img[src^="http"][src$=".gif"]'],
             protect: []
         }
     ];
@@ -251,8 +299,9 @@
         try {
             const doc = el.ownerDocument;
             if (doc && (el === doc.documentElement || el === doc.body)) return true;
-            if (el.matches('main, #app, #root, [data-reactroot], #__next, #__nuxt, .app, .app-root, .layout, .page, .site')) return true;
-            if (el.querySelector && el.querySelector('main, nav, form')) return true;
+            if (el.matches('main, [role="main"], #app, #root, #main, [data-reactroot], #__next, #__nuxt, .app, .app-root, .layout, .page, .site, .shell, .site-shell, .page-shell')) return true;
+            if (el.querySelector && el.querySelector('main, [role="main"], nav, form, video, audio')) return true;
+            if (el.querySelector && el.querySelector('section, article, header, footer')) return true;
             const text = labelText(el);
             const interactive = el.querySelectorAll ? el.querySelectorAll('a, button, input, textarea, select').length : 0;
             if (interactive >= 5) return true;
@@ -262,15 +311,30 @@
         return false;
     }
 
+    function isIframeContent(el) {
+        if (!el || String(el.tagName || '').toLowerCase() !== 'iframe') return false;
+        const src = el.getAttribute && el.getAttribute('src') || '';
+        if (/^\/embed\//i.test(src) || /(?:^|\/)(?:embed|player|play|video|vod)(?:\/|\.|$)/i.test(src)) return true;
+        const srcdoc = el.getAttribute && el.getAttribute('srcdoc') || '';
+        if (!srcdoc) return false;
+        if (/(<video|m3u8|\.mp4|dplayer|videojs|jwplayer|hls|source\b|blob:)/i.test(srcdoc)) return true;
+        if (/(<main\b|<article\b|<nav\b|<form\b|<audio\b|<canvas\b|role=["']main["']|class=["'][^"']*(?:player|app|content|main)[^"']*["'])/i.test(srcdoc)) return true;
+        const links = (srcdoc.match(/<a\b/gi) || []).length;
+        const controls = (srcdoc.match(/<(?:button|input|select|textarea)\b/gi) || []).length;
+        if (links >= 3 || controls >= 2) return true;
+        const visibleText = srcdoc.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        return links >= 1 && visibleText.length >= 120;
+    }
+
     function isIframeAd(el, env) {
         if (!el || String(el.tagName || '').toLowerCase() !== 'iframe') return false;
+        if (isIframeContent(el)) return false;
         const src = el.getAttribute && el.getAttribute('src') || '';
         if (isAdUrl(src)) return true;
         const srcdoc = el.getAttribute && el.getAttribute('srcdoc') || '';
         if (!srcdoc) return false;
         const lower = srcdoc.toLowerCase();
-        if (/(<video|m3u8|\.mp4|dplayer|videojs|jwplayer|hls|source\b|blob:)/i.test(lower)) return false;
-        const viewport = env && env.innerWidth || 0;
+        const viewport = env && env.innerWidth || (el.ownerDocument && el.ownerDocument.defaultView && el.ownerDocument.defaultView.innerWidth) || 0;
         const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
         const large = viewport && rect && rect.width >= viewport * 0.8 && rect.height >= viewport * 0.5;
         if (large) return false;
@@ -281,24 +345,27 @@
         return false;
     }
 
-    function isIframeContent(el) {
-        if (!el || String(el.tagName || '').toLowerCase() !== 'iframe') return false;
-        const src = el.getAttribute && el.getAttribute('src') || '';
-        if (/^\/embed\//i.test(src)) return true;
-        const srcdoc = el.getAttribute && el.getAttribute('srcdoc') || '';
-        return /(<video|m3u8|\.mp4|dplayer|videojs|jwplayer|hls|source\b|blob:)/i.test(srcdoc);
-    }
-
     function hasProtectedContent(el) {
         if (!el || typeof el.querySelector !== 'function') return false;
-        try { return !!el.querySelector('video, .dplayer, .player, #player, [data-player], iframe[src^="/embed/"]'); }
-        catch (e) { return false; }
+        try {
+            return !!el.querySelector('video, audio, canvas, .dplayer, .player, .video-js, #player, [data-player], [role="main"], iframe[src^="/embed/"], iframe[src*="player"], iframe[src*="embed"]');
+        } catch (e) { return false; }
     }
 
     function allSelectors(host) {
         const selectors = GLOBAL_SELECTORS.slice();
         for (const rule of getRules(host)) {
             for (const selector of rule.selectors) {
+                if (!selectors.includes(selector)) selectors.push(selector);
+            }
+        }
+        return selectors;
+    }
+
+    function cssSelectors(host) {
+        const selectors = CSS_SAFE_SELECTORS.slice();
+        for (const rule of getRules(host)) {
+            for (const selector of rule.cssSelectors || []) {
                 if (!selectors.includes(selector)) selectors.push(selector);
             }
         }
@@ -325,10 +392,11 @@
     function revealProtectedAncestors(root, host) {
         const elements = collectElements(root);
         for (const el of elements) {
-            if (!isProtectedContent(el)) continue;
+            if (!isProtectedContent(el) && !isContentRoot(el) && !hasProtectedContent(el)) continue;
             let node = el.parentElement;
             while (node && node !== (root.ownerDocument && root.ownerDocument.documentElement)) {
                 if (node.getAttribute(MARK) === '1' || matchesAny(node, allSelectors(host))) {
+                    node.removeAttribute(MARK);
                     node.setAttribute('data-afh-protected', '1');
                     node.style.setProperty('display', 'block', 'important');
                     node.style.setProperty('visibility', 'visible', 'important');
@@ -374,11 +442,8 @@
         const viewport = env.innerWidth || (typeof window !== 'undefined' ? window.innerWidth : 0);
         if (!viewport || !el.getBoundingClientRect) return false;
         const rect = el.getBoundingClientRect();
-        return rect.width >= viewport * 0.6 && rect.height >= 20 && rect.height <= 240;
-    }
-
-    function isWideExternalGifAd(el, env) {
-        return isWideExternalImageAd(el, env);
+        const ratio = rect.width / Math.max(rect.height, 1);
+        return rect.width >= viewport * 0.6 && rect.height >= 16 && rect.height <= 180 && ratio >= 2.5;
     }
 
     function isWideExternalGifAd(el, env) {
@@ -405,15 +470,15 @@
         for (const rule of rules) {
             if (matchesAny(el, rule.protect)) return 'content';
         }
+        if (isProtectedContent(el)) return 'content';
+        if (isIframeContent(el)) return 'content';
         for (const rule of rules) {
             if (matchesAny(el, rule.selectors)) return 'ad';
         }
         if (matchesAny(el, GLOBAL_SELECTORS)) return 'ad';
         if (isAdUrl(el.getAttribute && el.getAttribute('src'))) return 'ad';
         if (isAdUrl(el.getAttribute && el.getAttribute('href'))) return 'ad';
-        if (isProtectedContent(el)) return 'content';
         if (isIframeAd(el, env)) return 'ad';
-        if (isIframeContent(el)) return 'content';
         if (isWideExternalImageAd(el, env)) return 'ad';
         if (isFloatingAdOverlay(el, env)) return 'ad';
         if (hasOverlayAdStyle(el, env)) return 'ad';
@@ -421,8 +486,7 @@
     }
 
     function buildStyle(host) {
-        const skip = new Set(JS_ONLY_SELECTORS);
-        const selectors = allSelectors(host).filter(function (selector) { return !skip.has(selector); });
+        const selectors = cssSelectors(host);
         return selectors.map(function (selector) {
             return selector + '{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}';
         }).join('\n');
@@ -430,7 +494,13 @@
 
     function hideElement(el) {
         if (!el || !el.style || el.getAttribute(MARK) === '1') return false;
-        if (isProtectedContent(el) || hasProtectedContent(el)) return false;
+        if (isContentRoot(el) || isProtectedContent(el) || hasProtectedContent(el) || isIframeContent(el)) return false;
+        if (String(el.tagName || '').toLowerCase() === 'iframe') {
+            const win = el.ownerDocument && el.ownerDocument.defaultView;
+            const viewport = win && win.innerWidth;
+            const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+            if (viewport && rect && rect.width >= viewport * 0.8 && rect.height >= viewport * 0.5) return false;
+        }
         el.style.setProperty('display', 'none', 'important');
         el.style.setProperty('visibility', 'hidden', 'important');
         el.style.setProperty('opacity', '0', 'important');
@@ -566,6 +636,7 @@
         VERSION: VERSION,
         STYLE_ID: STYLE_ID,
         GLOBAL_SELECTORS: GLOBAL_SELECTORS,
+        CSS_SAFE_SELECTORS: CSS_SAFE_SELECTORS,
         JS_ONLY_SELECTORS: JS_ONLY_SELECTORS,
         CONTENT_SELECTORS: CONTENT_SELECTORS,
         URL_BLOCK_PATTERNS: URL_BLOCK_PATTERNS,
@@ -580,6 +651,7 @@
         isIframeContent: isIframeContent,
         hasProtectedContent: hasProtectedContent,
         allSelectors: allSelectors,
+        cssSelectors: cssSelectors,
         collectElements: collectElements,
         revealProtectedAncestors: revealProtectedAncestors,
         isFloatingAdOverlay: isFloatingAdOverlay,

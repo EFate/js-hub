@@ -131,8 +131,15 @@ t("域名匹配规则", () => {
 	assert.strictEqual(hit("yun.baidu.com"), "baidu");
 	assert.strictEqual(hit("pan.quark.cn"), "quark");
 	assert.strictEqual(hit("drive.uc.cn"), "uc", "UC 是独立一家，应命中 uc 而非夸克");
-	assert.strictEqual(hit("www.aliyundrive.com"), null, "未保留的网盘不应命中");
-	assert.strictEqual(hit("www.123pan.com"), null, "未保留的网盘不应命中");
+	assert.strictEqual(hit("www.aliyundrive.com"), "aliyun");
+	assert.strictEqual(hit("www.alipan.com"), "aliyun");
+	assert.strictEqual(hit("yun.139.com"), "mcloud");
+	assert.strictEqual(hit("caiyun.139.com"), "mcloud");
+	assert.strictEqual(hit("cloud.189.cn"), "tcloud");
+	assert.strictEqual(hit("pan.xunlei.com"), "xunlei");
+	assert.strictEqual(hit("www.guangyapan.com"), "guangya");
+	assert.strictEqual(hit("www.123pan.com"), "123pan");
+	assert.strictEqual(hit("www.123865.com"), "123pan");
 	assert.strictEqual(hit("example.com"), null);
 });
 t("每个适配器都提供请求头来源与提示语", () => {
@@ -181,6 +188,13 @@ t("页面判据能区分 home / share", () => {
 	assert.strictEqual(hit("baidu", "/s/1abc"), "share");
 	assert.strictEqual(hit("baidu", "/login"), "");
 	assert.strictEqual(hit("quark", "/list"), "home");
+	assert.strictEqual(hit("aliyun", "/drive"), "home");
+	assert.strictEqual(hit("aliyun", "/s/abc"), "share");
+	assert.strictEqual(hit("mcloud", "/w"), "home");
+	assert.strictEqual(hit("tcloud", "/web/main"), "home");
+	assert.strictEqual(hit("xunlei", "/"), "home");
+	assert.strictEqual(hit("guangya", "/s/abc"), "share");
+	assert.strictEqual(hit("123pan", "/s/abc"), "share");
 });
 t("selectorsFor 在页面类型未知时合并全部候选", () => {
 	const sel = inject.selectorsFor(providerApi.byId("baidu"));
@@ -228,9 +242,16 @@ t("util.b64 结果与 Node Buffer 一致（百度 logid 参数依赖）", () => 
 	assert.strictEqual(util.b64("中文"), Buffer.from("中文", "utf8").toString("base64"));
 	assert.strictEqual(util.b64(""), "");
 });
-t("只保留百度 / 夸克 / UC 三家，且三家都是完整实现", () => {
+
+t("util.md5 与 Node crypto 一致（移动云 / 天翼签名依赖）", () => {
+	const crypto = require("crypto");
+	["", "abc", "中文123", "AccessToken=T&Timestamp=1&fileId=x"].forEach((value) => {
+		assert.strictEqual(util.md5(value), crypto.createHash("md5").update(value, "utf8").digest("hex"));
+	});
+});
+	t("九家网盘均有完整适配器", () => {
 	const ids = providers.map((p) => p.id).sort();
-	assert.deepStrictEqual(ids, ["baidu", "quark", "uc"], "适配器应恰好三家：" + ids.join(", "));
+	assert.deepStrictEqual(ids, ["123pan", "aliyun", "baidu", "guangya", "mcloud", "quark", "tcloud", "uc", "xunlei"], "适配器应覆盖九家：" + ids.join(", "));
 	providers.forEach((p) => {
 		assert.strictEqual(typeof p.resolve, "function", p.id + " 缺少换链实现（不应存在只能识别不能换链的网盘）");
 		assert.ok(p.pages && p.pages.home, p.id + " 缺少 pages.home");
@@ -249,6 +270,11 @@ t("isFolder 按各网盘的真实字段识别文件夹", () => {
 	assert.strictEqual(providerApi.isFolder({ file: true }), false, "夸克：file=true 是文件");
 	assert.strictEqual(providerApi.isFolder({ isdir: true }), true, "百度");
 	assert.strictEqual(providerApi.isFolder({ dir: true }), true, "兜底字段");
+	assert.strictEqual(providerApi.isFolder({ type: "folder" }), true, "阿里云");
+	assert.strictEqual(providerApi.isFolder({ isFolder: true }), true, "天翼");
+	assert.strictEqual(providerApi.isFolder({ kind: "drive#folder" }), true, "迅雷");
+	assert.strictEqual(providerApi.isFolder({ resType: 2 }), true, "光鸭");
+	assert.strictEqual(providerApi.isFolder({ Type: 1 }), true, "123");
 	assert.strictEqual(providerApi.isFolder({}), false, "字段缺失时按文件处理");
 	assert.strictEqual(providerApi.isFolder(null), false, "空值不应抛错");
 });
@@ -258,6 +284,12 @@ t("downloadHeaders 保留网盘声明的头，未标记 credential 的不补页�
 });
 t("夸克声明了 credential（其直链校验 Referer 与 Cookie）", () => {
 	assert.strictEqual(providerApi.byId("quark").credential, true);
+});
+
+t("阿里云只补 Referer，不把页面 Cookie 带到直链", () => {
+	const h = providerApi.downloadHeaders(providerApi.byId("aliyun"));
+	assert.strictEqual(providerApi.byId("aliyun").credential, "referer");
+	assert.ok(!h.Cookie);
 });
 t("sharePwdId 在无页面统计对象时安全返回空串", () => {
 	assert.strictEqual(typeof providerApi.sharePwdId(), "string");

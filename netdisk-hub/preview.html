@@ -5,46 +5,49 @@
 <title>下载助手 · 界面预览</title>
 <style>
 /* 入口按钮：默认白色（多数网盘工具栏是浅色），可切换暗色或跟随宿主页面明暗 */
+:root{--nd-entry-bg:#fff;--nd-entry-fg:#1f2328;--nd-entry-hover:#f5f6f7;--nd-entry-focus:#18794e;--nd-entry-dark-bg:#252b33;--nd-entry-dark-fg:#e9eef2;--nd-entry-dark-hover:#2f363f;--nd-entry-dark-bd:#3a4048;--nd-entry-dark-bd-hover:#4a525c;}
 .nd-entry{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;margin:0 0 0 10px;
-  border:1px solid rgba(0,0,0,.14);border-radius:6px;background:#fff;color:#1f2328;
+  border:1px solid rgba(0,0,0,.14);border-radius:6px;background:var(--nd-entry-bg);color:var(--nd-entry-fg);
   font-family:inherit;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer;flex:none;vertical-align:middle;
   box-shadow:0 1px 2px rgba(0,0,0,.06);
   transition:background .15s,border-color .15s,box-shadow .15s,transform .1s;}
-.nd-entry:hover{background:#f5f6f7;border-color:rgba(0,0,0,.24);}
+.nd-entry:hover{background:var(--nd-entry-hover);border-color:rgba(0,0,0,.24);}
 .nd-entry:active{transform:translateY(1px);}
-.nd-entry:focus-visible{outline:2px solid #4c8bf5;outline-offset:2px;}
-.nd-entry.nd-entry-dark{background:#252b33;border-color:#3a4048;color:#e6edf3;box-shadow:0 1px 2px rgba(0,0,0,.3);}
-.nd-entry.nd-entry-dark:hover{background:#2f363f;border-color:#4a525c;}
+.nd-entry:focus-visible{outline:2px solid var(--nd-entry-focus);outline-offset:2px;}
+.nd-entry.nd-entry-dark{background:var(--nd-entry-dark-bg);border-color:var(--nd-entry-dark-bd);color:var(--nd-entry-dark-fg);box-shadow:0 1px 2px rgba(0,0,0,.3);}
+.nd-entry.nd-entry-dark:hover{background:var(--nd-entry-dark-hover);border-color:var(--nd-entry-dark-bd-hover);}
 .nd-entry svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;}
 
 
-html{--nd-accent:#2da44e;--nd-accent-2:#1a7f37;--nd-accent-fg:#fff;--nd-good:#2da44e;--nd-warn:#d29922;--nd-bad:#f85149;}
-html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
+html{--nd-accent:#5bd68f;--nd-accent-2:#3fbd76;--nd-accent-fg:#07120c;--nd-good:#5bd68f;--nd-warn:#e5b35b;--nd-bad:#ff7b72;--nd-danger-fg:#fff;--nd-switch-fg:#fff;--nd-toast-fg:#fff;--nd-toast-info:#1f6feb;--nd-toast-ok:#18794e;--nd-toast-warn:#8a5a00;--nd-toast-err:#b42318;}
+html[data-color-mode="light"]{--nd-accent:#18794e;--nd-accent-2:#11623e;--nd-accent-fg:#fff;}
 #nd-scope{
-  --nd-bg:#0d1117;--nd-bg-2:#151b23;--nd-bg-3:#1c232b;
-  --nd-bd:#2b323a;--nd-bd-2:#21272e;
-  --nd-fg:#e6edf3;--nd-fg-2:#9aa4af;--nd-fg-3:#6e7681;
-  --nd-shadow:0 18px 48px rgba(0,0,0,.55);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  color-scheme:dark;
+  --nd-bg:#0b1014;--nd-bg-2:#101820;--nd-bg-3:#17242e;
+  --nd-bd:#263641;--nd-bd-2:#1b2932;
+  --nd-fg:#e9eef2;--nd-fg-2:#a3b1bb;--nd-fg-3:#788892;
+  --nd-shadow:0 20px 70px rgba(0,0,0,.42);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Noto Sans SC",sans-serif;
   color:var(--nd-fg);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased;
 }
 #nd-scope.nd-light{
-  --nd-bg:#fff;--nd-bg-2:#f6f8fa;--nd-bg-3:#eef1f4;
-  --nd-bd:#d8dee4;--nd-bd-2:#e8ecf0;
-  --nd-fg:#1f2328;--nd-fg-2:#59636e;--nd-fg-3:#818b98;
+  color-scheme:light;
+  --nd-bg:#f7faf8;--nd-bg-2:#fff;--nd-bg-3:#eef4f1;
+  --nd-bd:#d5e0da;--nd-bd-2:#e4ece7;
+  --nd-fg:#101820;--nd-fg-2:#4d5f68;--nd-fg-3:#66766f;
   --nd-shadow:0 18px 48px rgba(31,35,40,.18);
 }
 #nd-scope svg{width:1em;height:1em;fill:currentColor;flex:none;vertical-align:-.125em;}
 #nd-scope .nd-ico{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none;}
-#nd-overlay{position:fixed;inset:0;z-index:2147483001;background:rgba(1,4,9,.62);opacity:0;pointer-events:none;transition:opacity .2s;}
-#nd-overlay.nd-open{opacity:1;pointer-events:auto;}
+#nd-overlay{position:fixed;inset:0;z-index:2147483001;background:rgba(1,4,9,.62);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s;}
+#nd-overlay.nd-open{opacity:1;visibility:visible;pointer-events:auto;}
 #nd-panel{position:fixed;left:50%;top:50%;z-index:2147483002;width:560px;max-width:calc(100vw - 32px);max-height:84vh;
   background:var(--nd-bg);border:1px solid var(--nd-bd);border-radius:14px;box-shadow:var(--nd-shadow);
-  display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:translate(-50%,-46%) scale(.97);pointer-events:none;
-  transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1);}
-#nd-panel.nd-open{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}
+  display:flex;flex-direction:column;overflow:hidden;opacity:0;visibility:hidden;transform:translate(-50%,-46%) scale(.97);pointer-events:none;
+  transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1),visibility .22s;}
+#nd-panel.nd-open{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}
 .nd-head{display:flex;align-items:center;gap:10px;padding:15px 16px;border-bottom:1px solid var(--nd-bd-2);flex:none;}
-.nd-mark{width:26px;height:26px;border-radius:7px;background:var(--nd-accent);color:#fff;display:flex;align-items:center;justify-content:center;flex:none;}
+.nd-mark{width:26px;height:26px;border-radius:7px;background:var(--nd-accent);color:var(--nd-accent-fg);display:flex;align-items:center;justify-content:center;flex:none;}
 .nd-mark .nd-ico{width:15px;height:15px;stroke-width:1.9;}
 .nd-head h2{margin:0;font-size:15px;font-weight:600;color:var(--nd-fg);letter-spacing:.2px;}
 .nd-ver{font-size:11px;color:var(--nd-fg-3);border:1px solid var(--nd-bd);border-radius:6px;padding:1px 7px;}
@@ -75,7 +78,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 .nd-btn.nd-primary:hover{background:var(--nd-accent-2);border-color:var(--nd-accent-2);}
 .nd-btn.nd-ghost{background:transparent;border-color:transparent;color:var(--nd-fg-2);}
 .nd-btn.nd-ghost:hover{background:var(--nd-bg-3);border-color:var(--nd-bd);color:var(--nd-fg);}
-.nd-btn.nd-danger:hover{background:var(--nd-bad);border-color:var(--nd-bad);color:#fff;}
+.nd-btn.nd-danger:hover{background:var(--nd-bad);border-color:var(--nd-bad);color:var(--nd-danger-fg);}
 .nd-btn.nd-block{width:100%;}
 .nd-actions{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 10px;}
 .nd-actions:last-child{padding-bottom:0;}
@@ -118,7 +121,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 .nd-seg button.nd-on{background:var(--nd-accent);color:var(--nd-accent-fg);}
 .nd-switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1;}
 .nd-switch i{display:block;width:40px;height:22px;border-radius:6px;background:var(--nd-bd);transition:background .22s;position:relative;}
-.nd-switch i::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:4px;background:#fff;
+.nd-switch i::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:4px;background:var(--nd-switch-fg);
   transition:transform .22s cubic-bezier(.4,0,.2,1);}
 .nd-switch input:checked + i{background:var(--nd-accent);}
 .nd-switch input:checked + i::after{transform:translateX(18px);}
@@ -127,13 +130,20 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 #nd-toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2147483004;display:flex;
   flex-direction:column;gap:8px;align-items:center;pointer-events:none;}
 .nd-toast{display:flex;align-items:center;gap:8px;max-width:min(560px,calc(100vw - 32px));padding:9px 14px;
-  border-radius:8px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;color:#fff;
+  border-radius:8px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif;font-size:13px;color:var(--nd-toast-fg);
   line-height:1.6;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.35);opacity:0;transform:translateY(12px);transition:opacity .22s,transform .22s;}
 .nd-toast.nd-show{opacity:1;transform:none;}
-.nd-toast.nd-info{background:#1f6feb;}
-.nd-toast.nd-ok{background:#2da44e;}
-.nd-toast.nd-warn{background:#9e6a03;}
-.nd-toast.nd-err{background:#b62324;}
+.nd-toast.nd-info{background:var(--nd-toast-info);}
+.nd-toast.nd-ok{background:var(--nd-toast-ok);}
+.nd-toast.nd-warn{background:var(--nd-toast-warn);}
+.nd-toast.nd-err{background:var(--nd-toast-err);}
+#nd-scope button:focus-visible,
+#nd-scope input:focus-visible{outline:2px solid var(--nd-accent);outline-offset:2px;}
+#nd-scope .nd-input:focus-visible{outline-offset:0;}
+#nd-scope .nd-switch input:focus-visible + i{outline:2px solid var(--nd-accent);outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){
+  #nd-scope *,#nd-overlay{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}
+}
 
 </style>
 <style>
@@ -156,11 +166,11 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
 <div class="frame-main"><div class="file-list" id="fileList"></div></div>
 <div id="nd-scope">
 <div id="nd-overlay" class="nd-open"></div>
-<div id="nd-panel" role="dialog" aria-label="网盘直链下载助手" class="nd-open">
+<div id="nd-panel" role="dialog" aria-label="网盘直链下载助手" aria-modal="true" aria-hidden="false" tabindex="-1" class="nd-open">
   <div class="nd-head">
     <div class="nd-mark"><svg class="nd-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.4v7.8"></path><path d="M4.8 7.1 8 10.3l3.2-3.2"></path><path d="M2.8 13.6h10.4"></path></svg></div>
     <h2>网盘直链下载助手</h2>
-    <span class="nd-ver">v1.5.15</span>
+    <span class="nd-ver">v1.5.16</span>
     <span class="nd-grow"></span>
     <button class="nd-icon-btn" data-act="close" title="关闭">✕</button>
   </div>
@@ -189,9 +199,9 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
     <div class="nd-row-meta">4.20 GiB</div>
   </div>
   <div class="nd-row-acts">
-    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmudg5dybhsnk9">Aria2</button>
-    <button class="nd-btn" data-act="caught-direct" data-cid="ndmudg5dybhsnk9">下载</button>
-    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmudg5dybhsnk9">复制</button>
+    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmx5l2ksnnthk6">Aria2</button>
+    <button class="nd-btn" data-act="caught-direct" data-cid="ndmx5l2ksnnthk6">下载</button>
+    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmx5l2ksnnthk6">复制</button>
   </div>
 </div>
 <div class="nd-row">
@@ -200,9 +210,9 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
     <div class="nd-row-meta">12.0 MiB</div>
   </div>
   <div class="nd-row-acts">
-    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmudg5dybsjhkk">Aria2</button>
-    <button class="nd-btn" data-act="caught-direct" data-cid="ndmudg5dybsjhkk">下载</button>
-    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmudg5dybsjhkk">复制</button>
+    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmx5l2ksnyndf6">Aria2</button>
+    <button class="nd-btn" data-act="caught-direct" data-cid="ndmx5l2ksnyndf6">下载</button>
+    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmx5l2ksnyndf6">复制</button>
   </div>
 </div>
 <div class="nd-row">
@@ -211,9 +221,9 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
     <div class="nd-row-meta">820 KiB</div>
   </div>
   <div class="nd-row-acts">
-    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmudg5dyapg8qv">Aria2</button>
-    <button class="nd-btn" data-act="caught-direct" data-cid="ndmudg5dyapg8qv">下载</button>
-    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmudg5dyapg8qv">复制</button>
+    <button class="nd-btn nd-primary" data-act="caught-aria" data-cid="ndmx5l2ksnejojf">Aria2</button>
+    <button class="nd-btn" data-act="caught-direct" data-cid="ndmx5l2ksnejojf">下载</button>
+    <button class="nd-btn nd-ghost" data-act="caught-copy" data-cid="ndmx5l2ksnejojf">复制</button>
   </div>
 </div></div>
         </div>
@@ -241,7 +251,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
           <div class="nd-field">
             <button class="nd-btn nd-primary" data-act="test-aria">测试连接</button>
             <button class="nd-btn" data-act="save-aria">保存</button>
-            <span class="nd-field-hint" data-el="aria-status"></span>
+            <span class="nd-field-hint" data-el="aria-status" aria-live="polite"></span>
           </div>
         </div>
       </div>
@@ -275,7 +285,7 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
     </div>
 
     <div class="nd-page nd-about" data-page="about">
-      <p><b>网盘直链下载助手 v1.5.15</b></p>
+      <p><b>网盘直链下载助手 v1.5.16</b></p>
       <p><b>用法</b>：在网盘里勾选要下载的文件，打开本面板即自动换取直链。文件夹取不到直链，请进入文件夹后再勾选。</p>
       <p><b>入口</b>：网盘工具栏上的「下载助手」按钮；若未出现，可用脚本管理器菜单中的「打开下载助手」。</p>
       <p><b>出口</b>：推送 Aria2 · 浏览器下载 · 复制直链。</p>
@@ -284,6 +294,6 @@ html[data-color-mode="light"]{--nd-accent:#1a7f37;--nd-accent-2:#116329;}
     </div>
   </div>
 </div>
-<div id="nd-toasts"></div></div>
+<div id="nd-toasts" role="status" aria-live="polite" aria-atomic="false"></div></div>
 </body>
 </html>
