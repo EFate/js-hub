@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         贴吧清爽净化助手
 // @namespace    js-hub/tieba-enhance
-// @version      1.0.3
+// @version      1.0.4
 // @description  净化（广告/活动横幅/悬浮器件/会员推广）、精简（右侧栏居中/签名档/楼层杂物/彩名恢复）、阅读（帖子宽屏/图片原图/楼主高亮）、中转链接直链化 —— 12 个开关，4 组分类，菜单打开设置面板，零依赖零网络请求
 // @author       EFate
 // @copyright    2026 EFate
@@ -15,7 +15,7 @@
 // @grant        GM_registerMenuCommand
 // @updateURL    https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/tieba-enhance/tieba-enhance.user.js
 // @downloadURL  https://raw.githubusercontent.com/EFate/js-hub/refs/heads/main/tieba-enhance/tieba-enhance.user.js
-// @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%209.2h18v11.6H14.2l-6.1%204.2z%22%2F%3E%3Cpath%20d%3D%22M11%2013h10M11%2016.3h7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
+// @icon         data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20aria-hidden%3D%22true%22%3E%3Crect%20x%3D%221.5%22%20y%3D%221.5%22%20width%3D%2229%22%20height%3D%2229%22%20rx%3D%229%22%20fill%3D%22%23080d10%22%20stroke%3D%22%23263641%22%20stroke-width%3D%221%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%235bd68f%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%209.2h18v11.6H14.2l-6.1%204.2z%22%2F%3E%3Cpath%20d%3D%22M11%2013h10M11%2016.3h7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E
 // ==/UserScript==
 
 (function () {
@@ -25,7 +25,7 @@
     // L1 配置层 · 选项定义表（一切开关的唯一来源）、选择器表与存储键约定 tb.*
     // ======================================================================
 
-    var VERSION = '1.0.3';
+    var VERSION = '1.0.4';
     var SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9.2h18v11.6H14.2l-6.1 4.2z"/><path d="M11 13h10M11 16.3h7"/></g></svg>`;
     var PREFIX = 'tb';           // 存储键前缀：tb.<开关名>
     var MARK = 'data-tb';        // DOM 幂等标记前缀：data-tb-<任务>

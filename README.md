@@ -10,13 +10,13 @@
 
 | 脚本 | 版本 | 用途 | 脚本文件 | 说明 |
 | --- | ---: | --- | --- | --- |
-| **Copilot 增强助手** | `1.2.7` | Microsoft Copilot 地区标记处理、附件上传重试 | [`copilot-enhance.user.js`](./copilot-enhance/copilot-enhance.user.js) | [README](./copilot-enhance/README.md) |
-| **GitHub 加速 & 增强助手** | `1.5.10` | GitHub 镜像加速、Release 文件分组与信息增强 | [`github-accelerate.js`](./github-accelerate/github-accelerate.js) | [README](./github-accelerate/README.md) |
-| **链接直跳助手** | `1.3.9` | 跳过中转页、网盘提取码联动、新标签页直达 | [`jump-hub.user.js`](./jump-hub/jump-hub.user.js) | [README](./jump-hub/README.md) |
-| **网盘直链下载助手** | `1.5.19` | 百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链、IDM / Aria2 下载调度 | [`netdisk-hub.user.js`](./netdisk-hub/netdisk-hub.user.js) | [README](./netdisk-hub/README.md) |
-| **贴吧清爽净化助手** | `1.0.3` | 贴吧广告净化、侧栏精简、阅读增强 | [`tieba-enhance.user.js`](./tieba-enhance/tieba-enhance.user.js) | [README](./tieba-enhance/README.md) |
-| **知乎阅读增强助手** | `1.5.5` | 知乎净化、阅读宽度、图片增强、夜间模式 | [`zhihu-enhance.user.js`](./zhihu-enhance/zhihu-enhance.user.js) | [README](./zhihu-enhance/README.md) |
-| **通用广告无感过滤助手** | `1.0.13` | 高置信广告无感过滤、保留正常内容、站点规则包 | [`ad-filter-hub.user.js`](./ad-filter-hub/ad-filter-hub.user.js) | [README](./ad-filter-hub/README.md) |
+| **Copilot 增强助手** | `1.2.8` | Microsoft Copilot 地区标记处理、附件上传重试 | [`copilot-enhance.user.js`](./copilot-enhance/copilot-enhance.user.js) | [README](./copilot-enhance/README.md) |
+| **GitHub 加速 & 增强助手** | `1.5.11` | GitHub 镜像加速、Release 文件分组与信息增强 | [`github-accelerate.js`](./github-accelerate/github-accelerate.js) | [README](./github-accelerate/README.md) |
+| **链接直跳助手** | `1.3.10` | 跳过中转页、网盘提取码联动、新标签页直达 | [`jump-hub.user.js`](./jump-hub/jump-hub.user.js) | [README](./jump-hub/README.md) |
+| **网盘直链下载助手** | `1.5.20` | 百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链、IDM / Aria2 下载调度 | [`netdisk-hub.user.js`](./netdisk-hub/netdisk-hub.user.js) | [README](./netdisk-hub/README.md) |
+| **贴吧清爽净化助手** | `1.0.4` | 贴吧广告净化、侧栏精简、阅读增强 | [`tieba-enhance.user.js`](./tieba-enhance/tieba-enhance.user.js) | [README](./tieba-enhance/README.md) |
+| **知乎阅读增强助手** | `1.5.6` | 知乎净化、阅读宽度、图片增强、夜间模式 | [`zhihu-enhance.user.js`](./zhihu-enhance/zhihu-enhance.user.js) | [README](./zhihu-enhance/README.md) |
+| **通用广告无感过滤助手** | `1.0.14` | 高置信广告无感过滤、保留正常内容、站点规则包 | [`ad-filter-hub.user.js`](./ad-filter-hub/ad-filter-hub.user.js) | [README](./ad-filter-hub/README.md) |
 
 ## 安装
 
