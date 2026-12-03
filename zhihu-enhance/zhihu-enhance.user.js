@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         知乎阅读增强助手
 // @namespace    js-hub/zhihu-enhance
-// @version      1.5.6
+// @version      1.5.7
 // @description  净化（登录弹窗/侧边栏/顶栏）、阅读（时间置顶/原图/限高/聚焦框/角标高亮/GIF/阅读宽度自定）、链接直链化、夜间模式 —— 11 个开关 + 1 项数值调节，4 组分类，菜单打开设置面板，零依赖零网络请求
 // @author       EFate
 // @copyright    2026 EFate
@@ -25,7 +25,7 @@
     // L1 配置层 · 选项定义表（一切开关的唯一来源）与存储键约定 zh.*
     // ======================================================================
 
-    var VERSION = '1.5.6';
+    var VERSION = '1.5.7';
     var SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 7h10.9a2.2 2.2 0 0 1 2.2 2.2v15.4h-11a2.2 2.2 0 0 1-2.1-2.2zM12.8 12h6.2M12.8 16h6.2M12.8 20h3.2M22.5 9.2v15.4"/></g></svg>`;
     var PREFIX = 'zh';           // 存储键前缀：zh.<开关名>
     var MARK = 'data-zhx';       // DOM 幂等标记前缀：data-zhx-<任务>
@@ -1138,13 +1138,26 @@
         };
     }
 
+    var dynBusy = false;
+    var dynDirty = false;
+
     function dynRun() {
-        applyLink(document);
-        applyTime(document);
-        applyImg(document);
-        cleanSticky(document);
-        fixPostLayout(document);
-        scheduleDiag(document);
+        if (dynBusy) { dynDirty = true; return; }
+        dynBusy = true;
+        try {
+            applyLink(document);
+            applyTime(document);
+            applyImg(document);
+            cleanSticky(document);
+            fixPostLayout(document);
+            scheduleDiag(document);
+        } finally {
+            // 站点 observer 与脚本写入同处一个任务；宏任务再解除 busy，避免自触发下一轮。
+            setTimeout(function () {
+                dynBusy = false;
+                if (dynDirty) { dynDirty = false; runSoon(); }
+            }, 0);
+        }
     }
 
     var observer = null;
@@ -1183,6 +1196,7 @@
     function startObserver() {
         if (observer) return;
         observer = new MutationObserver(function () {
+            if (dynBusy) return;         // 脚本自身写入产生的 MutationRecord 不再排下一轮
             placeStyle();                // 幂等：<head> 一出现就把样式表排到站点样式之后
             if (syncPass()) return;      // 正文根出现 / 更换 → 同步校正，不进 debounce
             runSoon();

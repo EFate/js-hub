@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         网盘直链下载助手
 // @namespace    js-hub/netdisk-hub
-// @version      1.5.20
+// @version      1.5.21
 // @description  百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链获取与下载调度工具：勾选文件自动换取直链，支持 API 下载（直接下载 / 复制直链 / 推送 IDM）与 Aria2 下载（RPC 推送 / 命令行生成）双通道，配置极简、开箱即用。
 // @author       EFate
 // @copyright    2026 EFate
@@ -65,7 +65,7 @@
 (function () {
 	"use strict";
 
-	const VERSION = "1.5.20";
+	const VERSION = "1.5.21";
 	const SCRIPT_ICON = String.raw`<svg class="nd-ico" viewBox="0 0 32 32" width="14" height="14" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="14.5" cy="9.5" rx="7.2" ry="2.5"/><path d="M7.3 9.5v5c0 1.4 3.2 2.5 7.2 2.5 1.2 0 2.3-.1 3.3-.4M7.3 14.5v5c0 1.4 3.2 2.5 7.2 2.5M24 18v7m-2.7-2.7L24 25l2.7-2.7"/></g></svg>`;
 	const KEY = {
 		aria: "nd.aria",
@@ -1971,13 +1971,38 @@
 		 * 用低频轮询：真实浏览器 1.5s 一拍，无布局环境（测试）300ms 一拍。
 		 */
 		watch(tick) {
-			if (typeof document === "undefined" || typeof setInterval !== "function") return;
-			if (inject.guardTimer) return;   // 守护只需一个，重复 mount 不叠加
-			const timer = setInterval(() => {
-				try { tick(); } catch (e) { /* 单拍异常不得中断守护 */ }
-			}, inject.hasLayout() ? 1500 : 300);
-			if (timer && typeof timer.unref === "function") timer.unref();   // 不阻塞测试进程退出
-			inject.guardTimer = timer;
+			if (typeof document === "undefined" || typeof setTimeout !== "function") return;
+			if (inject.guardTimer || inject.guardStop) return;   // 守护只需一个，重复 mount 不叠加
+			let stopped = false;
+			const schedule = () => {
+				if (stopped) return;
+				// 隐藏页不做事；可见页低频补齐，单次结束后才排下一次，绝不叠加并发拍。
+				const wait = document.hidden ? 10000 : (inject.hasLayout() ? 2500 : 500);
+				const timer = setTimeout(run, wait);
+				if (timer && typeof timer.unref === "function") timer.unref();   // 不阻塞测试进程退出
+				inject.guardTimer = timer;
+			};
+			const run = () => {
+				inject.guardTimer = null;
+				if (!stopped && !document.hidden) {
+					try { tick(); } catch (e) { /* 单拍异常不得中断守护 */ }
+				}
+				schedule();
+			};
+			const onVisibility = () => {
+				if (document.hidden || stopped) return;
+				if (inject.guardTimer) clearTimeout(inject.guardTimer);
+				run();
+			};
+			document.addEventListener("visibilitychange", onVisibility);
+			inject.guardStop = () => {
+				stopped = true;
+				if (inject.guardTimer) clearTimeout(inject.guardTimer);
+				inject.guardTimer = null;
+				document.removeEventListener("visibilitychange", onVisibility);
+				inject.guardStop = null;
+			};
+			schedule();
 		},
 
 		/**

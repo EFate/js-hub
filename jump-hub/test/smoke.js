@@ -281,7 +281,7 @@ section("9. 依赖与副作用");
 
 ok(src.indexOf("@require") < 0, "无 @require 第三方依赖");
 ok(src.indexOf("GM_xmlhttpRequest") < 0 && src.indexOf("fetch(") < 0, "脚本自身不发网络请求");
-ok(src.indexOf("setInterval") >= 0, "自动填码用轮询等待输入框（预期）");
+ok(src.indexOf("const fillAttempt") >= 0 && /setTimeout\(fillAttempt, document\.hidden/.test(src), "自动填码用递归 setTimeout 等待输入框");
 ok(src.indexOf("MutationObserver") >= 0, "用 MutationObserver 等待容器（规范要求）");
 ok(src.indexOf("GM_registerMenuCommand") >= 0, "菜单兜底存在");
 
@@ -294,7 +294,7 @@ const opt = api.state.opt;
 const boolKeys = Object.keys(opt).filter((k) => typeof opt[k] === "boolean");
 eq(boolKeys.length, 5, "只有 5 个布尔开关");
 eq(boolKeys, ["on", "newTab", "autoJump", "guard", "panAuto"], "开关就是设计里那 5 个");
-ok(api.VERSION === "1.3.10" && /@version\s+1\.3\.10/.test(src), "版本号同步到 1.3.10");
+ok(api.VERSION === "1.3.11" && /@version\s+1\.3\.11/.test(src), "版本号同步到 1.3.11");
 
 // 实现细节类开关必须已经消失
 for (const gone of ["rewrite", "deepScan", "takeover", "openHook", "panCode", "panFill", "panSubmit", "toast"]) {
