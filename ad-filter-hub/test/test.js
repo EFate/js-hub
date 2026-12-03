@@ -20,14 +20,14 @@ function install(dom) { const w = dom.window; api.install({ window: w, document:
 function waitTick() { return new Promise(function (resolve) { setTimeout(resolve, 0); }); }
 
 group('Meta 与硬性护栏');
-ok(SRC.includes("var VERSION = '1.0.15'"), 'VERSION 为 1.0.15');
-ok(SRC.includes('// @version      1.0.15'), 'Meta 版本为 1.0.15');
-eq(api.VERSION, '1.0.15', '导出 VERSION');
+ok(SRC.includes("var VERSION = '1.0.16'"), 'VERSION 为 1.0.16');
+ok(SRC.includes('// @version      1.0.16'), 'Meta 版本为 1.0.16');
+eq(api.VERSION, '1.0.16', '导出 VERSION');
 ok(SRC.includes('// @license      MIT'), 'MIT 许可');
 ok(SRC.includes('// @run-at       document-start'), 'document-start');
 ok(SRC.includes('// @match        *://*/*'), '全站匹配');
 ok(SRC.includes('// @include      *://*/*'), '手机脚本 include');
-ok(SRC.includes('ZERO_INJECTION = true'), '零 UI 声明');
+ok(SRC.includes('ZERO_INJECTION = false'), '面板模式声明');
 ok(!SRC.includes('setInterval('), '无 setInterval');
 ok(!SRC.includes("querySelectorAll('*')") && !SRC.includes('querySelectorAll("*")'), '无全文档星号扫描');
 ok(!SRC.includes('.style.setProperty'), '不写内联样式');
@@ -193,6 +193,34 @@ group('审计、诊断与幂等');
   eq(w.document.getElementById('afh-style'), null, 'SAFE 移除前置 CSS');
   api.stop(w);
   eq(api.diagnostics(w).running, false, 'stop 后诊断停止');
+}
+
+group('面板交互');
+{
+  const dom = makeDom('<main id="app"><p>正常内容</p></main>', 'https://example.com/');
+  install(dom);
+  const w = dom.window;
+  const panel = w.document.getElementById('afh-panel');
+  const entry = w.document.getElementById('afh-entry');
+  ok(panel && entry, '面板与入口已挂载');
+  eq(panel.getAttribute('role'), 'dialog', '面板声明 dialog');
+  ok(panel.hasAttribute('aria-labelledby'), '面板声明 aria-labelledby');
+  eq(panel.querySelectorAll('[data-tab]').length, 4, '面板有 4 个页签');
+  ok(w.document.querySelector('#afh-status').hasAttribute('aria-live'), '状态区支持 aria-live');
+  entry.click();
+  ok(panel.classList.contains('afh-open'), '点击入口打开面板');
+  const auditTab = panel.querySelector('[data-tab="audit"]');
+  auditTab.click();
+  eq(panel.querySelector('#afh-page-audit').hidden, false, '点击页签切换内容');
+  const esc = new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+  panel.dispatchEvent(esc);
+  ok(!panel.classList.contains('afh-open'), 'Esc 关闭面板');
+  api.setMode('SAFE', w);
+  eq(w.document.getElementById('afh-style'), null, '面板切换 SAFE 后移除 DOM CSS');
+  api.setMode('NORMAL', w);
+  ok(w.document.getElementById('afh-style'), '恢复 NORMAL 后重新注入 DOM CSS');
+  api.stop(w);
+  eq(w.document.getElementById('afh-panel'), null, 'stop 清理面板');
 }
 
 group('SAFE 站点不碰 DOM');

@@ -1,5 +1,12 @@
 # 更新日志
 
+## v1.0.16（2026-12-03）
+
+- 新增 graphite + mint 诊断面板，复用一个 SCRIPT_ICON，提供概览 KPI、最近审计、站点 Profile 规则和关于页签。
+- 面板支持暗色/浅色、焦点环、Tab 循环、Esc/遮罩关闭、aria-live 状态与 reduced-motion。
+- 新增面板入口与手动切换 SAFE；面板本身被健康基线排除，不干扰正文熔断判断。
+- 测试提升至 98 断言全绿。
+
 ## v1.0.15（2026-12-02）
 
 - 重构为事件驱动的移动网页过滤内核：Environment、Policy、Rule Engine、Interceptors、DOM Processor、Site Profiles、Action Executor、Health Guard 与 Audit。
