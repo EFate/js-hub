@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Copilot 增强助手
 // @namespace    js-hub/copilot-enhance
-// @version      1.2.8
+// @version      1.2.9
 // @description  为 Microsoft Copilot 增加地区解锁与附件上传网络增强——3 个开关、2 组分类，菜单打开设置面板，零依赖
 // @author       EFate
 // @copyright    2026 EFate
@@ -32,7 +32,7 @@
     // L1 配置层 · 版本、存储前缀、功能开关目录、选项定义表（一切开关的唯一来源）
     // ======================================================================
 
-    var VERSION = '1.2.8';
+    var VERSION = '1.2.9';
     var SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10h16v10.5h-9.7L8.5 24z"/><path d="M12.5 15.2h7M16 11.7v7"/><path d="M24 7.5v3M22.5 9h3"/></g></svg>`;
     var PREFIX = 'cp';               // 存储键前缀：cp.<开关名>
     var MARK_ATTR = 'data-cp-retry';
@@ -878,19 +878,53 @@
     // ======================================================================
 
     var _debTimer = null;
+    var _watchFirst = 0;
+    var _watchBusy = false;
+    var _watchDirty = false;
+    var _watchObserver = null;
+
+    function runWatchPass() {
+        if (_watchBusy) { _watchDirty = true; return; }
+        _watchBusy = true;
+        try {
+            if (OPT.regionUnlock) { try { applyRegionUnlock(); } catch (e) { } }
+            if (OPT.uploadFailureWatch) healUploadFailure();
+            if (uiBuilt) refreshStatus();
+        } finally {
+            // MutationObserver 回调在本任务末尾执行；延迟清 busy 可吞掉本轮的内部写入。
+            setTimeout(function () {
+                _watchBusy = false;
+                if (_watchDirty) { _watchDirty = false; scheduleWatchPass(); }
+            }, 0);
+        }
+    }
+
+    function scheduleWatchPass() {
+        var now = Date.now();
+        if (_debTimer) clearTimeout(_debTimer);
+        if (!_watchFirst) _watchFirst = now;
+        // 连续变更最多延后 1.2s，避免页面一直变动时任务被无限推迟。
+        var wait = Math.min(400, Math.max(0, 1200 - (now - _watchFirst)));
+        _debTimer = setTimeout(function () {
+            _debTimer = null;
+            _watchFirst = 0;
+            runWatchPass();
+        }, wait);
+    }
 
     function watch() {
-        if (typeof MutationObserver === 'undefined') return;
-        var mo = new MutationObserver(function () {
-            if (_debTimer) clearTimeout(_debTimer);
-            _debTimer = setTimeout(function () {
-                _debTimer = null;
-                if (OPT.regionUnlock) { try { applyRegionUnlock(); } catch (e) { } }
-                if (OPT.uploadFailureWatch) healUploadFailure();
-                if (uiBuilt) refreshStatus();
-            }, 400);
+        if (typeof MutationObserver === 'undefined' || _watchObserver) return;
+        _watchObserver = new MutationObserver(function (records) {
+            if (_watchBusy) return;
+            for (var i = 0; i < records.length; i++) {
+                var target = records[i].target;
+                if (target && target.nodeType === 1 && target.closest &&
+                    target.closest('#cp-panel,#cp-overlay')) continue;
+                scheduleWatchPass();
+                return;
+            }
         });
-        mo.observe(document.documentElement, { childList: true, subtree: true });
+        _watchObserver.observe(document.documentElement, { childList: true, subtree: true });
     }
 
     // ======================================================================

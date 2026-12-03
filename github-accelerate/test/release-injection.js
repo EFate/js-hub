@@ -13,7 +13,7 @@ const PAGE = `<!doctype html><html data-color-mode="dark"><body>
 <main>
   <section class="Box" data-test-selector="release-card">
     <a href="/owner/repo/releases/tag/v1">v1</a>
-    <details id="assets">
+    <details id="assets" open>
       <summary>Assets 3</summary>
       <ul id="assetList"></ul>
     </details>
@@ -63,7 +63,7 @@ const button = (root) => root.querySelector('.ghb-dl-btn');
 	require('../github-accelerate.js');
 	await wait(180);
 
-	assert.ok(document.querySelector('#ghb-launcher'), '页头入口应注入');
+	assert.ok(document.querySelector('#ghb-launcher'), '快捷入口应注入');
 	assert.ok(!document.querySelector('#ghb-launcher').style.position, '入口不应使用悬浮定位');
 
 	document.querySelector('#ghb-launcher').click();
@@ -71,6 +71,8 @@ const button = (root) => root.querySelector('.ghb-dl-btn');
 	assert.strictEqual(document.querySelectorAll('#ghb-panel .ghb-tab').length, 5, '面板应包含概览与原有四个页签');
 	assert.strictEqual(document.querySelectorAll('#ghb-page-overview .ghb-kpi').length, 4, '概览页应渲染 4 个状态指标');
 	assert.ok(document.querySelector('[data-tab="overview"]').classList.contains('ghb-on'), '默认应进入概览页');
+
+	await wait(500);
 
 	const list = document.getElementById('assetList');
 	const row = document.createElement('li');
@@ -80,6 +82,7 @@ const button = (root) => root.querySelector('.ghb-dl-btn');
 
 	await wait(450);
 	assert.ok(button(row), '脚本加载后新增的 Release 资产应在不刷新页面的情况下注入按钮');
+	assert.ok(document.getElementById('assets').dataset.ghSortSig, '新增 Release 资产也应触发增强重排');
 
 	button(row).remove();
 	row.setAttribute('data-rerendered', '1');

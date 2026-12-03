@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         链接直跳助手
 // @namespace    js-hub/jump-hub
-// @version      1.3.10
+// @version      1.3.11
 // @description  点一次链接就直接到目标网站：跳过「安全提示 / 即将离开 / 确认跳转」这类中转页，网盘链接自动带上旁边写着的提取码直达并解锁，统一在新标签页打开。全自动、全程零提示，不用选文字、不用点第二次、不用手输提取码。
 // @author       EFate
 // @copyright    2026 EFate
@@ -67,7 +67,7 @@
 (function () {
 	"use strict";
 
-	const VERSION = "1.3.10";
+	const VERSION = "1.3.11";
 	const SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.2 8.3h10.2v15.4H7.2z"/><path d="M12 16h12m-3.8-3.8L24 16l-3.8 3.8"/></g></svg>`;
 	const ATTR = "data-jh";
 	const KEY = {
@@ -1824,11 +1824,10 @@
 		if (!pwd) return;
 
 		let tries = 0;
-		const timer = setInterval(() => {
+		const fillAttempt = () => {
 			tries++;
 			const input = panInputOf(pan);
 			if (input) {
-				clearInterval(timer);
 				if (input.value === pwd) return;
 				setNativeValue(input, pwd);
 				bump("fill");
@@ -1847,8 +1846,9 @@
 				}, 600);
 				return;
 			}
-			if (tries >= 25) clearInterval(timer);
-		}, 400);
+			if (tries < 25) setTimeout(fillAttempt, document.hidden ? 1000 : 400);
+		};
+		setTimeout(fillAttempt, document.hidden ? 1000 : 400);
 	}
 
 	/* ==========================================================================
@@ -2487,6 +2487,27 @@ function trapFocus(ev) {
 		// 那时再按老上下文扫新 DOM 只会改错别人的链接
 		const doc = document;
 		let queued = false;
+		let lastScanAt = 0;
+		const scheduleWork = () => {
+			if (queued) return;
+			queued = true;
+			// 连续变更至少间隔 300ms；空闲时执行，最迟 500ms 内完成。
+			const delay = Math.max(80, 300 - (Date.now() - lastScanAt));
+			setTimeout(() => {
+				const run = () => {
+					queued = false;
+					if (document !== doc) return; // 环境已失效
+					lastScanAt = Date.now();
+					// ① 站点规则命中的部分仍走 scan（它按选择器精确改写）
+					const n = scan(document);
+					if (n) bump("resolve");
+					// ② 其余按通用规则处理新增子树
+					flushRoots();
+				};
+				if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 500 });
+				else run();
+			}, delay);
+		};
 		observer = new MutationObserver((records) => {
 			if (document !== doc) return; // 环境已失效
 			// 页面变了，整页提取码缓存作废 —— 帖子异步加载出「提取码：xxxx」时才知道有码
@@ -2496,20 +2517,7 @@ function trapFocus(ev) {
 				if (r.type !== "childList") continue;
 				for (const node of r.addedNodes || []) queueNode(node);
 			}
-			if (queued || !pendingRoots.length) return;
-			queued = true;
-			// 合并同一帧内的多次变更，避免动态页面里反复查询
-			const run = () => {
-				if (document !== doc) return; // 环境已失效
-				queued = false;
-				// ① 站点规则命中的部分仍走 scan（它按选择器精确改写）
-				const n = scan(document);
-				if (n) bump("resolve");
-				// ② 其余按通用规则处理新增子树
-				flushRoots();
-			};
-			if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
-			else setTimeout(run, 16);
+			if (pendingRoots.length) scheduleWork();
 		});
 		observer.observe(root, { childList: true, subtree: true });
 	}

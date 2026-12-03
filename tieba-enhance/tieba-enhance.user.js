@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         贴吧清爽净化助手
 // @namespace    js-hub/tieba-enhance
-// @version      1.0.4
+// @version      1.0.5
 // @description  净化（广告/活动横幅/悬浮器件/会员推广）、精简（右侧栏居中/签名档/楼层杂物/彩名恢复）、阅读（帖子宽屏/图片原图/楼主高亮）、中转链接直链化 —— 12 个开关，4 组分类，菜单打开设置面板，零依赖零网络请求
 // @author       EFate
 // @copyright    2026 EFate
@@ -25,7 +25,7 @@
     // L1 配置层 · 选项定义表（一切开关的唯一来源）、选择器表与存储键约定 tb.*
     // ======================================================================
 
-    var VERSION = '1.0.4';
+    var VERSION = '1.0.5';
     var SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9.2h18v11.6H14.2l-6.1 4.2z"/><path d="M11 13h10M11 16.3h7"/></g></svg>`;
     var PREFIX = 'tb';           // 存储键前缀：tb.<开关名>
     var MARK = 'data-tb';        // DOM 幂等标记前缀：data-tb-<任务>
@@ -712,17 +712,50 @@
     // ======================================================================
 
     var _debTimer = null;
+    var _watchFirst = 0;
+    var _watchBusy = false;
+    var _watchDirty = false;
+    var _watchObserver = null;
+
+    function runWatchPass() {
+        if (_watchBusy) { _watchDirty = true; return; }
+        _watchBusy = true;
+        try {
+            domPass(OPT);
+        } finally {
+            // 回调属于同一任务的后半段；保留 busy 到下一个宏任务，隔离脚本自身写入。
+            setTimeout(function () {
+                _watchBusy = false;
+                if (_watchDirty) { _watchDirty = false; scheduleWatchPass(); }
+            }, 0);
+        }
+    }
+
+    function scheduleWatchPass() {
+        var now = Date.now();
+        if (_debTimer) clearTimeout(_debTimer);
+        if (!_watchFirst) _watchFirst = now;
+        var wait = Math.min(250, Math.max(0, 1200 - (now - _watchFirst)));
+        _debTimer = setTimeout(function () {
+            _debTimer = null;
+            _watchFirst = 0;
+            runWatchPass();
+        }, wait);
+    }
 
     function watch() {
-        if (typeof MutationObserver === 'undefined') return;
-        var mo = new MutationObserver(function () {
-            if (_debTimer) clearTimeout(_debTimer);
-            _debTimer = setTimeout(function () {
-                _debTimer = null;
-                domPass(OPT);
-            }, 250);
+        if (typeof MutationObserver === 'undefined' || _watchObserver) return;
+        _watchObserver = new MutationObserver(function (records) {
+            if (_watchBusy) return;
+            for (var i = 0; i < records.length; i++) {
+                var target = records[i].target;
+                if (target && target.nodeType === 1 && target.closest &&
+                    target.closest('#tb-panel,#tb-overlay')) continue;
+                scheduleWatchPass();
+                return;
+            }
         });
-        mo.observe(document.documentElement, { childList: true, subtree: true });
+        _watchObserver.observe(document.documentElement, { childList: true, subtree: true });
     }
 
     // ======================================================================

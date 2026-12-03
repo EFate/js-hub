@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub 加速 & 增强助手
 // @namespace    js-hub/github-accelerate
-// @version      1.5.11
+// @version      1.5.12
 // @description  GitHub 镜像加速下载 + Release 增强显示：多源节点发现（双聚合接口 + 内置公益镜像池兜底 + 自建节点，统一管理测速）、直链交付（只管发射，兼容 Gopeed）；并对 Release 文件分组排序、显示下载量、精确时间、折叠日志。
 // @author       EFate
 // @copyright    2026 EFate
@@ -37,12 +37,13 @@
  *   L3  NETWORK     gmRequest · 节点多源降级 · 并发测速
  *   L4  STATE       Settings(三组偏好) + NodeStore（变更即广播）
  *   L5  CAPABILITY  Downloader 直链交付 · Injector 规则表驱动 · Enhancer 增强显示
- *   L6  VIEW        Entry(页头) · Panel(节点/注入/增强/设置) · DlModal · Toast
- *   L7  BOOTSTRAP   装配 · Watcher(SPA 统一重扫：单 MutationObserver + turbo/pjax/soft-nav 三通道事件) · 菜单
+ *   L6  VIEW        Entry(快捷入口) · Panel(节点/注入/增强/设置) · DlModal · Toast
+ *   L7  BOOTSTRAP   装配 · Watcher(SPA 分级重扫：单 MutationObserver + turbo/pjax/soft-nav 三通道事件) · 菜单
  *
  *   依赖自上而下单向；SPA 重扫统一由 L7 Watcher 驱动 Injector/Enhancer，
  *   各能力模块只暴露幂等的 run/scan，不再自建监听器。
- *   性能红线：观察回调禁止 HTML 序列化（HIT_SEL 子树查询代替），
+ *   性能红线：观察回调禁止 HTML 序列化；按下载/增强信号分级重扫，
+ *   内部扫描期间忽略自触发变更，属性只观察 details[open]。
  *   节点仅在缓存过期时拉取，无常驻轮询。
  */
 
@@ -57,7 +58,7 @@
      * ==================================================================== */
 
     const NS = 'ghBoost';
-    const VERSION = '1.5.11';
+    const VERSION = '1.5.12';
     const VERSION_LABEL = 'v' + VERSION;
     const AUTHOR = 'EFate';
     const TAG = '[' + NS + ']';
@@ -1626,7 +1627,7 @@
     };
 
     /* ======================================================================
-     * L6 · VIEW —— 样式表 / 页头入口 / 面板 / 下载弹窗 / Toast
+     * L6 · VIEW —— 样式表 / 快捷入口 / 面板 / 下载弹窗 / Toast
      * ==================================================================== */
 
     const CSS = `
@@ -1655,18 +1656,21 @@ html[data-color-mode="light"]{
 }
 .ghb-scope svg{width:1em;height:1em;fill:currentColor;flex:none;vertical-align:-.125em;}
 
-/* ---------- 入口：注入 GitHub 头部，不做悬浮球 ---------- */
+/* ---------- 入口：body 级固定快捷入口，不向 React 页头插入节点 ---------- */
 #ghb-launcher{
+  position:fixed; right:18px; bottom:18px; z-index:2147483000;
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
-  height:32px; padding:0 10px; margin:0 8px;
-  border:1px solid var(--ghb-bd); border-radius:8px;
+  height:36px; min-width:36px; padding:0 12px; margin:0;
+  border:1px solid var(--ghb-bd); border-radius:999px;
   background:var(--ghb-bg-2); color:var(--ghb-fg); cursor:pointer;
+  box-shadow:0 8px 24px rgba(0,0,0,.24); pointer-events:auto;
   font-family:inherit; font-size:12px; line-height:1;
-  transition:background .15s, border-color .15s, color .15s;
+  transition:background .15s, border-color .15s, color .15s, transform .15s;
 }
-#ghb-launcher:hover{background:var(--ghb-bg-3); border-color:var(--ghb-fg-3);}
+#ghb-launcher:hover{background:var(--ghb-bg-3); border-color:var(--ghb-fg-3); transform:translateY(-1px);}
 #ghb-launcher .ghb-lau-mark{width:18px;height:18px;display:flex;align-items:center;justify-content:center;flex:none;}
 #ghb-launcher .ghb-lau-mark svg{width:18px;height:18px;}
+@media (max-width:520px){#ghb-launcher{right:12px;bottom:12px;height:40px;padding:0 11px;}}
 
 /* ---------- 遮罩 ---------- */
 #ghb-overlay{
@@ -2029,10 +2033,12 @@ html[data-color-mode="light"]{
             launcher.type = 'button';
             launcher.title = '打开 GitHub 加速助手';
             launcher.setAttribute('aria-label', '打开 GitHub 加速助手');
+            launcher.setAttribute('aria-controls', 'ghb-panel');
+            launcher.setAttribute('aria-expanded', 'false');
             launcher.innerHTML =
                 '<span class="ghb-lau-mark">' + Icons.mark + '</span><span>加速</span>';
-            const headerHost = document.querySelector('.AppHeader-globalBar-end, .HeaderMenu, header');
-            (headerHost || document.body).appendChild(launcher);
+            // GitHub 页头可能由 React/Turbo 接管；固定入口挂到 body，避免插队、错位和宿主重渲染吞掉点击。
+            document.body.appendChild(launcher);
 
             const overlay = document.createElement('div');
             overlay.id = 'ghb-overlay';
@@ -2087,11 +2093,20 @@ html[data-color-mode="light"]{
             overlay.addEventListener('click', () => this.Panel.toggle());
         },
 
-        restoreLauncherPos() {
+        /** body 被 Turbo 整体替换后，重新挂回入口和浮层，事件监听仍绑定在原节点上。 */
+        ensureMounted() {
+            if (!document.body || !this.el.launcher) return;
+            [this.el.launcher, this.el.overlay, this.el.panel, this.el.dl].forEach((node) => {
+                if (node && node.parentNode !== document.body) document.body.appendChild(node);
+            });
             this.applyLauncherVisible();
         },
 
-        /** 页头入口显示状态的唯一写入口：设置项、DOM、面板勾选框三者同步 */
+        restoreLauncherPos() {
+            this.ensureMounted();
+        },
+
+        /** 快捷入口显示状态的唯一写入口：设置项、DOM、面板勾选框三者同步 */
         setLauncherVisible(on) {
             Settings.set({ showLauncher: !!on });
             this.applyLauncherVisible();
@@ -2289,6 +2304,7 @@ html[data-color-mode="light"]{
                 View.el.panel.classList.toggle('ghb-open', this.open);
                 View.el.overlay.classList.toggle('ghb-open', this.open);
                 View.el.panel.setAttribute('aria-hidden', this.open ? 'false' : 'true');
+                if (View.el.launcher) View.el.launcher.setAttribute('aria-expanded', this.open ? 'true' : 'false');
                 if (this.open) {
                     this._lastFocus = document.activeElement;
                     this.refresh();
@@ -2578,8 +2594,8 @@ html[data-color-mode="light"]{
 
                 page.innerHTML =
                     this.switchRow('ghb-s-autorefresh', '启动时刷新节点', '打开页面时若缓存过期则自动拉取最新节点', s.refreshOnStart) +
-                    this.switchRow('ghb-s-launcher', '显示页头入口', '关闭后可用油猴菜单「打开加速面板」呼出', s.showLauncher) +
-                    this.switchRow('ghb-s-pagebtn', '显示页面内镜像按钮', '关闭后 GitHub 页面不出现注入的加速按钮，可用面板或页头入口手动打开弹窗', s.showPageButtons) +
+                    this.switchRow('ghb-s-launcher', '显示快捷入口', '固定右下角；关闭后可用油猴菜单「打开加速面板」呼出', s.showLauncher) +
+                    this.switchRow('ghb-s-pagebtn', '显示页面内镜像按钮', '关闭后 GitHub 页面不出现注入的加速按钮，可用面板或右下角快捷入口手动打开弹窗', s.showPageButtons) +
                     this.switchRow('ghb-s-auto', '全自动下载', '开启：自动选最快镜像直发（无感，失败自动换下一个）；关闭：每次下载先弹窗手选镜像', s.autoDownload) +
                     '<div class="ghb-setting">' +
                     '  <span class="ghb-label"><span class="ghb-lt">恢复默认设置</span>' +
@@ -2608,7 +2624,7 @@ html[data-color-mode="light"]{
     
                 page.querySelector('#ghb-s-launcher').addEventListener('change', (e) => {
                     View.setLauncherVisible(e.target.checked);
-                    View.Toast.info('页头入口已' + (e.target.checked ? '显示' : '隐藏'));
+                    View.Toast.info('快捷入口已' + (e.target.checked ? '显示' : '隐藏'));
                 });
                 page.querySelector('#ghb-s-reset').addEventListener('click', () => {
                     resetAll();
@@ -2756,109 +2772,153 @@ html[data-color-mode="light"]{
      * ==================================================================== */
 
     /** 统一偏好开关：面板与油猴菜单共用同一条路径，杜绝两处逻辑漂移 */
-    function togglePref(group, key, label, scanner) {
+    function togglePref(group, key, label) {
         const s = Settings.get();
         const next = !s[group][key];
         s[group][key] = next;
         Store.write(K.settings, s);
         View.Toast.info('「' + label + '」已' + (next ? '启用' : '禁用') + '，页面即时生效');
-        scanner.scan();
+        // 通过统一 Watcher 执行，让排序产生的 DOM 变更进入自触发忽略窗口。
+        Watcher.schedule(0, SCAN_ALL, true);
         refreshMenu();
     }
 
-    /* ---- Watcher：SPA 统一重扫（全脚本唯一的 DOM/路由监听者） ----
-     * 轻量保证（v1.5.0 性能重构）：
-     *   ① 命中判断只用一次 querySelector 子树查询（浏览器 C++ 侧执行），
-     *      绝不序列化 outerHTML——旧版在观察回调里对每个新增节点做 HTML
-     *      序列化，GitHub 加载期数千节点的大子树序列化把主线程塞满，
-     *      是页面卡顿、加载转圈的根因；
-     *   ② 无兜底轮询：初始扫描 + 路由变化 + turbo/pjax 事件 + 突变驱动
-     *      已全覆盖，轮询属纯冗余开销；
-     *   ③ 模块间 try/catch 隔离，单个模块异常不拖垮其余。 */
+    /* ---- Watcher：SPA 分级重扫（全脚本唯一的 DOM/路由监听者） ----
+     * 性能约束：
+     *   ① 新增节点只按下载/增强两类窄信号分流，避免无关 React 变更触发全量扫描；
+     *   ② 只观察 details[open] 属性，不再对 href/hidden/data-target 做全树属性监听；
+     *   ③ 扫描期间忽略脚本自身排序/注入产生的 MutationRecord；连续变更最多延后 900ms；
+     *   ④ Release 短延迟补扫每轮只保留一个，避免每次扫描再派生一次扫描。 */
     const RELEASE_PATH_RE = /^\/[^/]+\/[^/]+\/releases/;
     const isReleasePage = () => RELEASE_PATH_RE.test(location.pathname);
-    const HIT_SEL = [
+    const INJECT_HIT_SEL = [
         'a[href*="codeload"]', 'a[href*="/releases/download"]', 'a[href*="/archive/"]',
-        'a[href*="/zipball/"]', 'a[href*="/tarball/"]',
-        'a[href*="/expanded_assets"]', 'a[href*="/releases/tag/"]', '#raw-url',
+        'a[href*="/zipball/"]', 'a[href*="/tarball/"]', '#raw-url',
         'a[href*="/raw/"]', 'a[download]', 'a[href$=".patch"]', 'a[href$=".diff"]',
-        'a[href*="/info/lfs/"]', 'relative-time', '.markdown-body',
-        'include-fragment', 'turbo-frame', 'details', '[data-test-selector="release-card"]'
+        'a[href*="/info/lfs/"]'
     ].join(',');
+    const ENHANCE_HIT_SEL = [
+        'relative-time', '.markdown-body', 'include-fragment', 'turbo-frame',
+        'details', '[data-test-selector="release-card"]'
+    ].join(',');
+    const SCAN_INJECT = 1;
+    const SCAN_ENHANCE = 2;
+    const SCAN_ALL = SCAN_INJECT | SCAN_ENHANCE;
+    const OWN_UI_SEL = '#ghb-launcher,#ghb-overlay,#ghb-panel,#ghb-dl,#ghb-toasts';
+
+    const isOwnUi = (node) => {
+        if (!node || node.nodeType !== 1) return false;
+        if (node.matches && node.matches(OWN_UI_SEL)) return true;
+        return !!(node.closest && node.closest(OWN_UI_SEL));
+    };
+    const containsHit = (node, selector) => {
+        try { return !!(node.matches(selector) || node.querySelector(selector)); } catch { return false; }
+    };
 
     const Watcher = {
         _timer: null,
         _settleTimer: null,
+        _routeTimer: null,
+        _mask: 0,
+        _settle: false,
+        _firstAt: 0,
+        _scanning: false,
 
-        scan() {
-            try { Injector.run(); } catch (e) { Log.warn('Injector 异常', e); }
-            try { Enhancer.scan(); } catch (e) { Log.warn('Enhancer 异常', e); }
+        scan(mask) {
+            this._scanning = true;
+            try {
+                View.ensureMounted();
+                if ((mask || SCAN_ALL) & SCAN_INJECT) {
+                    try { Injector.run(); } catch (e) { Log.warn('Injector 异常', e); }
+                }
+                if ((mask || SCAN_ALL) & SCAN_ENHANCE) {
+                    try { Enhancer.scan(); } catch (e) { Log.warn('Enhancer 异常', e); }
+                }
+            } finally {
+                // MutationObserver 的微任务回调会先于 0ms 定时器执行，因此能完整吞掉本轮内部写入。
+                setTimeout(() => { this._scanning = false; }, 0);
+            }
         },
 
-        schedule(ms) {
+        schedule(ms, mask, settle) {
+            this._mask |= (mask || SCAN_ALL);
+            this._settle = this._settle || !!settle;
+            const now = Date.now();
+            if (!this._timer) this._firstAt = now;
             clearTimeout(this._timer);
+            const maxWait = Math.max(0, 900 - (now - this._firstAt));
+            const delay = Math.min(Math.max(0, ms || 0), maxWait);
             this._timer = setTimeout(() => {
                 this._timer = null;
-                this.scan();
-                // Release 资产由 include-fragment 懒加载，命中后补一轮短延迟扫描，
-                // 覆盖“先出现空壳、下一帧才替换成资产列表”的渲染时序。
-                if (isReleasePage()) {
+                const pending = this._mask || SCAN_ALL;
+                const shouldSettle = this._settle;
+                this._mask = 0;
+                this._settle = false;
+                this._firstAt = 0;
+                this.scan(pending);
+                // Release 资产常经历“先空壳、后替换”的两帧；每轮只补扫一次。
+                if (shouldSettle && isReleasePage()) {
                     clearTimeout(this._settleTimer);
-                    this._settleTimer = setTimeout(() => this.scan(), 280);
+                    this._settleTimer = setTimeout(() => this.scan(SCAN_ALL), 280);
                 }
-            }, ms || 0);
+            }, delay);
         },
 
         routeChanged() {
-            this.schedule(0);
-            setTimeout(() => this.schedule(80), 420);
+            View.ensureMounted();
+            this.schedule(0, SCAN_ALL, true);
+            clearTimeout(this._routeTimer);
+            this._routeTimer = setTimeout(() => this.schedule(80, SCAN_ALL, true), 420);
         },
 
         start() {
-            this.schedule(120);
+            this.schedule(120, SCAN_ALL, true);
             let lastHref = location.href;
             const mo = new MutationObserver((records) => {
+                if (this._scanning) return;
                 if (location.href !== lastHref) {
                     lastHref = location.href;
                     this.routeChanged();
                     return;
                 }
+                let mask = 0;
                 for (const m of records) {
+                    if (isOwnUi(m.target)) continue;
                     if (m.type === 'attributes') {
-                        if (m.target && m.target.matches && m.target.matches(HIT_SEL)) {
-                            this.schedule(INJECT_DEBOUNCE);
-                            return;
-                        }
+                        if (m.target && m.target.matches && m.target.matches('details')) mask |= SCAN_ALL;
                         continue;
                     }
                     for (const n of m.addedNodes) {
-                        if (n.nodeType !== 1) continue;
-                        if ((n.matches && n.matches(HIT_SEL)) || n.querySelector(HIT_SEL)) {
-                            this.schedule(INJECT_DEBOUNCE);
-                            return;
+                        if (n.nodeType !== 1 || isOwnUi(n)) continue;
+                        if (n === document.body || n.tagName === 'BODY') {
+                            mask |= SCAN_ALL;
+                        } else {
+                            if (containsHit(n, INJECT_HIT_SEL)) mask |= SCAN_INJECT;
+                            if (containsHit(n, ENHANCE_HIT_SEL)) mask |= SCAN_ENHANCE;
                         }
+                        if (mask === SCAN_ALL) break;
                     }
+                    if (mask === SCAN_ALL) break;
                 }
+                // Release 页的下载行与增强排序共用一套资产列表；只要命中任一类信号就整页重扫。
+                if (mask && isReleasePage()) mask = SCAN_ALL;
+                if (mask) this.schedule(INJECT_DEBOUNCE, mask, true);
             });
-            // 观察 documentElement 而不是 body：Turbo 局部替换 body 时观察器不会失联。
+            // 只监听结构变化与 details 展开；宿主高频改 href/hidden/data-target 时不再唤醒扫描。
             mo.observe(document.documentElement, {
                 childList: true,
                 subtree: true,
                 attributes: true,
-                attributeFilter: ['href', 'open', 'hidden', 'data-target']
+                attributeFilter: ['open']
             });
-            // 路由事件覆盖 Turbo / pjax / React soft-nav；details 展开与 fragment 替换单独补扫。
             document.addEventListener('turbo:load', () => this.routeChanged());
             document.addEventListener('pjax:end', () => this.routeChanged());
             document.addEventListener('soft-nav:end', () => this.routeChanged());
             document.addEventListener('soft-nav:react-done', () => this.routeChanged());
-            document.addEventListener('turbo:frame-load', () => this.schedule(40));
-            document.addEventListener('include-fragment-replace', () => this.schedule(40));
+            document.addEventListener('turbo:frame-load', () => this.schedule(40, SCAN_ALL, true));
+            document.addEventListener('include-fragment-replace', () => this.schedule(40, SCAN_ALL, true));
             document.addEventListener('toggle', (e) => {
-                if (e.target && e.target.matches && e.target.matches('details')) this.schedule(40);
-            }, true);
-            document.addEventListener('load', () => {
-                if (isReleasePage()) this.schedule(80);
+                if (e.target && e.target.matches && e.target.matches('details')) this.schedule(40, SCAN_ALL, true);
             }, true);
         }
     };
@@ -2876,9 +2936,9 @@ html[data-color-mode="light"]{
             ['🚀 打开加速面板', () => { if (!View.Panel.open) View.Panel.toggle(); }],
             ['🔄 刷新镜像节点', () => loadNodes('菜单').then((ok) =>
                 ok ? View.Toast.ok('已刷新 ' + NodeStore.nodes.length + ' 个节点') : View.Toast.err('刷新失败'))],
-            ['👁 页头入口' + onOff(st.showLauncher), () => {
+            ['👁 快捷入口' + onOff(st.showLauncher), () => {
                 View.setLauncherVisible(!Settings.get().showLauncher);
-                View.Toast.info('页头入口已' + (Settings.get().showLauncher ? '显示' : '隐藏'));
+                View.Toast.info('快捷入口已' + (Settings.get().showLauncher ? '显示' : '隐藏'));
                 refreshMenu();
             }],
             ['⚡ 全自动下载' + onOff(st.autoDownload), () => {
@@ -2886,10 +2946,10 @@ html[data-color-mode="light"]{
                 View.Toast.info('全自动下载已' + (Settings.get().autoDownload ? '开启' : '关闭'));
                 refreshMenu();
             }],
-            ['✨ 分组排序' + onOff(eh.groupSort), () => togglePref('enhance', 'groupSort', '文件分组排序', Enhancer)],
-            ['✨ 显示下载量' + onOff(eh.downloadCount), () => togglePref('enhance', 'downloadCount', '显示下载量', Enhancer)],
-            ['✨ 精确时间' + onOff(eh.replaceTime), () => togglePref('enhance', 'replaceTime', '相对时间替换', Enhancer)],
-            ['✨ 日志折叠' + onOff(eh.collapsibleNotes), () => togglePref('enhance', 'collapsibleNotes', '更新日志折叠', Enhancer)],
+            ['✨ 分组排序' + onOff(eh.groupSort), () => togglePref('enhance', 'groupSort', '文件分组排序')],
+            ['✨ 显示下载量' + onOff(eh.downloadCount), () => togglePref('enhance', 'downloadCount', '显示下载量')],
+            ['✨ 精确时间' + onOff(eh.replaceTime), () => togglePref('enhance', 'replaceTime', '相对时间替换')],
+            ['✨ 日志折叠' + onOff(eh.collapsibleNotes), () => togglePref('enhance', 'collapsibleNotes', '更新日志折叠')],
             ['⚙️ 重置全部设置', () => {
                 resetAll();
                 View.restoreLauncherPos();
@@ -2944,8 +3004,14 @@ html[data-color-mode="light"]{
             loadNodes('启动');
         }
 
-        // 定时只做「缓存过期检查」：过期才拉取，避免无条件重复请求（与「无常驻轮询」的设计声明一致）
-        setInterval(() => { if (NodeStore.isStale()) loadNodes('定时'); }, NODE_TTL);
+        // 单次结束后再排下次，避免常驻 interval 与页面生命周期脱节；隐藏页不刷新节点。
+        const scheduleNodeRefresh = () => {
+            setTimeout(() => {
+                if (!document.hidden && NodeStore.isStale()) loadNodes('定时');
+                scheduleNodeRefresh();
+            }, NODE_TTL);
+        };
+        scheduleNodeRefresh();
     }
 
     try {
