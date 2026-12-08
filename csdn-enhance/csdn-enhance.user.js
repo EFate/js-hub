@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CSDN 阅读增强助手
 // @namespace    js-hub/csdn-enhance
-// @version      1.0.0
-// @description  CSDN 文章净化、专注版式、复制与展开修复、原图 / LaTeX 工具、外链直达和 Markdown 导出。
+// @version      1.0.1
+// @description  CSDN 全站轻量增强：净化、阅读版式、侧栏与工具栏控制、复制/评论/图片/LaTeX 工具、外链直达和 Markdown 导出。
 // @author       EFate
 // @copyright    2026 EFate
 // @license      MIT
@@ -35,12 +35,12 @@
   const META = Object.freeze({
     id: 'csdn-enhance',
     name: 'CSDN 阅读增强助手',
-    version: '1.0.0',
+    version: '1.0.1',
     namespace: 'js-hub/csdn-enhance',
     license: 'MIT',
     repository: 'https://github.com/EFate/js-hub'
   });
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const PREFIX = 'cse';
   const KEYS = Object.freeze({
     settings: `${META.id}.settings.v1`
@@ -54,25 +54,73 @@
     enabled: true,
     cleaner: true,
     focusLayout: true,
+    compactToolbar: false,
+    keepSidebar: true,
     autoExpand: true,
+    expandComments: true,
     copyTools: true,
+    commentCopy: true,
     mediaTools: true,
+    loginGuard: true,
+    searchWatermark: true,
     redirectLinks: true,
     exportMarkdown: true
   });
   const FEATURE_LABELS = Object.freeze({
     cleaner: ['界面净化', '隐藏广告、登录提示和无关推荐'],
     focusLayout: ['专注版式', '收窄噪声并稳定正文阅读宽度'],
+    compactToolbar: ['精简工具栏', '关闭不受欢迎的顶部促销与创作入口'],
+    keepSidebar: ['保留阅读侧栏', '保留作者、目录等阅读相关侧栏'],
     autoExpand: ['自动展开', '展开全文与折叠代码块，尊重手动收起'],
+    expandComments: ['展开评论', '自动展开评论与回复，保留评论内容'],
     copyTools: ['复制恢复', '恢复正文划选与代码复制按钮'],
+    commentCopy: ['复制评论', '为每条评论添加轻量复制按钮'],
     mediaTools: ['原图 / LaTeX', '预览原图并复制公式源文本'],
+    loginGuard: ['登录守卫', '阻止非主动的登录页跳转并保留手动登录'],
+    searchWatermark: ['搜索水印', '清理 C 知道搜索页遮罩'],
     redirectLinks: ['外链直达', '跳过 link.csdn.net 中转页'],
     exportMarkdown: ['Markdown 导出', '把当前文章转换为本地 .md 文件']
+  });
+  const CLEANER_GROUPS = Object.freeze({
+    common: [
+      '.toolbar-advert', '.toolbar-adver-btn', '.toolbar-creative-mp',
+      '#csdn-toolbar .icon-fire', '#marketingBox', '.simple-ad-slot', '.simple-ad-slot-right',
+      '#dmp_ad_58', '#footerRightAds', '#recommendNps', '.csdn-side-toolbar',
+      '.toolbar-btn-vip', '.member.slide-box', '.kp_bos_swiper',
+      '.csdn-shop-window-common', '#csdn-shop-window', '#csdn-shop-window-top',
+      '.csdn-new-user-gift-bubble', '.toolbar-notice-bubble', '.msg-bubble',
+      '.passport-login-container', '.passport-login-mark', '.passport-login-tip-container',
+      '.login-mark', '#passportbox', '.hide-article-box', '.hide-article-pos',
+      '.blog-footer-bottom', '.bottom-pub-footer', '.article-copyright'
+    ],
+    article: [
+      '.aside-box-footer', '#asideHotArticle', '#asideNewComments', '#asideNewNps',
+      '#asideSearchArticle', '#blogColumnPayAdvert', '#recommendNps', '#asideWriteGuide',
+      '.sidetool-writeguide-box', '.recommend-box', '.recommend-item-box',
+      '.run-box', '.runner-box', '.course-card', '.simple-blue-card', '.ai-abstract-box',
+      '.blog_tip_box', '.mediav_ad', '.recommend-ad-box', '.postTime',
+      '.reward-user-box', '.shareSuggest', '.template-box', '.triplet-prompt',
+      '.recommend-tit-mod', '.tool-active-list', '#treeSkill', '.swiper-slide-box-remuneration'
+    ],
+    sidebar: [
+      '#addAdBox', '.recommend-top-adbox', '.indexSuperise', '#recommendAdBox',
+      '.programmer1Box', '.programmer2Box', '.programmer3Box', '.programmer4Box',
+      '.blog-expert-recommend-box', '.recommend-recommend-box', '.meau-gotop-box',
+      '.to-reward', '.sidecolumn-deepseek', '.gitcode-qc-right-box', '#blogAiChat',
+      '.sidetool-writeguide-box'
+    ],
+    modal: [
+      '#csdn-redpack', '.csdn-redpack-lottery-btn-box', '.csdn-highschool-window',
+      '.leftPop', '.totast-box', '.fouce_close_btn', '.toolbar-btns .msg-bubble'
+    ],
+    comment: ['.comment-sofa-flag']
   });
   const SCAN_TRIGGER_SELECTOR = [
     '#articleContentId', 'h1.title-article', '#article_content', '#content_views',
     'pre.set-code-hide', '.hljs-button', 'img.mathcode', 'img[src*="latex"]',
-    '.imgViewDom', '.img-preview-opt-box', '.toc', '.article-copyright'
+    '.imgViewDom', '.img-preview-opt-box', '.toc', '.article-copyright',
+    '.comment-box', '.comment-list-box', '.new-opt-box', '.hljs-button',
+    '.passport-login-container', '.login-mark', '.cknow-mask', '.mask-cover'
   ].join(',');
 
   /** @type {HTMLElement | null} */
@@ -107,20 +155,14 @@
   };
 
   const SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5h8l3 3v3M9 7.5v17h14v-9"/><path d="M12 12h6M12 16h7M12 20h5"/><path d="M18.5 14.5l2.5 2.5-2.5 2.5M21 17h5"/></g></svg>`;
+  const iconBook = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 11h8"/></svg>';
+  const iconGlobe = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
+  const iconGear = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21h-4v-.09A1.7 1.7 0 0 0 9 19.37a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.63 15H4.54v-4h.09A1.7 1.7 0 0 0 6.63 10a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 11 5.63V5.55h4v.09A1.7 1.7 0 0 0 12 7.63a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 16.37 10h.09v4h-.09a1.7 1.7 0 0 0-1.55 1Z"/></svg>';
 
-  const PURIFIER_CSS = String.raw`
-    :where(
-      .toolbar-advert, .toolbar-adver-btn, .toolbar-creative-mp, #csdn-toolbar .icon-fire, #marketingBox,
-      .simple-ad-slot, .simple-ad-slot-right, #dmp_ad_58, #footerRightAds, #recommendNps,
-      .csdn-side-toolbar, .toolbar-btn-vip, .member.slide-box, .kp_bos_swiper,
-      .csdn-shop-window-common, #csdn-shop-window, #csdn-shop-window-top,
-      #asideWriteGuide, .blog_container_aside, #rightAside, .sidetool-writeguide-box,
-      .recommend-box.insert-baidu-box, .run-box, .course-card, .ai-abstract-box,
-      .passport-login-container, .passport-login-mark, .passport-login-tip-container,
-      .login-mark, .passportbox, .hide-article-box, .hide-article-pos,
-      .blog-footer-bottom, .article-copyright, .swiper-slide-box-remuneration
-    ) { display: none !important; }
-  `;
+  const PURIFIER_BASE_SELECTORS = [...CLEANER_GROUPS.common, ...CLEANER_GROUPS.article, ...CLEANER_GROUPS.modal, ...CLEANER_GROUPS.comment];
+  const RESOURCE_PURIFIER_SELECTORS = [...CLEANER_GROUPS.common, ...CLEANER_GROUPS.sidebar, ...CLEANER_GROUPS.modal];
+  const PURIFIER_CSS = `.${PREFIX}-purified { color: inherit; }\n:where(${PURIFIER_BASE_SELECTORS.join(',')}) { display: none !important; }`;
+  const RESOURCE_PURIFIER_CSS = `:where(${RESOURCE_PURIFIER_SELECTORS.join(',')}) { display: none !important; }`;
   const EARLY_SAFE_CSS = String.raw`
     .passport-login-container, .passport-login-mark, .passport-login-tip-container,
     .login-mark, .passportbox, .hide-article-box, .hide-article-pos,
@@ -131,12 +173,33 @@
     :is(main, #mainBox) { margin-left: auto !important; margin-right: auto !important; }
     :is(#article_content, #content_views) { max-width: 920px !important; margin-left: auto !important; margin-right: auto !important; }
     :is(#article_content, #content_views) :is(img, video, table, pre, .table-box) { max-width: 100% !important; }
-    :is(#content_views, #content_views pre, #content_views pre code, #content_views article) {
-      user-select: text !important; -webkit-user-select: text !important;
-    }
+  `;
+  const EXPAND_CSS = String.raw`
     pre.set-code-hide, .article_content, .user-article.user-article-hide { height: auto !important; overflow: visible !important; }
     pre.set-code-hide .hide-preCode-box { display: none !important; }
     pre { max-height: none !important; }
+    .comment-list-box { max-height: none !important; }
+  `;
+  const COPY_CSS = String.raw`
+    :is(#content_views, #content_views pre, #content_views pre code, #content_views article) {
+      user-select: text !important; -webkit-user-select: text !important;
+    }
+    .article-copyright { display: none !important; }
+  `;
+  const LOGIN_CSS = String.raw`
+    .login-mark, .login-box, .passport-login-container { display: none !important; }
+  `;
+  const SEARCH_CSS = String.raw`
+    :is(.cknow-mask, .mask-cover, .mask-cover-img, [class*="maskCover"]) { display: none !important; }
+  `;
+  const SIDEBAR_CSS = String.raw`
+    :is(.blog_container_aside, #rightAside, .recommend-right, .recommend-right_aside) { display: block !important; }
+    :is(#mainBox, .container > main) { min-width: 0 !important; }
+  `;
+  const TOOLBAR_CSS = String.raw`
+    :is(.toolbar-btn-vip, .toolbar-btn-mp, .toolbar-btn-collect, .toolbar-btn-write,
+        .toolbar-subMenu-box, .toolbar-menus > li[title*="课程"], .toolbar-menus > li[title*="插件"],
+        .toolbar-menus > li[title*="认证"], .sidetool-writeguide-box) { display: none !important; }
   `;
   const HOST_CSS = String.raw`
     #${PREFIX}-export-button {
@@ -154,6 +217,15 @@
       background: #f3f8ff; color: #0b4f9c; font: 12px/1.5 "Cascadia Code",Consolas,monospace;
       cursor: copy; user-select: text !important;
     }
+    .${PREFIX}-comment-copy {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 24px; padding: 2px 8px; margin-top: 6px;
+      border: 1px solid var(--button-default-borderColor-rest, #506575); border-radius: 6px;
+      background: transparent; color: var(--button-default-fgColor-rest, #a3b1bb);
+      font: 500 11px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif;
+      cursor: pointer;
+    }
+    .${PREFIX}-comment-copy:hover { color: var(--ghb-accent, #5bd68f); border-color: var(--ghb-accent, #5bd68f); }
     @media (prefers-reduced-motion: reduce) { .${PREFIX}-formula-copy { transition: none; } }
   `;
   const UI_CSS = String.raw`
@@ -246,6 +318,14 @@
     .${PREFIX}-toast.${PREFIX}-show { opacity:1; transform:none; }
     .${PREFIX}-scope :where(button,input,textarea,select,a,[tabindex]):focus-visible { outline:2px solid var(--ghb-focus); outline-offset:2px; }
     @media (prefers-reduced-motion: reduce) { .${PREFIX}-scope *, .${PREFIX}-scope *::before, .${PREFIX}-scope *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+    .${PREFIX}-nav-card { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-2); cursor:pointer; text-align:left; width:100%; color:var(--ghb-fg); }
+    .${PREFIX}-nav-card:hover { border-color:var(--ghb-accent); }
+    .${PREFIX}-nav-card + .${PREFIX}-nav-card { margin-top:8px; }
+    .${PREFIX}-nav-icon { width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius:8px; background:var(--ghb-bg-3); color:var(--ghb-accent); flex:none; }
+    .${PREFIX}-nav-title { font-weight:650; }
+    .${PREFIX}-nav-desc { color:var(--ghb-fg-2); font-size:12px; }
+    .${PREFIX}-empty { padding:28px 16px; text-align:center; color:var(--ghb-fg-2); font-size:12px; }
+    .${PREFIX}-page-tag { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; background:var(--ghb-accent-soft); color:var(--ghb-accent); font-size:11px; font-weight:600; }
     @media (max-width:520px) { .${PREFIX}-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .${PREFIX}-setting { align-items:flex-start; } .${PREFIX}-scope button { min-height:44px; } }
   `;
 
@@ -261,17 +341,20 @@
 
   function boot() {
     if (!state.settings.cleaner) earlyStyle?.remove();
+    if (state.settings.loginGuard) installLoginGuard();
     if (isLinkPage()) {
       tryLinkRedirect();
       return;
     }
-    if (!isArticlePage() || !state.settings.enabled) return;
-    startPage();
+    if (!state.settings.enabled) return;
+    if (isArticlePage() || isSearchPage() || isResourcePage()) startPage();
   }
 
   function getRoute() {
     if (isArticlePage()) return 'article';
     if (isLinkPage()) return 'link';
+    if (isSearchPage()) return 'search';
+    if (isResourcePage()) return 'resource';
     return 'other';
   }
 
@@ -281,6 +364,14 @@
 
   function isLinkPage() {
     return location.hostname === 'link.csdn.net';
+  }
+
+  function isSearchPage() {
+    return location.hostname === 'so.csdn.net' || location.pathname.startsWith('/so/');
+  }
+
+  function isResourcePage() {
+    return location.hostname === 'download.csdn.net' || location.hostname === 'wenku.csdn.net';
   }
 
   function normalizeUrl(value, base = location.href) {
@@ -364,24 +455,30 @@
   }
 
   function startPage() {
-    state.runtime.route = 'article';
+    state.runtime.route = getRoute();
     installStyle(`${PREFIX}-runtime-style`, buildRuntimeCss());
     runtimeStyle = document.getElementById(`${PREFIX}-runtime-style`);
     ensureCleaner();
-    ensureCopyTools();
-    ensureMediaTools();
-    ensureExportButton();
-    ensureExpand();
+    if (isArticlePage()) {
+      ensureCopyTools();
+      ensureCommentCopy();
+      ensureMediaTools();
+      ensureExportButton();
+      ensureExpand();
+      ensureComments();
+      if (state.settings.loginGuard) installPageLoginGuard();
+    }
+    if (isSearchPage() && state.settings.searchWatermark) removeSearchMasks();
     startWatcher();
     state.runtime.status = 'ready';
   }
 
   function ensureCleaner() {
     if (!state.settings.cleaner) { state.runtime.cleaned = 0; return; }
-    state.runtime.cleaned = countSelectors([
-      '.toolbar-advert', '.toolbar-creative-mp', '.simple-ad-slot', '.simple-ad-slot-right',
-      '.passport-login-container', '.login-mark', '.article-copyright', '.csdn-side-toolbar'
-    ]);
+    const groups = [CLEANER_GROUPS.common];
+    if (isArticlePage()) groups.push(CLEANER_GROUPS.article, CLEANER_GROUPS.modal, CLEANER_GROUPS.comment);
+    if (isResourcePage()) groups.push(CLEANER_GROUPS.sidebar, CLEANER_GROUPS.modal);
+    state.runtime.cleaned = countSelectors(groups.flat());
   }
 
   function countSelectors(selectors) {
@@ -512,10 +609,79 @@
     state.runtime.expanded += expandedNow;
   }
 
+  function ensureComments() {
+    if (!state.settings.expandComments) return;
+    document.querySelectorAll('.comment-list-box').forEach((box) => {
+      box.style.maxHeight = 'none';
+    });
+    document.querySelectorAll('#btnMoreComment, .btn-readmore, .btn-read-reply').forEach((button) => {
+      if (button.dataset.cseExpanded === '1') return;
+      button.dataset.cseExpanded = '1';
+      try { button.click(); } catch { /* host changed */ }
+    });
+  }
+
+  function ensureCommentCopy() {
+    if (!state.settings.commentCopy) return;
+    document.querySelectorAll('.comment-box').forEach((box) => {
+      if (box.dataset.cseCommentCopy === '1') return;
+      box.dataset.cseCommentCopy = '1';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `${PREFIX}-comment-copy`;
+      button.textContent = '复制评论';
+      button.title = '复制这条评论';
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const text = box.querySelector('.new-comment, .comment-content, .comment')?.textContent?.trim() || '';
+        copyText(text).then((ok) => {
+          button.textContent = ok ? '已复制' : '复制失败';
+          setTimeout(() => { button.textContent = '复制评论'; }, 1600);
+        });
+      });
+      box.appendChild(button);
+    });
+  }
+
+  function removeSearchMasks() {
+    document.querySelectorAll('.cknow-mask, .mask-cover, .mask-cover-img, [class*="maskCover"]').forEach((node) => node.remove());
+  }
+
+  function installLoginGuard() {
+    if (window.__cseLoginGuard) return;
+    window.__cseLoginGuard = true;
+    document.addEventListener('click', (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('a[href*="passport.csdn.net"]')) {
+        try { GM_setValue('csdnEnhance.manualLoginAt', Date.now()); } catch { /* storage unavailable */ }
+      }
+    }, true);
+  }
+
+  function installPageLoginGuard() {
+    if (window.__csePageLoginGuard || !window.navigation?.addEventListener) return;
+    window.__csePageLoginGuard = true;
+    window.navigation.addEventListener('navigate', (event) => {
+      if (!state.settings.loginGuard || event.userInitiated) return;
+      const destination = event.destination?.url || '';
+      if (!/^https?:\/\/passport\.csdn\.net\//.test(destination)) return;
+      event.preventDefault();
+      toast('已拦截自动登录跳转；可手动点击登录入口', 'err');
+    });
+  }
+
   function findTitleHost() {
     const title = document.querySelector('#articleContentId, h1.title-article, .article-title-box h1');
     if (!title) return null;
     return title.parentElement || title;
+  }
+
+  function routeLabel(route) {
+    return route === 'article' ? 'CSDN 文章页'
+      : route === 'search' ? 'CSDN 搜索页'
+        : route === 'resource' ? 'CSDN 资源页'
+          : route === 'link' ? 'CSDN 中转页' : '其他 CSDN 页面';
   }
 
   function getTitle() {
@@ -759,12 +925,17 @@
       scanFirstAt = 0;
       scanDirty = false;
       try {
-        if (!isArticlePage()) return;
+        if (!isArticlePage() && !isSearchPage() && !isResourcePage()) return;
         ensureCleaner();
-        ensureCopyTools();
-        ensureMediaTools();
-        ensureExportButton();
-        ensureExpand();
+        if (isArticlePage()) {
+          ensureCopyTools();
+          ensureCommentCopy();
+          ensureMediaTools();
+          ensureExportButton();
+          ensureExpand();
+          ensureComments();
+        }
+        if (isSearchPage() && state.settings.searchWatermark) removeSearchMasks();
       } catch (error) {
         state.runtime.lastError = error.message || '扫描失败';
       } finally {
@@ -778,9 +949,9 @@
     if (next === lastRouteKey) return;
     lastRouteKey = next;
     state.runtime.route = getRoute();
-    if (isArticlePage() && state.settings.enabled) {
+    if ((isArticlePage() || isSearchPage() || isResourcePage()) && state.settings.enabled) {
       titleHost = null;
-      ensureExportButton();
+      if (isArticlePage()) ensureExportButton();
       scheduleScan();
     }
   }
@@ -802,37 +973,39 @@
         </header>
         <nav class="${PREFIX}-tabs" role="tablist" aria-label="CSDN 阅读增强分类">
           <button class="${PREFIX}-tab ${PREFIX}-on" id="${PREFIX}-tab-overview" type="button" role="tab" aria-controls="${PREFIX}-page-overview" aria-selected="true" data-tab="overview" tabindex="0">概览</button>
-          <button class="${PREFIX}-tab" id="${PREFIX}-tab-features" type="button" role="tab" aria-controls="${PREFIX}-page-features" aria-selected="false" data-tab="features" tabindex="-1">功能</button>
-          <button class="${PREFIX}-tab" id="${PREFIX}-tab-about" type="button" role="tab" aria-controls="${PREFIX}-page-about" aria-selected="false" data-tab="about" tabindex="-1">关于</button>
+          <button class="${PREFIX}-tab" id="${PREFIX}-tab-reading" type="button" role="tab" aria-controls="${PREFIX}-page-reading" aria-selected="false" data-tab="reading" tabindex="-1">阅读</button>
+          <button class="${PREFIX}-tab" id="${PREFIX}-tab-site" type="button" role="tab" aria-controls="${PREFIX}-page-site" aria-selected="false" data-tab="site" tabindex="-1">站点</button>
+          <button class="${PREFIX}-tab" id="${PREFIX}-tab-settings" type="button" role="tab" aria-controls="${PREFIX}-page-settings" aria-selected="false" data-tab="settings" tabindex="-1">设置</button>
         </nav>
         <div class="${PREFIX}-body">
           <section class="${PREFIX}-page ${PREFIX}-on" id="${PREFIX}-page-overview" role="tabpanel" aria-labelledby="${PREFIX}-tab-overview" data-page="overview">
             <div class="${PREFIX}-section">
-              <p class="${PREFIX}-setting-desc">当前页面：${state.runtime.route === 'article' ? 'CSDN 文章页' : '其他 CSDN 页面'}。所有功能改动即时生效。</p>
+              <p class="${PREFIX}-setting-desc">当前页面：${routeLabel(state.runtime.route)}。所有功能改动即时生效。</p>
+              <span class="${PREFIX}-page-tag">${state.runtime.route === 'article' ? '阅读模式' : state.runtime.route === 'search' ? '搜索模式' : state.runtime.route === 'resource' ? '资源模式' : '待命'}</span>
               <div class="${PREFIX}-kpis">
                 <div class="${PREFIX}-kpi"><div class="${PREFIX}-kpi-label">净化命中</div><div class="${PREFIX}-kpi-value" data-kpi="cleaned">${state.runtime.cleaned}</div><div class="${PREFIX}-kpi-meta">个干扰块</div></div>
-                <div class="${PREFIX}-kpi"><div class="${PREFIX}-kpi-label">代码展开</div><div class="${PREFIX}-kpi-value" data-kpi="expanded">${state.runtime.expanded}</div><div class="${PREFIX}-kpi-meta">个代码块</div></div>
+                <div class="${PREFIX}-kpi"><div class="${PREFIX}-kpi-label">展开项</div><div class="${PREFIX}-kpi-value" data-kpi="expanded">${state.runtime.expanded}</div><div class="${PREFIX}-kpi-meta">代码 / 评论</div></div>
                 <div class="${PREFIX}-kpi"><div class="${PREFIX}-kpi-label">导出入口</div><div class="${PREFIX}-kpi-value" data-kpi="export">${state.runtime.exportReady ? '就绪' : '未找到'}</div><div class="${PREFIX}-kpi-meta">标题栏按钮</div></div>
                 <div class="${PREFIX}-kpi"><div class="${PREFIX}-kpi-label">运行状态</div><div class="${PREFIX}-kpi-value" data-kpi="status">${state.runtime.status}</div><div class="${PREFIX}-kpi-meta">${state.runtime.lastError || '无异常'}</div></div>
               </div>
             </div>
             <div class="${PREFIX}-section">
-              <div class="${PREFIX}-setting">
-                <div class="${PREFIX}-copy"><div class="${PREFIX}-setting-title">启用脚本</div><div class="${PREFIX}-setting-desc">总开关；关闭后不处理文章页。</div></div>
-                <label class="${PREFIX}-switch" aria-label="启用脚本"><input type="checkbox" data-setting="enabled" ${state.settings.enabled ? 'checked' : ''}><i aria-hidden="true"></i></label>
-              </div>
-              <div class="${PREFIX}-setting">
-                <div class="${PREFIX}-copy"><div class="${PREFIX}-setting-title">导出 Markdown</div><div class="${PREFIX}-setting-desc">立即从正文生成当前文章 Markdown。</div></div>
-                <button class="${PREFIX}-btn ${PREFIX}-primary" type="button" data-action="export">导出</button>
-              </div>
+              <button class="${PREFIX}-nav-card" type="button" data-jump="reading"><span class="${PREFIX}-nav-icon">${iconBook}</span><div><div class="${PREFIX}-nav-title">阅读增强</div><div class="${PREFIX}-nav-desc">净化、版式、展开、复制和媒体工具</div></div></button>
+              <button class="${PREFIX}-nav-card" type="button" data-jump="site"><span class="${PREFIX}-nav-icon">${iconGlobe}</span><div><div class="${PREFIX}-nav-title">站点工具</div><div class="${PREFIX}-nav-desc">登录守卫、外链直达、搜索水印</div></div></button>
+              <button class="${PREFIX}-nav-card" type="button" data-jump="settings"><span class="${PREFIX}-nav-icon">${iconGear}</span><div><div class="${PREFIX}-nav-title">设置与导出</div><div class="${PREFIX}-nav-desc">总开关、目录保留与 Markdown 导出</div></div></button>
             </div>
           </section>
-          <section class="${PREFIX}-page" id="${PREFIX}-page-features" role="tabpanel" aria-labelledby="${PREFIX}-tab-features" data-page="features" hidden>
-            <div class="${PREFIX}-section">${featureRows()}</div>
+          <section class="${PREFIX}-page" id="${PREFIX}-page-reading" role="tabpanel" aria-labelledby="${PREFIX}-tab-reading" data-page="reading" hidden>
+            <div class="${PREFIX}-section">${featureRows(['cleaner', 'focusLayout', 'keepSidebar', 'autoExpand', 'expandComments', 'copyTools', 'commentCopy', 'mediaTools'])}</div>
           </section>
-          <section class="${PREFIX}-page" id="${PREFIX}-page-about" role="tabpanel" aria-labelledby="${PREFIX}-tab-about" data-page="about" hidden>
+          <section class="${PREFIX}-page" id="${PREFIX}-page-site" role="tabpanel" aria-labelledby="${PREFIX}-tab-site" data-page="site" hidden>
+            <div class="${PREFIX}-section">${featureRows(['compactToolbar', 'loginGuard', 'searchWatermark', 'redirectLinks'])}</div>
+          </section>
+          <section class="${PREFIX}-page" id="${PREFIX}-page-settings" role="tabpanel" aria-labelledby="${PREFIX}-tab-settings" data-page="settings" hidden>
             <div class="${PREFIX}-section">
-              <p class="${PREFIX}-setting-desc">版本 v${VERSION} · ${META.license} · <a href="${META.repository}" target="_blank" rel="noreferrer">仓库</a>。入口失效时可用脚本管理器菜单打开此面板。</p>
+              <div class="${PREFIX}-setting"><div class="${PREFIX}-copy"><div class="${PREFIX}-setting-title">启用脚本</div><div class="${PREFIX}-setting-desc">总开关；关闭后停止扫描并移除当前增强。</div></div><label class="${PREFIX}-switch" aria-label="启用脚本"><input type="checkbox" data-setting="enabled" ${state.settings.enabled ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
+              <div class="${PREFIX}-setting"><div class="${PREFIX}-copy"><div class="${PREFIX}-setting-title">导出 Markdown</div><div class="${PREFIX}-setting-desc">立即从正文生成当前文章 Markdown。</div></div><button class="${PREFIX}-btn ${PREFIX}-primary" type="button" data-action="export">导出</button></div>
+              <div class="${PREFIX}-setting"><div class="${PREFIX}-copy"><div class="${PREFIX}-setting-title">版本与许可</div><div class="${PREFIX}-setting-desc">v${VERSION} · ${META.license} · <a href="${META.repository}" target="_blank" rel="noreferrer">仓库</a></div></div><span class="${PREFIX}-page-tag">MIT</span></div>
             </div>
           </section>
         </div>
@@ -848,15 +1021,18 @@
     return uiRoot;
   }
 
-  function featureRows() {
-    return Object.entries(FEATURE_LABELS).map(([key, [label, desc]]) => `
+  function featureRows(keys) {
+    return keys.map((key) => {
+      const [label, desc] = FEATURE_LABELS[key];
+      return `
       <div class="${PREFIX}-setting">
         <div class="${PREFIX}-copy"><div class="${PREFIX}-setting-title">${label}</div><div class="${PREFIX}-setting-desc">${desc}</div></div>
         <label class="${PREFIX}-switch" aria-label="${label}">
           <input type="checkbox" data-setting="${key}" ${state.settings[key] ? 'checked' : ''}>
           <i aria-hidden="true"></i>
         </label>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
 
   function bindPanel() {
@@ -880,6 +1056,12 @@
     root.querySelector('[data-action="export"]').addEventListener('click', () => {
       if (!isArticlePage()) { toast('请在 CSDN 文章页执行导出', 'err'); return; }
       exportMarkdown(document.getElementById(`${PREFIX}-export-button`) || document.createElement('button'));
+    });
+    root.querySelectorAll('[data-jump]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const tab = root.querySelector(`[data-tab="${button.dataset.jump}"]`);
+        if (tab) activateTab(tab);
+      });
     });
     root.querySelector('[data-save]').addEventListener('click', () => {
       const patch = {};
@@ -942,27 +1124,52 @@
       runtimeStyle = null;
       earlyStyle?.remove();
       document.getElementById(`${PREFIX}-export-button`)?.remove();
+      document.querySelectorAll(`.${PREFIX}-comment-copy`).forEach((node) => node.remove());
       state.runtime.status = 'idle';
       observer?.disconnect();
       observer = null;
       return;
     }
-    if (!earlyStyle) installEarlyStyle();
-    if (!state.settings.cleaner) earlyStyle?.remove();
-    if (runtimeStyle) runtimeStyle.textContent = buildRuntimeCss();
+    if (state.settings.cleaner) {
+      if (!earlyStyle) installEarlyStyle();
+      if (earlyStyle?.isConnected === false) {
+        earlyStyle = null;
+        installEarlyStyle();
+      }
+    } else {
+      earlyStyle?.remove();
+      earlyStyle = null;
+    }
+    if (!runtimeStyle?.isConnected) {
+      runtimeStyle = installStyle(`${PREFIX}-runtime-style`, buildRuntimeCss());
+    } else {
+      runtimeStyle.textContent = buildRuntimeCss();
+    }
     ensureCleaner();
-    ensureCopyTools();
-    ensureMediaTools();
-    ensureExportButton();
-    ensureExpand();
+    if (isArticlePage()) {
+      ensureCopyTools();
+      ensureMediaTools();
+      ensureExportButton();
+      ensureExpand();
+      ensureComments();
+      ensureCommentCopy();
+    }
+    if (isSearchPage() && state.settings.searchWatermark) removeSearchMasks();
+    if (!observer) startWatcher();
     scheduleScan();
   }
 
   function buildRuntimeCss() {
     return [
       HOST_CSS,
-      state.settings.cleaner ? PURIFIER_CSS : '',
-      state.settings.focusLayout ? FOCUS_CSS : ''
+      state.settings.cleaner ? (isResourcePage() ? RESOURCE_PURIFIER_CSS : PURIFIER_CSS) : '',
+      state.settings.focusLayout ? FOCUS_CSS : '',
+      state.settings.autoExpand ? EXPAND_CSS : '',
+      state.settings.copyTools ? COPY_CSS : '',
+      state.settings.loginGuard ? LOGIN_CSS : '',
+      state.settings.searchWatermark ? SEARCH_CSS : '',
+      state.settings.keepSidebar && isArticlePage() ? SIDEBAR_CSS : '',
+      state.settings.compactToolbar ? TOOLBAR_CSS : ''
     ].filter(Boolean).join('\n');
   }
 
@@ -1011,6 +1218,10 @@
     toggle('cleaner', '界面净化');
     toggle('copyTools', '复制恢复');
     toggle('exportMarkdown', 'Markdown 导出');
+    toggle('loginGuard', '登录守卫');
+    toggle('searchWatermark', '搜索水印清理');
+    toggle('commentCopy', '复制评论');
+    toggle('keepSidebar', '保留阅读侧栏');
   }
 
   document.addEventListener('visibilitychange', () => {
