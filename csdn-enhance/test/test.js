@@ -61,9 +61,10 @@ global.GM_addStyle = (css) => {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function sourceContract() {
-  assert.ok(/const VERSION = '1\.0\.2';/.test(SOURCE), 'VERSION should be statically parseable');
-  assert.ok(/@version\s+1\.0\.2/.test(SOURCE), 'Meta version should match');
-  assert.ok(/version: '1\.0\.2'/.test(SOURCE), 'runtime META version should match');
+  assert.ok(/const VERSION = '1\.0\.3';/.test(SOURCE), 'VERSION should be statically parseable');
+  assert.ok(/@version\s+1\.0\.3/.test(SOURCE), 'Meta version should match');
+  assert.ok(/version: '1\.0\.3'/.test(SOURCE), 'runtime META version should match');
+  assert.ok(!/EARLY_SAFE_CSS/.test(SOURCE), 'legacy delayed early-safe CSS should be removed');
   assert.ok(/hideLeftBlogAside/.test(SOURCE) && /resourceExpand/.test(SOURCE), 'expanded capability settings should exist');
   assert.ok(/attributeFilter: \['class', 'open', 'aria-hidden'\]/.test(SOURCE), 'attribute observations should be filtered');
   assert.ok(/MAX_WAIT/.test(SOURCE) || /maxWait/.test(SOURCE), 'scanner should have a max wait');
@@ -77,9 +78,10 @@ async function run() {
   values.set('csdn-enhance.settings.v1', {});
   delete require.cache[require.resolve('../csdn-enhance.user.js')];
   require('../csdn-enhance.user.js');
+  assert.ok(document.getElementById('cse-preload-style'), 'startup style should exist synchronously');
   await wait(500);
 
-  assert.ok(document.getElementById('cse-runtime-style'), 'runtime style should mount');
+  assert.ok(document.getElementById('cse-preload-style'), 'startup style should persist');
   assert.ok(document.getElementById('cse-export-button'), 'export button should mount after the title');
   assert.ok(!document.querySelector('#cse-panel'), 'panel should be lazy');
   assert.strictEqual(document.querySelector('#article_content pre').dataset.cseExpanded, undefined, 'pre marker is not required');
