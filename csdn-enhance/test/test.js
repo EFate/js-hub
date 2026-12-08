@@ -61,9 +61,10 @@ global.GM_addStyle = (css) => {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function sourceContract() {
-  assert.ok(/const VERSION = '1\.0\.1';/.test(SOURCE), 'VERSION should be statically parseable');
-  assert.ok(/@version\s+1\.0\.1/.test(SOURCE), 'Meta version should match');
-  assert.ok(/version: '1\.0\.1'/.test(SOURCE), 'runtime META version should match');
+  assert.ok(/const VERSION = '1\.0\.2';/.test(SOURCE), 'VERSION should be statically parseable');
+  assert.ok(/@version\s+1\.0\.2/.test(SOURCE), 'Meta version should match');
+  assert.ok(/version: '1\.0\.2'/.test(SOURCE), 'runtime META version should match');
+  assert.ok(/hideLeftBlogAside/.test(SOURCE) && /resourceExpand/.test(SOURCE), 'expanded capability settings should exist');
   assert.ok(/attributeFilter: \['class', 'open', 'aria-hidden'\]/.test(SOURCE), 'attribute observations should be filtered');
   assert.ok(/MAX_WAIT/.test(SOURCE) || /maxWait/.test(SOURCE), 'scanner should have a max wait');
   assert.ok(/document\.hidden/.test(SOURCE), 'scanner should pause for hidden pages');

@@ -159,11 +159,11 @@
     .passport-login-container, .passport-login-mark, .passport-login-tip-container,
     .login-mark, .passportbox, .hide-article-box, .hide-article-pos,
     .toolbar-advert, .toolbar-creative-mp, .csdn-side-toolbar { display: none !important; }
-  </style><style>html,body{margin:0;min-height:100%;background:#070b0f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif}.preview{position:fixed;left:18px;top:18px;max-width:330px;padding:10px 12px;border:1px solid #263641;border-radius:10px;background:#0b1014;color:#a3b1bb;font-size:12px;line-height:1.6}.preview b{color:#e9eef2}</style></head><body><div class="preview"><b>CSDN 阅读增强助手 v1.0.1</b><br>概览页：页面模式、净化命中、展开项、导出入口与运行状态；支持阅读 / 站点 / 设置四页。</div><section id="cse-panel" role="dialog" aria-modal="true" aria-labelledby="cse-title" class="cse-open">
+  </style><style>html,body{margin:0;min-height:100%;background:#070b0f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif}.preview{position:fixed;left:18px;top:18px;max-width:330px;padding:10px 12px;border:1px solid #263641;border-radius:10px;background:#0b1014;color:#a3b1bb;font-size:12px;line-height:1.6}.preview b{color:#e9eef2}</style></head><body><div class="preview"><b>CSDN 阅读增强助手 v1.0.2</b><br>概览页：页面模式、净化命中、展开项、导出入口与运行状态；支持阅读 / 站点 / 设置四页。</div><section id="cse-panel" role="dialog" aria-modal="true" aria-labelledby="cse-title" class="cse-open">
         <header class="cse-head">
           <span class="cse-brand" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"></rect><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5h8l3 3v3M9 7.5v17h14v-9"></path><path d="M12 12h6M12 16h7M12 20h5"></path><path d="M18.5 14.5l2.5 2.5-2.5 2.5M21 17h5"></path></g></svg></span>
           <h2 class="cse-title" id="cse-title">CSDN 阅读增强助手</h2>
-          <span class="cse-ver">v1.0.1</span>
+          <span class="cse-ver">v1.0.2</span>
           <span class="cse-spacer"></span>
           <button class="cse-icon-btn" type="button" data-close="" aria-label="关闭面板">×</button>
         </header>
@@ -211,6 +211,55 @@
         <div class="cse-copy"><div class="cse-setting-title">保留阅读侧栏</div><div class="cse-setting-desc">保留作者、目录等阅读相关侧栏</div></div>
         <label class="cse-switch" aria-label="保留阅读侧栏">
           <input type="checkbox" data-setting="keepSidebar" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">隐藏左侧博客信息</div><div class="cse-setting-desc">关闭文章左侧的作者博客卡片</div></div>
+        <label class="cse-switch" aria-label="隐藏左侧博客信息">
+          <input type="checkbox" data-setting="hideLeftBlogAside">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">隐藏左侧导航</div><div class="cse-setting-desc">关闭文章左侧的站点导航</div></div>
+        <label class="cse-switch" aria-label="隐藏左侧导航">
+          <input type="checkbox" data-setting="hideLeftNav">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">隐藏右侧目录</div><div class="cse-setting-desc">关闭文章右侧目录与推荐栏</div></div>
+        <label class="cse-switch" aria-label="隐藏右侧目录">
+          <input type="checkbox" data-setting="hideRightDirectory">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">隐藏评论区</div><div class="cse-setting-desc">关闭文章底部评论区域</div></div>
+        <label class="cse-switch" aria-label="隐藏评论区">
+          <input type="checkbox" data-setting="hideComments">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">隐藏底部工具栏</div><div class="cse-setting-desc">关闭底部悬浮操作栏</div></div>
+        <label class="cse-switch" aria-label="隐藏底部工具栏">
+          <input type="checkbox" data-setting="hideBottomToolbar">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">隐藏底部推荐</div><div class="cse-setting-desc">关闭文章底部推荐内容</div></div>
+        <label class="cse-switch" aria-label="隐藏底部推荐">
+          <input type="checkbox" data-setting="hideBottomRecommend">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">隐藏 AI 伴读</div><div class="cse-setting-desc">关闭底部与侧边 AI 入口</div></div>
+        <label class="cse-switch" aria-label="隐藏 AI 伴读">
+          <input type="checkbox" data-setting="hideAiToolbar">
           <i aria-hidden="true"></i>
         </label>
       </div>
@@ -274,6 +323,20 @@
         </label>
       </div>
       <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">展开资源介绍</div><div class="cse-setting-desc">资源页自动展开完整介绍</div></div>
+        <label class="cse-switch" aria-label="展开资源介绍">
+          <input type="checkbox" data-setting="resourceExpand" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">资源侧栏净化</div><div class="cse-setting-desc">隐藏资源页推荐、用户信息与悬浮栏</div></div>
+        <label class="cse-switch" aria-label="资源侧栏净化">
+          <input type="checkbox" data-setting="resourceSidebarClean" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
         <div class="cse-copy"><div class="cse-setting-title">外链直达</div><div class="cse-setting-desc">跳过 link.csdn.net 中转页</div></div>
         <label class="cse-switch" aria-label="外链直达">
           <input type="checkbox" data-setting="redirectLinks" checked="">
@@ -285,7 +348,7 @@
             <div class="cse-section">
               <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">启用脚本</div><div class="cse-setting-desc">总开关；关闭后停止扫描并移除当前增强。</div></div><label class="cse-switch" aria-label="启用脚本"><input type="checkbox" data-setting="enabled" checked=""><i aria-hidden="true"></i></label></div>
               <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">导出 Markdown</div><div class="cse-setting-desc">立即从正文生成当前文章 Markdown。</div></div><button class="cse-btn cse-primary" type="button" data-action="export">导出</button></div>
-              <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">版本与许可</div><div class="cse-setting-desc">v1.0.1 · MIT · <a href="https://github.com/EFate/js-hub" target="_blank" rel="noreferrer">仓库</a></div></div><span class="cse-page-tag">MIT</span></div>
+              <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">版本与许可</div><div class="cse-setting-desc">v1.0.2 · MIT · <a href="https://github.com/EFate/js-hub" target="_blank" rel="noreferrer">仓库</a></div></div><span class="cse-page-tag">MIT</span></div>
             </div>
           </section>
         </div>
