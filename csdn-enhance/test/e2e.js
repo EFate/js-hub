@@ -57,7 +57,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const exportButton = document.getElementById('cse-export-button');
   assert.ok(exportButton, 'export button should exist');
   assert.ok(exportButton.textContent.includes('MD'), 'export button should be visible');
-  assert.ok(document.getElementById('cse-runtime-style'), 'runtime style should exist');
+  assert.ok(document.getElementById('cse-preload-style'), 'startup style should exist');
   assert.strictEqual(document.querySelectorAll('#cse-export-button').length, 1, 'export button must be idempotent');
   assert.strictEqual(document.querySelector('.hljs-button').getAttribute('data-cse-copy'), '1', 'copy button should be marked');
 
@@ -82,11 +82,11 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   cleanerToggle.checked = false;
   document.querySelector('#cse-panel [data-save]').click();
   await wait(30);
-  assert.ok(!document.getElementById('cse-runtime-style').textContent.includes('.toolbar-advert'), 'cleaner off should rebuild runtime CSS without purifier');
+  assert.ok(!document.getElementById('cse-preload-style').textContent.includes('.toolbar-advert'), 'cleaner off should rebuild startup CSS without purifier');
   cleanerToggle.checked = true;
   document.querySelector('#cse-panel [data-save]').click();
   await wait(30);
-  assert.ok(document.getElementById('cse-runtime-style').textContent.includes('.toolbar-advert'), 'cleaner on should restore purifier CSS');
+  assert.ok(document.getElementById('cse-preload-style').textContent.includes('.toolbar-advert'), 'cleaner on should restore purifier CSS');
 
   let downloadName = '';
   let markdown = '';

@@ -56,16 +56,16 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 (async () => {
   boot(SEARCH_PAGE, 'https://so.csdn.net/so/search?q=test');
   await wait(350);
-  assert.ok(document.getElementById('cse-runtime-style'), 'search page should mount runtime style');
+  assert.ok(document.getElementById('cse-preload-style'), 'search page should mount startup style');
   assert.strictEqual(document.querySelectorAll('.mask-cover, .mask-cover-img, .cknow-mask').length, 0, 'search masks should be removed');
 
   global.window.close();
   boot(RESOURCE_PAGE, 'https://download.csdn.net/download/example');
   await wait(350);
-  assert.ok(document.getElementById('cse-runtime-style'), 'resource page should mount runtime style');
-  assert.ok(document.getElementById('cse-runtime-style').textContent.includes('#addAdBox'), 'resource sidebar ad selector should be in purifier CSS');
-  assert.ok(document.getElementById('cse-runtime-style').textContent.includes('.layout-right'), 'resource user-info selector should be in runtime CSS');
-  assert.ok(document.getElementById('cse-runtime-style').textContent.includes('.csdn-side-toolbar'), 'resource toolbar selector should be in runtime CSS');
+  assert.ok(document.getElementById('cse-preload-style'), 'resource page should mount startup style');
+  assert.ok(document.getElementById('cse-preload-style').textContent.includes('#addAdBox'), 'resource sidebar ad selector should be in purifier CSS');
+  assert.ok(document.getElementById('cse-preload-style').textContent.includes('.layout-right'), 'resource user-info selector should be in startup CSS');
+  assert.ok(document.getElementById('cse-preload-style').textContent.includes('.csdn-side-toolbar'), 'resource toolbar selector should be in startup CSS');
   assert.ok(document.querySelector('.resource-desc').style.maxHeight === 'none', 'resource intro should be expanded');
   assert.ok(!document.querySelector('label.unfold-font'), 'resource unfold label should be removed');
 

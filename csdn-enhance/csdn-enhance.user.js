@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CSDN 阅读增强助手
 // @namespace    js-hub/csdn-enhance
-// @version      1.0.2
+// @version      1.0.3
 // @description  CSDN 全站轻量增强：净化、阅读版式、侧栏/工具栏控制、复制/评论/图片/LaTeX 工具、登录守卫、外链直达和 Markdown 导出。
 // @author       EFate
 // @copyright    2026 EFate
@@ -35,12 +35,12 @@
   const META = Object.freeze({
     id: 'csdn-enhance',
     name: 'CSDN 阅读增强助手',
-    version: '1.0.2',
+    version: '1.0.3',
     namespace: 'js-hub/csdn-enhance',
     license: 'MIT',
     repository: 'https://github.com/EFate/js-hub'
   });
-  const VERSION = '1.0.2';
+  const VERSION = '1.0.3';
   const PREFIX = 'cse';
   const KEYS = Object.freeze({
     settings: `${META.id}.settings.v1`
@@ -195,11 +195,6 @@
   const RESOURCE_PURIFIER_SELECTORS = [...CLEANER_GROUPS.common, ...CLEANER_GROUPS.sidebar, ...CLEANER_GROUPS.modal];
   const PURIFIER_CSS = `.${PREFIX}-purified { color: inherit; }\n:where(${PURIFIER_BASE_SELECTORS.join(',')}) { display: none !important; }`;
   const RESOURCE_PURIFIER_CSS = `:where(${RESOURCE_PURIFIER_SELECTORS.join(',')}) { display: none !important; }`;
-  const EARLY_SAFE_CSS = String.raw`
-    .passport-login-container, .passport-login-mark, .passport-login-tip-container,
-    .login-mark, .passportbox, .hide-article-box, .hide-article-pos,
-    .toolbar-advert, .toolbar-creative-mp, .csdn-side-toolbar { display: none !important; }
-  `;
   const FOCUS_CSS = String.raw`
     :is(#mainBox, .container > main, main .blog-content-box) { max-width: 1120px !important; }
     :is(main, #mainBox) { margin-left: auto !important; margin-right: auto !important; }
@@ -374,8 +369,8 @@
     @media (max-width:520px) { .${PREFIX}-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .${PREFIX}-setting { align-items:flex-start; } .${PREFIX}-scope button { min-height:44px; } }
   `;
 
-  installEarlyStyle();
   state.settings = readSettings();
+  installStartupStyle();
   registerMenu();
 
   if (document.readyState === 'loading' && !document.body) {
@@ -385,7 +380,7 @@
   }
 
   function boot() {
-    if (!state.settings.cleaner) earlyStyle?.remove();
+    installStartupStyle();
     if (state.settings.loginGuard) installLoginGuard();
     if (isLinkPage()) {
       tryLinkRedirect();
@@ -482,12 +477,17 @@
     }
   }
 
-  function installEarlyStyle() {
-    if (earlyStyle || !document.documentElement) return;
-    earlyStyle = document.createElement('style');
-    earlyStyle.id = `${PREFIX}-early-style`;
-    earlyStyle.textContent = EARLY_SAFE_CSS;
-    document.documentElement.appendChild(earlyStyle);
+  function installStartupStyle() {
+    if (!state.settings.enabled || !document.documentElement) return;
+    let style = document.getElementById(`${PREFIX}-preload-style`);
+    if (!style) {
+      style = document.createElement('style');
+      style.id = `${PREFIX}-preload-style`;
+      document.documentElement.appendChild(style);
+    }
+    style.textContent = buildRuntimeCss();
+    earlyStyle = style;
+    runtimeStyle = style;
   }
 
   function installStyle(id, css) {
@@ -501,8 +501,7 @@
 
   function startPage() {
     state.runtime.route = getRoute();
-    installStyle(`${PREFIX}-runtime-style`, buildRuntimeCss());
-    runtimeStyle = document.getElementById(`${PREFIX}-runtime-style`);
+    installStartupStyle();
     ensureCleaner();
     if (isArticlePage()) {
       ensureCopyTools();
@@ -1191,21 +1190,7 @@
       observer = null;
       return;
     }
-    if (state.settings.cleaner) {
-      if (!earlyStyle) installEarlyStyle();
-      if (earlyStyle?.isConnected === false) {
-        earlyStyle = null;
-        installEarlyStyle();
-      }
-    } else {
-      earlyStyle?.remove();
-      earlyStyle = null;
-    }
-    if (!runtimeStyle?.isConnected) {
-      runtimeStyle = installStyle(`${PREFIX}-runtime-style`, buildRuntimeCss());
-    } else {
-      runtimeStyle.textContent = buildRuntimeCss();
-    }
+    installStartupStyle();
     ensureCleaner();
     if (isArticlePage()) {
       ensureCopyTools();
