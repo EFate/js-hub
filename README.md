@@ -15,6 +15,7 @@
 | **网盘直链下载助手** | `1.5.21` | 百度 / 阿里云 / 移动云 / 天翼 / 迅雷 / 光鸭 / 夸克 / UC / 123 云盘直链、IDM / Aria2 下载调度 | [`netdisk-hub.user.js`](./netdisk-hub/netdisk-hub.user.js) | [README](./netdisk-hub/README.md) |
 | **贴吧清爽净化助手** | `1.0.5` | 贴吧广告净化、侧栏精简、阅读增强 | [`tieba-enhance.user.js`](./tieba-enhance/tieba-enhance.user.js) | [README](./tieba-enhance/README.md) |
 | **知乎阅读增强助手** | `1.5.7` | 知乎净化、阅读宽度、图片增强、夜间模式 | [`zhihu-enhance.user.js`](./zhihu-enhance/zhihu-enhance.user.js) | [README](./zhihu-enhance/README.md) |
+| **CSDN 阅读增强助手** | `1.0.0` | 文章净化、专注版式、复制与展开修复、原图 / LaTeX、外链直达与 Markdown 导出 | [`csdn-enhance.user.js`](./csdn-enhance/csdn-enhance.user.js) | [README](./csdn-enhance/README.md) |
 | **通用广告无感过滤助手** | `1.0.16` | 事件决策、资源拦截、可逆 DOM、站点降级、健康熔断与诊断面板 | [`ad-filter-hub.user.js`](./ad-filter-hub/ad-filter-hub.user.js) | [README](./ad-filter-hub/README.md) |
 
 ## 安装
@@ -50,6 +51,7 @@ js-hub/
 ├─ netdisk-hub/
 ├─ tieba-enhance/
 ├─ zhihu-enhance/
+├─ csdn-enhance/
 ├─ .archify/                         # 新架构图统一目录（相对路径）
 ├─ .skills/js-design-system/         # 当前设计规范、UI、测试与交付流程
 ├─ architecture-diagram-svg/         # 历史架构图
