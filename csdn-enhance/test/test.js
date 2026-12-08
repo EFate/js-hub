@@ -21,6 +21,8 @@ const PAGE = `<!doctype html><html data-color-mode="dark"><body>
     <pre class="set-code-hide"><code class="language-js">const ok = true;</code><button class="hljs-button">复制</button></pre>
     <div class="toc">目录</div>
   </div>
+  <div class="comment-list-box"><div class="comment-box"><div class="new-comment">这是评论内容</div></div></div>
+  <button id="btnMoreComment">展开评论</button>
   <div class="imgViewDom"><div class="img-preview-opt-box"><button>工具</button></div></div>
 </body></html>`;
 
@@ -59,8 +61,9 @@ global.GM_addStyle = (css) => {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function sourceContract() {
-  assert.ok(/const VERSION = '1\.0\.0';/.test(SOURCE), 'VERSION should be statically parseable');
-  assert.ok(/@version\s+1\.0\.0/.test(SOURCE), 'Meta version should match');
+  assert.ok(/const VERSION = '1\.0\.1';/.test(SOURCE), 'VERSION should be statically parseable');
+  assert.ok(/@version\s+1\.0\.1/.test(SOURCE), 'Meta version should match');
+  assert.ok(/version: '1\.0\.1'/.test(SOURCE), 'runtime META version should match');
   assert.ok(/attributeFilter: \['class', 'open', 'aria-hidden'\]/.test(SOURCE), 'attribute observations should be filtered');
   assert.ok(/MAX_WAIT/.test(SOURCE) || /maxWait/.test(SOURCE), 'scanner should have a max wait');
   assert.ok(/document\.hidden/.test(SOURCE), 'scanner should pause for hidden pages');
@@ -80,6 +83,8 @@ async function run() {
   assert.ok(!document.querySelector('#cse-panel'), 'panel should be lazy');
   assert.strictEqual(document.querySelector('#article_content pre').dataset.cseExpanded, undefined, 'pre marker is not required');
   assert.ok(!document.querySelector('#article_content pre').classList.contains('set-code-hide'), 'code block should be expanded');
+  assert.ok(document.querySelector('#btnMoreComment').dataset.cseExpanded === '1', 'comments should request expansion once');
+  assert.ok(document.querySelector('.comment-box .cse-comment-copy'), 'comment copy button should be injected');
 
   assert.strictEqual(document.querySelector('.hljs-button').getAttribute('data-cse-copy'), '1', 'copy button should be marked once');
   const formula = document.getElementById('formula');
@@ -91,6 +96,9 @@ async function run() {
   copy.click();
   await wait(20);
   assert.ok(clipboard.includes('const ok = true;'), 'code copy should use source text');
+  document.querySelector('.comment-box .cse-comment-copy').click();
+  await wait(20);
+  assert.ok(clipboard.includes('这是评论内容'), 'comment copy should copy comment text');
 
   console.log('Source contract: PASS');
   console.log('DOM behaviors: PASS');

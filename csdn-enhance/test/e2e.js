@@ -68,6 +68,25 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.ok(document.getElementById('cse-panel'), 'panel should mount on demand');
   assert.ok(document.getElementById('cse-overlay'), 'overlay should mount');
   assert.ok(document.querySelector('#cse-panel [data-tab="overview"]'), 'overview tab should exist');
+  assert.ok(document.querySelector('#cse-panel [data-tab="reading"]'), 'reading tab should exist');
+  assert.ok(document.querySelector('#cse-panel [data-tab="site"]'), 'site tab should exist');
+  assert.ok(document.querySelector('#cse-panel [data-tab="settings"]'), 'settings tab should exist');
+  assert.ok(document.querySelectorAll('#cse-panel .cse-setting input[type="checkbox"]').length >= 12, 'all feature switches should render');
+  assert.ok(document.querySelector('#cse-panel .cse-page-tag'), 'page mode tag should render');
+  assert.strictEqual(document.querySelectorAll('#cse-panel [data-tab]').length, 4, 'panel should have exactly four tabs');
+  assert.strictEqual(document.querySelectorAll('#cse-panel [data-page]').length, 4, 'panel should have exactly four pages');
+
+  const readingTab = document.querySelector('#cse-panel [data-tab="reading"]');
+  readingTab.click();
+  const cleanerToggle = document.querySelector('#cse-panel [data-setting="cleaner"]');
+  cleanerToggle.checked = false;
+  document.querySelector('#cse-panel [data-save]').click();
+  await wait(30);
+  assert.ok(!document.getElementById('cse-runtime-style').textContent.includes('.toolbar-advert'), 'cleaner off should rebuild runtime CSS without purifier');
+  cleanerToggle.checked = true;
+  document.querySelector('#cse-panel [data-save]').click();
+  await wait(30);
+  assert.ok(document.getElementById('cse-runtime-style').textContent.includes('.toolbar-advert'), 'cleaner on should restore purifier CSS');
 
   let downloadName = '';
   let markdown = '';

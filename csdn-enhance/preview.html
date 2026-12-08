@@ -1,0 +1,297 @@
+<!doctype html><html data-color-mode="dark"><head><meta charset="utf-8"><title>CSDN 阅读增强助手 · 面板预览</title><style>
+    #cse-export-button {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 30px; padding: 4px 11px; margin-left: 10px;
+      border: 1px solid var(--button-default-borderColor-rest, #506575); border-radius: 7px;
+      background: var(--button-default-bgColor-rest, #17242e); color: var(--button-default-fgColor-rest, #e9eef2);
+      font: 600 12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif;
+      cursor: pointer; vertical-align: middle;
+    }
+    #cse-export-button:hover { border-color: var(--ghb-accent, #5bd68f); color: var(--ghb-accent, #5bd68f); }
+    #cse-export-button:focus-visible { outline: 2px solid #5bd68f; outline-offset: 2px; }
+    .cse-formula-copy {
+      display: inline; margin: 0 2px; padding: 1px 4px; border: 1px dashed #8ab4f8; border-radius: 4px;
+      background: #f3f8ff; color: #0b4f9c; font: 12px/1.5 "Cascadia Code",Consolas,monospace;
+      cursor: copy; user-select: text !important;
+    }
+    .cse-comment-copy {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 24px; padding: 2px 8px; margin-top: 6px;
+      border: 1px solid var(--button-default-borderColor-rest, #506575); border-radius: 6px;
+      background: transparent; color: var(--button-default-fgColor-rest, #a3b1bb);
+      font: 500 11px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif;
+      cursor: pointer;
+    }
+    .cse-comment-copy:hover { color: var(--ghb-accent, #5bd68f); border-color: var(--ghb-accent, #5bd68f); }
+    @media (prefers-reduced-motion: reduce) { .cse-formula-copy { transition: none; } }
+
+.cse-purified { color: inherit; }
+:where(.toolbar-advert,.toolbar-adver-btn,.toolbar-creative-mp,#csdn-toolbar .icon-fire,#marketingBox,.simple-ad-slot,.simple-ad-slot-right,#dmp_ad_58,#footerRightAds,#recommendNps,.csdn-side-toolbar,.toolbar-btn-vip,.member.slide-box,.kp_bos_swiper,.csdn-shop-window-common,#csdn-shop-window,#csdn-shop-window-top,.csdn-new-user-gift-bubble,.toolbar-notice-bubble,.msg-bubble,.passport-login-container,.passport-login-mark,.passport-login-tip-container,.login-mark,#passportbox,.hide-article-box,.hide-article-pos,.blog-footer-bottom,.bottom-pub-footer,.article-copyright,.aside-box-footer,#asideHotArticle,#asideNewComments,#asideNewNps,#asideSearchArticle,#blogColumnPayAdvert,#recommendNps,#asideWriteGuide,.sidetool-writeguide-box,.recommend-box,.recommend-item-box,.run-box,.runner-box,.course-card,.simple-blue-card,.ai-abstract-box,.blog_tip_box,.mediav_ad,.recommend-ad-box,.postTime,.reward-user-box,.shareSuggest,.template-box,.triplet-prompt,.recommend-tit-mod,.tool-active-list,#treeSkill,.swiper-slide-box-remuneration,#csdn-redpack,.csdn-redpack-lottery-btn-box,.csdn-highschool-window,.leftPop,.totast-box,.fouce_close_btn,.toolbar-btns .msg-bubble,.comment-sofa-flag) { display: none !important; }
+
+    :is(#mainBox, .container > main, main .blog-content-box) { max-width: 1120px !important; }
+    :is(main, #mainBox) { margin-left: auto !important; margin-right: auto !important; }
+    :is(#article_content, #content_views) { max-width: 920px !important; margin-left: auto !important; margin-right: auto !important; }
+    :is(#article_content, #content_views) :is(img, video, table, pre, .table-box) { max-width: 100% !important; }
+
+
+    pre.set-code-hide, .article_content, .user-article.user-article-hide { height: auto !important; overflow: visible !important; }
+    pre.set-code-hide .hide-preCode-box { display: none !important; }
+    pre { max-height: none !important; }
+    .comment-list-box { max-height: none !important; }
+
+
+    :is(#content_views, #content_views pre, #content_views pre code, #content_views article) {
+      user-select: text !important; -webkit-user-select: text !important;
+    }
+    .article-copyright { display: none !important; }
+
+
+    .login-mark, .login-box, .passport-login-container { display: none !important; }
+
+
+    :is(.cknow-mask, .mask-cover, .mask-cover-img, [class*="maskCover"]) { display: none !important; }
+
+
+    :is(.blog_container_aside, #rightAside, .recommend-right, .recommend-right_aside) { display: block !important; }
+    :is(#mainBox, .container > main) { min-width: 0 !important; }
+
+
+    .cse-scope {
+      color-scheme: dark;
+      --ghb-bg:#0b1014; --ghb-bg-2:#101820; --ghb-bg-3:#17242e;
+      --ghb-bd:#263641; --ghb-bd-2:#1b2932; --ghb-bd-strong:#506575;
+      --ghb-fg:#e9eef2; --ghb-fg-2:#a3b1bb; --ghb-fg-3:#788892;
+      --ghb-accent:#5bd68f; --ghb-accent-2:#3fbd76; --ghb-accent-fg:#07120c;
+      --ghb-accent-soft:rgba(91,214,143,.12); --ghb-good:#5bd68f; --ghb-warn:#e5b35b; --ghb-bad:#ff7b72; --ghb-info:#6cb6ff;
+      --ghb-focus:#8be9b5; --ghb-focus-ring:0 0 0 3px rgba(91,214,143,.28);
+      --ghb-overlay:rgba(0,0,0,.62); --ghb-shadow:0 20px 70px rgba(0,0,0,.42);
+      font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Noto Sans SC",sans-serif;
+      color:var(--ghb-fg);
+    }
+    .cse-scope, .cse-scope * { box-sizing: border-box; }
+    @media (prefers-color-scheme: light) {
+      .cse-scope:not(.cse-dark) {
+        color-scheme: light;
+        --ghb-bg:#f7faf8; --ghb-bg-2:#fff; --ghb-bg-3:#eef4f1;
+        --ghb-bd:#d5e0da; --ghb-bd-2:#e4ece7; --ghb-bd-strong:#7f8e87;
+        --ghb-fg:#101820; --ghb-fg-2:#4d5f68; --ghb-fg-3:#5f6f78;
+        --ghb-accent:#147a4b; --ghb-accent-2:#0f633d; --ghb-accent-fg:#fff;
+        --ghb-accent-soft:rgba(20,122,75,.1); --ghb-good:#1f7a4d; --ghb-warn:#8a5a00; --ghb-bad:#b83c3c; --ghb-info:#1f6fb2;
+        --ghb-focus:#147a4b; --ghb-focus-ring:0 0 0 3px rgba(20,122,75,.22);
+        --ghb-overlay:rgba(8,18,14,.36); --ghb-shadow:0 20px 60px rgba(16,24,32,.16);
+      }
+    }
+    .cse-scope.cse-light {
+      color-scheme: light;
+      --ghb-bg:#f7faf8; --ghb-bg-2:#fff; --ghb-bg-3:#eef4f1;
+      --ghb-bd:#d5e0da; --ghb-bd-2:#e4ece7; --ghb-bd-strong:#7f8e87;
+      --ghb-fg:#101820; --ghb-fg-2:#4d5f68; --ghb-fg-3:#5f6f78;
+      --ghb-accent:#147a4b; --ghb-accent-2:#0f633d; --ghb-accent-fg:#fff;
+      --ghb-accent-soft:rgba(20,122,75,.1); --ghb-good:#1f7a4d; --ghb-warn:#8a5a00; --ghb-bad:#b83c3c; --ghb-info:#1f6fb2;
+      --ghb-focus:#147a4b; --ghb-focus-ring:0 0 0 3px rgba(20,122,75,.22);
+      --ghb-overlay:rgba(8,18,14,.36); --ghb-shadow:0 20px 60px rgba(16,24,32,.16);
+    }
+    #cse-overlay { position:fixed; inset:0; z-index:2147483001; background:var(--ghb-overlay); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .22s,visibility .22s; }
+    #cse-overlay.cse-open { opacity:1; visibility:visible; pointer-events:auto; }
+    #cse-panel {
+      position:fixed; left:50%; top:50%; z-index:2147483002; width:560px; max-width:calc(100vw - 24px);
+      max-height:min(84vh,760px); display:flex; flex-direction:column; overflow:hidden;
+      background:var(--ghb-bg); border:1px solid var(--ghb-bd); border-radius:14px; box-shadow:var(--ghb-shadow);
+      opacity:0; visibility:hidden; transform:translate(-50%,-46%) scale(.98); pointer-events:none;
+      transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1),visibility .22s;
+    }
+    #cse-panel.cse-open { opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto; }
+    .cse-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--ghb-bd-2); }
+    .cse-brand { width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; color:var(--ghb-accent); flex:none; }
+    .cse-brand svg { width:24px; height:24px; display:block; }
+    .cse-title { margin:0; font-size:15px; font-weight:650; }
+    .cse-ver { padding:1px 7px; border:1px solid var(--ghb-bd); border-radius:999px; color:var(--ghb-fg-2); font-size:11px; }
+    .cse-spacer { flex:1; }
+    .cse-tabs { display:flex; overflow-x:auto; border-bottom:1px solid var(--ghb-bd-2); background:var(--ghb-bg-2); }
+    .cse-tab { flex:1 0 auto; min-width:82px; min-height:38px; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--ghb-fg-2); cursor:pointer; font:inherit; }
+    .cse-tab.cse-on { color:var(--ghb-fg); border-bottom-color:var(--ghb-accent); font-weight:650; }
+    .cse-body { flex:1; overflow:auto; min-height:180px; }
+    .cse-page { display:none; }
+    .cse-page.cse-on { display:block; }
+    .cse-section { padding:14px 16px; }
+    .cse-section + .cse-section { border-top:1px solid var(--ghb-bd-2); }
+    .cse-setting { display:flex; align-items:center; gap:16px; min-height:48px; padding:8px 0; }
+    .cse-setting + .cse-setting { border-top:1px solid var(--ghb-bd-2); }
+    .cse-copy { flex:1; min-width:0; }
+    .cse-setting-title { color:var(--ghb-fg); }
+    .cse-setting-desc { color:var(--ghb-fg-2); font-size:12px; }
+    .cse-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:14px; }
+    .cse-kpi { min-width:0; padding:11px 12px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-2); }
+    .cse-kpi-label { overflow:hidden; color:var(--ghb-fg-3); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+    .cse-kpi-value { margin-top:4px; overflow:hidden; color:var(--ghb-fg); font:700 19px/1.15 var(--ghb-font, sans-serif); font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; }
+    .cse-kpi-meta { color:var(--ghb-fg-2); font-size:11px; }
+    .cse-btn { display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:5px 11px; border:1px solid var(--ghb-bd-strong); border-radius:6px; background:var(--ghb-bg-3); color:var(--ghb-fg); font:inherit; font-size:12px; cursor:pointer; }
+    .cse-btn:hover { border-color:var(--ghb-fg-3); }
+    .cse-btn.cse-primary { border-color:var(--ghb-accent); background:var(--ghb-accent); color:var(--ghb-accent-fg); }
+    .cse-btn.cse-primary:hover { background:var(--ghb-accent-2); }
+    .cse-icon-btn { width:30px; height:30px; border:0; border-radius:6px; background:transparent; color:var(--ghb-fg-2); cursor:pointer; font-size:18px; }
+    .cse-icon-btn:hover { background:var(--ghb-bg-3); color:var(--ghb-fg); }
+    .cse-switch { position:relative; width:40px; height:22px; flex:none; cursor:pointer; }
+    .cse-switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+    .cse-switch i { display:block; width:40px; height:22px; border-radius:11px; background:var(--ghb-bd-strong); position:relative; }
+    .cse-switch i::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:var(--ghb-bg-2); transition:transform .22s; }
+    .cse-switch input:checked + i { background:var(--ghb-accent); }
+    .cse-switch input:checked + i::after { transform:translateX(18px); }
+    .cse-footer { display:flex; justify-content:flex-end; gap:8px; padding:12px 16px; border-top:1px solid var(--ghb-bd-2); background:var(--ghb-bg-2); }
+    #cse-toasts { position:fixed; left:50%; bottom:24px; z-index:2147483004; display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; transform:translateX(-50%); }
+    .cse-toast { max-width:min(560px,calc(100vw - 32px)); padding:9px 13px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-3); color:var(--ghb-fg); box-shadow:0 8px 24px rgba(0,0,0,.24); font-size:12px; opacity:0; transform:translateY(10px); transition:opacity .22s,transform .22s; }
+    .cse-toast.cse-ok { border-color:var(--ghb-good); }
+    .cse-toast.cse-err { border-color:var(--ghb-bad); }
+    .cse-toast.cse-show { opacity:1; transform:none; }
+    .cse-scope :where(button,input,textarea,select,a,[tabindex]):focus-visible { outline:2px solid var(--ghb-focus); outline-offset:2px; }
+    @media (prefers-reduced-motion: reduce) { .cse-scope *, .cse-scope *::before, .cse-scope *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+    .cse-nav-card { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-2); cursor:pointer; text-align:left; width:100%; color:var(--ghb-fg); }
+    .cse-nav-card:hover { border-color:var(--ghb-accent); }
+    .cse-nav-card + .cse-nav-card { margin-top:8px; }
+    .cse-nav-icon { width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius:8px; background:var(--ghb-bg-3); color:var(--ghb-accent); flex:none; }
+    .cse-nav-title { font-weight:650; }
+    .cse-nav-desc { color:var(--ghb-fg-2); font-size:12px; }
+    .cse-empty { padding:28px 16px; text-align:center; color:var(--ghb-fg-2); font-size:12px; }
+    .cse-page-tag { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; background:var(--ghb-accent-soft); color:var(--ghb-accent); font-size:11px; font-weight:600; }
+    @media (max-width:520px) { .cse-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .cse-setting { align-items:flex-start; } .cse-scope button { min-height:44px; } }
+
+
+    .passport-login-container, .passport-login-mark, .passport-login-tip-container,
+    .login-mark, .passportbox, .hide-article-box, .hide-article-pos,
+    .toolbar-advert, .toolbar-creative-mp, .csdn-side-toolbar { display: none !important; }
+  </style><style>html,body{margin:0;min-height:100%;background:#070b0f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif}.preview{position:fixed;left:18px;top:18px;max-width:330px;padding:10px 12px;border:1px solid #263641;border-radius:10px;background:#0b1014;color:#a3b1bb;font-size:12px;line-height:1.6}.preview b{color:#e9eef2}</style></head><body><div class="preview"><b>CSDN 阅读增强助手 v1.0.1</b><br>概览页：页面模式、净化命中、展开项、导出入口与运行状态；支持阅读 / 站点 / 设置四页。</div><section id="cse-panel" role="dialog" aria-modal="true" aria-labelledby="cse-title" class="cse-open">
+        <header class="cse-head">
+          <span class="cse-brand" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"></rect><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5h8l3 3v3M9 7.5v17h14v-9"></path><path d="M12 12h6M12 16h7M12 20h5"></path><path d="M18.5 14.5l2.5 2.5-2.5 2.5M21 17h5"></path></g></svg></span>
+          <h2 class="cse-title" id="cse-title">CSDN 阅读增强助手</h2>
+          <span class="cse-ver">v1.0.1</span>
+          <span class="cse-spacer"></span>
+          <button class="cse-icon-btn" type="button" data-close="" aria-label="关闭面板">×</button>
+        </header>
+        <nav class="cse-tabs" role="tablist" aria-label="CSDN 阅读增强分类">
+          <button class="cse-tab cse-on" id="cse-tab-overview" type="button" role="tab" aria-controls="cse-page-overview" aria-selected="true" data-tab="overview" tabindex="0">概览</button>
+          <button class="cse-tab" id="cse-tab-reading" type="button" role="tab" aria-controls="cse-page-reading" aria-selected="false" data-tab="reading" tabindex="-1">阅读</button>
+          <button class="cse-tab" id="cse-tab-site" type="button" role="tab" aria-controls="cse-page-site" aria-selected="false" data-tab="site" tabindex="-1">站点</button>
+          <button class="cse-tab" id="cse-tab-settings" type="button" role="tab" aria-controls="cse-page-settings" aria-selected="false" data-tab="settings" tabindex="-1">设置</button>
+        </nav>
+        <div class="cse-body">
+          <section class="cse-page cse-on" id="cse-page-overview" role="tabpanel" aria-labelledby="cse-tab-overview" data-page="overview">
+            <div class="cse-section">
+              <p class="cse-setting-desc">当前页面：CSDN 文章页。所有功能改动即时生效。</p>
+              <span class="cse-page-tag">阅读模式</span>
+              <div class="cse-kpis">
+                <div class="cse-kpi"><div class="cse-kpi-label">净化命中</div><div class="cse-kpi-value" data-kpi="cleaned">0</div><div class="cse-kpi-meta">个干扰块</div></div>
+                <div class="cse-kpi"><div class="cse-kpi-label">展开项</div><div class="cse-kpi-value" data-kpi="expanded">0</div><div class="cse-kpi-meta">代码 / 评论</div></div>
+                <div class="cse-kpi"><div class="cse-kpi-label">导出入口</div><div class="cse-kpi-value" data-kpi="export">就绪</div><div class="cse-kpi-meta">标题栏按钮</div></div>
+                <div class="cse-kpi"><div class="cse-kpi-label">运行状态</div><div class="cse-kpi-value" data-kpi="status">ready</div><div class="cse-kpi-meta">无异常</div></div>
+              </div>
+            </div>
+            <div class="cse-section">
+              <button class="cse-nav-card" type="button" data-jump="reading"><span class="cse-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"></path><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 11h8"></path></svg></span><div><div class="cse-nav-title">阅读增强</div><div class="cse-nav-desc">净化、版式、展开、复制和媒体工具</div></div></button>
+              <button class="cse-nav-card" type="button" data-jump="site"><span class="cse-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"></path></svg></span><div><div class="cse-nav-title">站点工具</div><div class="cse-nav-desc">登录守卫、外链直达、搜索水印</div></div></button>
+              <button class="cse-nav-card" type="button" data-jump="settings"><span class="cse-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21h-4v-.09A1.7 1.7 0 0 0 9 19.37a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.63 15H4.54v-4h.09A1.7 1.7 0 0 0 6.63 10a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 11 5.63V5.55h4v.09A1.7 1.7 0 0 0 12 7.63a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 16.37 10h.09v4h-.09a1.7 1.7 0 0 0-1.55 1Z"></path></svg></span><div><div class="cse-nav-title">设置与导出</div><div class="cse-nav-desc">总开关、目录保留与 Markdown 导出</div></div></button>
+            </div>
+          </section>
+          <section class="cse-page" id="cse-page-reading" role="tabpanel" aria-labelledby="cse-tab-reading" data-page="reading" hidden="">
+            <div class="cse-section">
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">界面净化</div><div class="cse-setting-desc">隐藏广告、登录提示和无关推荐</div></div>
+        <label class="cse-switch" aria-label="界面净化">
+          <input type="checkbox" data-setting="cleaner" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">专注版式</div><div class="cse-setting-desc">收窄噪声并稳定正文阅读宽度</div></div>
+        <label class="cse-switch" aria-label="专注版式">
+          <input type="checkbox" data-setting="focusLayout" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">保留阅读侧栏</div><div class="cse-setting-desc">保留作者、目录等阅读相关侧栏</div></div>
+        <label class="cse-switch" aria-label="保留阅读侧栏">
+          <input type="checkbox" data-setting="keepSidebar" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">自动展开</div><div class="cse-setting-desc">展开全文与折叠代码块，尊重手动收起</div></div>
+        <label class="cse-switch" aria-label="自动展开">
+          <input type="checkbox" data-setting="autoExpand" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">展开评论</div><div class="cse-setting-desc">自动展开评论与回复，保留评论内容</div></div>
+        <label class="cse-switch" aria-label="展开评论">
+          <input type="checkbox" data-setting="expandComments" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">复制恢复</div><div class="cse-setting-desc">恢复正文划选与代码复制按钮</div></div>
+        <label class="cse-switch" aria-label="复制恢复">
+          <input type="checkbox" data-setting="copyTools" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">复制评论</div><div class="cse-setting-desc">为每条评论添加轻量复制按钮</div></div>
+        <label class="cse-switch" aria-label="复制评论">
+          <input type="checkbox" data-setting="commentCopy" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">原图 / LaTeX</div><div class="cse-setting-desc">预览原图并复制公式源文本</div></div>
+        <label class="cse-switch" aria-label="原图 / LaTeX">
+          <input type="checkbox" data-setting="mediaTools" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div></div>
+          </section>
+          <section class="cse-page" id="cse-page-site" role="tabpanel" aria-labelledby="cse-tab-site" data-page="site" hidden="">
+            <div class="cse-section">
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">精简工具栏</div><div class="cse-setting-desc">关闭不受欢迎的顶部促销与创作入口</div></div>
+        <label class="cse-switch" aria-label="精简工具栏">
+          <input type="checkbox" data-setting="compactToolbar">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">登录守卫</div><div class="cse-setting-desc">阻止非主动的登录页跳转并保留手动登录</div></div>
+        <label class="cse-switch" aria-label="登录守卫">
+          <input type="checkbox" data-setting="loginGuard" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">搜索水印</div><div class="cse-setting-desc">清理 C 知道搜索页遮罩</div></div>
+        <label class="cse-switch" aria-label="搜索水印">
+          <input type="checkbox" data-setting="searchWatermark" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div>
+      <div class="cse-setting">
+        <div class="cse-copy"><div class="cse-setting-title">外链直达</div><div class="cse-setting-desc">跳过 link.csdn.net 中转页</div></div>
+        <label class="cse-switch" aria-label="外链直达">
+          <input type="checkbox" data-setting="redirectLinks" checked="">
+          <i aria-hidden="true"></i>
+        </label>
+      </div></div>
+          </section>
+          <section class="cse-page" id="cse-page-settings" role="tabpanel" aria-labelledby="cse-tab-settings" data-page="settings" hidden="">
+            <div class="cse-section">
+              <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">启用脚本</div><div class="cse-setting-desc">总开关；关闭后停止扫描并移除当前增强。</div></div><label class="cse-switch" aria-label="启用脚本"><input type="checkbox" data-setting="enabled" checked=""><i aria-hidden="true"></i></label></div>
+              <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">导出 Markdown</div><div class="cse-setting-desc">立即从正文生成当前文章 Markdown。</div></div><button class="cse-btn cse-primary" type="button" data-action="export">导出</button></div>
+              <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">版本与许可</div><div class="cse-setting-desc">v1.0.1 · MIT · <a href="https://github.com/EFate/js-hub" target="_blank" rel="noreferrer">仓库</a></div></div><span class="cse-page-tag">MIT</span></div>
+            </div>
+          </section>
+        </div>
+        <footer class="cse-footer">
+          <button class="cse-btn" type="button" data-close="">关闭</button>
+          <button class="cse-btn cse-primary" type="button" data-save="">保存设置</button>
+        </footer>
+        <div id="cse-toasts" aria-live="polite" aria-atomic="true"></div>
+      </section><div id="cse-overlay" aria-hidden="true" class="cse-open"></div></body></html>
