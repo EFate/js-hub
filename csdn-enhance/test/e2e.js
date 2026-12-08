@@ -71,7 +71,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.ok(document.querySelector('#cse-panel [data-tab="reading"]'), 'reading tab should exist');
   assert.ok(document.querySelector('#cse-panel [data-tab="site"]'), 'site tab should exist');
   assert.ok(document.querySelector('#cse-panel [data-tab="settings"]'), 'settings tab should exist');
-  assert.ok(document.querySelectorAll('#cse-panel .cse-setting input[type="checkbox"]').length >= 12, 'all feature switches should render');
+  assert.ok(document.querySelectorAll('#cse-panel .cse-setting input[type="checkbox"]').length >= 21, 'all feature and layout switches should render');
   assert.ok(document.querySelector('#cse-panel .cse-page-tag'), 'page mode tag should render');
   assert.strictEqual(document.querySelectorAll('#cse-panel [data-tab]').length, 4, 'panel should have exactly four tabs');
   assert.strictEqual(document.querySelectorAll('#cse-panel [data-page]').length, 4, 'panel should have exactly four pages');

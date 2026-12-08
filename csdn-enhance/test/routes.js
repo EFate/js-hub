@@ -20,6 +20,9 @@ const RESOURCE_PAGE = `<!doctype html><html><body>
   <div class="simple-ad-slot">slot</div>
   <div class="passport-login-container">login</div>
   <div id="addAdBox">sidebar ad</div>
+  <div class="resource-desc" style="max-height: 40px">resource intro</div>
+  <label class="unfold-font">展开</label>
+  <div class="csdn-side-toolbar">toolbar</div>
 </body></html>`;
 
 function boot(html, url) {
@@ -61,6 +64,10 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await wait(350);
   assert.ok(document.getElementById('cse-runtime-style'), 'resource page should mount runtime style');
   assert.ok(document.getElementById('cse-runtime-style').textContent.includes('#addAdBox'), 'resource sidebar ad selector should be in purifier CSS');
+  assert.ok(document.getElementById('cse-runtime-style').textContent.includes('.layout-right'), 'resource user-info selector should be in runtime CSS');
+  assert.ok(document.getElementById('cse-runtime-style').textContent.includes('.csdn-side-toolbar'), 'resource toolbar selector should be in runtime CSS');
+  assert.ok(document.querySelector('.resource-desc').style.maxHeight === 'none', 'resource intro should be expanded');
+  assert.ok(!document.querySelector('label.unfold-font'), 'resource unfold label should be removed');
 
   console.log('Route regression: PASS');
   process.exit(0);

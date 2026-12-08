@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CSDN 阅读增强助手
 // @namespace    js-hub/csdn-enhance
-// @version      1.0.1
-// @description  CSDN 全站轻量增强：净化、阅读版式、侧栏与工具栏控制、复制/评论/图片/LaTeX 工具、外链直达和 Markdown 导出。
+// @version      1.0.2
+// @description  CSDN 全站轻量增强：净化、阅读版式、侧栏/工具栏控制、复制/评论/图片/LaTeX 工具、登录守卫、外链直达和 Markdown 导出。
 // @author       EFate
 // @copyright    2026 EFate
 // @license      MIT
@@ -35,12 +35,12 @@
   const META = Object.freeze({
     id: 'csdn-enhance',
     name: 'CSDN 阅读增强助手',
-    version: '1.0.1',
+    version: '1.0.2',
     namespace: 'js-hub/csdn-enhance',
     license: 'MIT',
     repository: 'https://github.com/EFate/js-hub'
   });
-  const VERSION = '1.0.1';
+  const VERSION = '1.0.2';
   const PREFIX = 'cse';
   const KEYS = Object.freeze({
     settings: `${META.id}.settings.v1`
@@ -56,6 +56,13 @@
     focusLayout: true,
     compactToolbar: false,
     keepSidebar: true,
+    hideLeftBlogAside: false,
+    hideLeftNav: false,
+    hideRightDirectory: false,
+    hideComments: false,
+    hideBottomToolbar: false,
+    hideBottomRecommend: false,
+    hideAiToolbar: false,
     autoExpand: true,
     expandComments: true,
     copyTools: true,
@@ -63,6 +70,8 @@
     mediaTools: true,
     loginGuard: true,
     searchWatermark: true,
+    resourceExpand: true,
+    resourceSidebarClean: true,
     redirectLinks: true,
     exportMarkdown: true
   });
@@ -71,6 +80,13 @@
     focusLayout: ['专注版式', '收窄噪声并稳定正文阅读宽度'],
     compactToolbar: ['精简工具栏', '关闭不受欢迎的顶部促销与创作入口'],
     keepSidebar: ['保留阅读侧栏', '保留作者、目录等阅读相关侧栏'],
+    hideLeftBlogAside: ['隐藏左侧博客信息', '关闭文章左侧的作者博客卡片'],
+    hideLeftNav: ['隐藏左侧导航', '关闭文章左侧的站点导航'],
+    hideRightDirectory: ['隐藏右侧目录', '关闭文章右侧目录与推荐栏'],
+    hideComments: ['隐藏评论区', '关闭文章底部评论区域'],
+    hideBottomToolbar: ['隐藏底部工具栏', '关闭底部悬浮操作栏'],
+    hideBottomRecommend: ['隐藏底部推荐', '关闭文章底部推荐内容'],
+    hideAiToolbar: ['隐藏 AI 伴读', '关闭底部与侧边 AI 入口'],
     autoExpand: ['自动展开', '展开全文与折叠代码块，尊重手动收起'],
     expandComments: ['展开评论', '自动展开评论与回复，保留评论内容'],
     copyTools: ['复制恢复', '恢复正文划选与代码复制按钮'],
@@ -78,6 +94,8 @@
     mediaTools: ['原图 / LaTeX', '预览原图并复制公式源文本'],
     loginGuard: ['登录守卫', '阻止非主动的登录页跳转并保留手动登录'],
     searchWatermark: ['搜索水印', '清理 C 知道搜索页遮罩'],
+    resourceExpand: ['展开资源介绍', '资源页自动展开完整介绍'],
+    resourceSidebarClean: ['资源侧栏净化', '隐藏资源页推荐、用户信息与悬浮栏'],
     redirectLinks: ['外链直达', '跳过 link.csdn.net 中转页'],
     exportMarkdown: ['Markdown 导出', '把当前文章转换为本地 .md 文件']
   });
@@ -114,6 +132,20 @@
       '.leftPop', '.totast-box', '.fouce_close_btn', '.toolbar-btns .msg-bubble'
     ],
     comment: ['.comment-sofa-flag']
+  });
+  const ARTICLE_LAYOUT_SELECTORS = Object.freeze({
+    hideLeftBlogAside: ['aside.blog_container_aside'],
+    hideLeftNav: ['aside.layout-sidebar-aside'],
+    hideRightDirectory: ['#rightAsideConcision', '#rightAside', '.recommend-right_aside'],
+    hideComments: ['#comment'],
+    hideBottomToolbar: ['#toolBarBox', '#simple-sticky-userbar'],
+    hideBottomRecommend: ['.recommend-box', '.more-article', '.article-show-more', '.recommend-card-box'],
+    hideAiToolbar: ['.runner-box', '[class*="Container_"]:has([class^="chatMain"])', '#blogAiChat']
+  });
+  const RESOURCE_SEARCH_SELECTORS = Object.freeze({
+    resourceRecommend: ['#recommend', '.layout-right', '.csdn-side-toolbar'],
+    resourceIntro: ['.resource-desc', 'label.unfold-font'],
+    searchMask: ['.cknow-mask', '.mask-cover', '.mask-cover-img', '[class*="maskCover"]']
   });
   const SCAN_TRIGGER_SELECTOR = [
     '#articleContentId', 'h1.title-article', '#article_content', '#content_views',
@@ -196,11 +228,24 @@
     :is(.blog_container_aside, #rightAside, .recommend-right, .recommend-right_aside) { display: block !important; }
     :is(#mainBox, .container > main) { min-width: 0 !important; }
   `;
+  const ARTICLE_LAYOUT_CSS = Object.freeze({
+    hideLeftBlogAside: 'aside.blog_container_aside { display: none !important; }',
+    hideLeftNav: 'aside.layout-sidebar-aside { display: none !important; }',
+    hideRightDirectory: ':is(#rightAsideConcision, #rightAside, .recommend-right_aside) { display: none !important; }',
+    hideComments: '#comment { display: none !important; }',
+    hideBottomToolbar: ':is(#toolBarBox, #simple-sticky-userbar) { display: none !important; }',
+    hideBottomRecommend: ':is(.more-article, .article-show-more, .recommend-card-box) { display: none !important; }',
+    hideAiToolbar: ':is(.runner-box, #blogAiChat, [class*="Container_"]:has([class^="chatMain"])) { display: none !important; }'
+  });
   const TOOLBAR_CSS = String.raw`
     :is(.toolbar-btn-vip, .toolbar-btn-mp, .toolbar-btn-collect, .toolbar-btn-write,
         .toolbar-subMenu-box, .toolbar-menus > li[title*="课程"], .toolbar-menus > li[title*="插件"],
         .toolbar-menus > li[title*="认证"], .sidetool-writeguide-box) { display: none !important; }
   `;
+  const RESOURCE_CSS = Object.freeze({
+    resourceSidebarClean: ':is(#recommend, .layout-right, .csdn-side-toolbar) { display: none !important; }',
+    resourceExpand: '.resource-desc { max-height: none !important; overflow: visible !important; } label.unfold-font { display: none !important; }'
+  });
   const HOST_CSS = String.raw`
     #${PREFIX}-export-button {
       display: inline-flex; align-items: center; justify-content: center;
@@ -469,6 +514,7 @@
       if (state.settings.loginGuard) installPageLoginGuard();
     }
     if (isSearchPage() && state.settings.searchWatermark) removeSearchMasks();
+    if (isResourcePage()) ensureResourceTools();
     startWatcher();
     state.runtime.status = 'ready';
   }
@@ -646,6 +692,19 @@
 
   function removeSearchMasks() {
     document.querySelectorAll('.cknow-mask, .mask-cover, .mask-cover-img, [class*="maskCover"]').forEach((node) => node.remove());
+  }
+
+  function ensureResourceTools() {
+    if (state.settings.resourceExpand) {
+      document.querySelectorAll('.resource-desc').forEach((node) => {
+        node.style.maxHeight = 'none';
+        node.style.overflow = 'visible';
+      });
+      document.querySelectorAll('label.unfold-font').forEach((node) => node.remove());
+    }
+    if (state.settings.resourceSidebarClean) {
+      document.querySelectorAll('#recommend, .layout-right, .csdn-side-toolbar').forEach((node) => node.remove());
+    }
   }
 
   function installLoginGuard() {
@@ -936,6 +995,7 @@
           ensureComments();
         }
         if (isSearchPage() && state.settings.searchWatermark) removeSearchMasks();
+        if (isResourcePage()) ensureResourceTools();
       } catch (error) {
         state.runtime.lastError = error.message || '扫描失败';
       } finally {
@@ -952,6 +1012,7 @@
     if ((isArticlePage() || isSearchPage() || isResourcePage()) && state.settings.enabled) {
       titleHost = null;
       if (isArticlePage()) ensureExportButton();
+      if (isResourcePage()) ensureResourceTools();
       scheduleScan();
     }
   }
@@ -996,10 +1057,10 @@
             </div>
           </section>
           <section class="${PREFIX}-page" id="${PREFIX}-page-reading" role="tabpanel" aria-labelledby="${PREFIX}-tab-reading" data-page="reading" hidden>
-            <div class="${PREFIX}-section">${featureRows(['cleaner', 'focusLayout', 'keepSidebar', 'autoExpand', 'expandComments', 'copyTools', 'commentCopy', 'mediaTools'])}</div>
+            <div class="${PREFIX}-section">${featureRows(['cleaner', 'focusLayout', 'keepSidebar', 'hideLeftBlogAside', 'hideLeftNav', 'hideRightDirectory', 'hideComments', 'hideBottomToolbar', 'hideBottomRecommend', 'hideAiToolbar', 'autoExpand', 'expandComments', 'copyTools', 'commentCopy', 'mediaTools'])}</div>
           </section>
           <section class="${PREFIX}-page" id="${PREFIX}-page-site" role="tabpanel" aria-labelledby="${PREFIX}-tab-site" data-page="site" hidden>
-            <div class="${PREFIX}-section">${featureRows(['compactToolbar', 'loginGuard', 'searchWatermark', 'redirectLinks'])}</div>
+            <div class="${PREFIX}-section">${featureRows(['compactToolbar', 'loginGuard', 'searchWatermark', 'resourceExpand', 'resourceSidebarClean', 'redirectLinks'])}</div>
           </section>
           <section class="${PREFIX}-page" id="${PREFIX}-page-settings" role="tabpanel" aria-labelledby="${PREFIX}-tab-settings" data-page="settings" hidden>
             <div class="${PREFIX}-section">
@@ -1155,11 +1216,24 @@
       ensureCommentCopy();
     }
     if (isSearchPage() && state.settings.searchWatermark) removeSearchMasks();
+    if (isResourcePage()) ensureResourceTools();
     if (!observer) startWatcher();
     scheduleScan();
   }
 
   function buildRuntimeCss() {
+    const articleLayoutCss = isArticlePage()
+      ? Object.entries(ARTICLE_LAYOUT_CSS)
+        .filter(([key]) => state.settings[key])
+        .map(([, css]) => css)
+        .join('\n')
+      : '';
+    const resourceCss = isResourcePage()
+      ? Object.entries(RESOURCE_CSS)
+        .filter(([key]) => state.settings[key])
+        .map(([, css]) => css)
+        .join('\n')
+      : '';
     return [
       HOST_CSS,
       state.settings.cleaner ? (isResourcePage() ? RESOURCE_PURIFIER_CSS : PURIFIER_CSS) : '',
@@ -1169,6 +1243,8 @@
       state.settings.loginGuard ? LOGIN_CSS : '',
       state.settings.searchWatermark ? SEARCH_CSS : '',
       state.settings.keepSidebar && isArticlePage() ? SIDEBAR_CSS : '',
+      articleLayoutCss,
+      resourceCss,
       state.settings.compactToolbar ? TOOLBAR_CSS : ''
     ].filter(Boolean).join('\n');
   }
