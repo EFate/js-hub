@@ -125,6 +125,19 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await wait(200);
   assert.strictEqual(document.querySelectorAll('.hljs-button[data-cse-copy="1"]').length, beforeHidden, 'hidden page should not scan additions');
 
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+  document.dispatchEvent(new window.Event('visibilitychange'));
+  await wait(250);
+
+  const routeBefore = document.getElementById('cse-preload-style').textContent;
+  window.history.pushState({}, '', '/so/search?q=route-test');
+  document.dispatchEvent(new window.Event('soft-nav:end'));
+  await wait(250);
+  const routeAfter = document.getElementById('cse-preload-style').textContent;
+  assert.ok(routeBefore.includes(':where(.toolbar-advert'), 'article route should install common purifier');
+  assert.ok(!routeAfter.includes('.hljs-button'), 'search route must drop article-only CSS');
+  assert.strictEqual(document.querySelectorAll('#cse-export-button').length, 0, 'route change must remove the article export button');
+
   console.log('CSDN e2e: PASS');
   process.exit(0);
 })().catch((error) => {

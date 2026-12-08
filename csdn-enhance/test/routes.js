@@ -58,6 +58,8 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await wait(350);
   assert.ok(document.getElementById('cse-preload-style'), 'search page should mount startup style');
   assert.strictEqual(document.querySelectorAll('.mask-cover, .mask-cover-img, .cknow-mask').length, 0, 'search masks should be removed');
+  assert.ok(!document.getElementById('cse-preload-style').textContent.includes(':is(#article_content, #content_views) { max-width: 920px'), 'search page must not inherit article focus width');
+  assert.ok(!document.getElementById('cse-preload-style').textContent.includes('.recommend-box'), 'search page must not inherit article purifier rules');
 
   global.window.close();
   boot(RESOURCE_PAGE, 'https://download.csdn.net/download/example');
@@ -67,7 +69,8 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   assert.ok(document.getElementById('cse-preload-style').textContent.includes('.layout-right'), 'resource user-info selector should be in startup CSS');
   assert.ok(document.getElementById('cse-preload-style').textContent.includes('.csdn-side-toolbar'), 'resource toolbar selector should be in startup CSS');
   assert.ok(document.querySelector('.resource-desc').style.maxHeight === 'none', 'resource intro should be expanded');
-  assert.ok(!document.querySelector('label.unfold-font'), 'resource unfold label should be removed');
+  assert.ok(document.querySelector('label.unfold-font').hidden, 'resource unfold label should be hidden reversibly');
+  assert.ok(document.querySelectorAll('[data-cse-resource-hidden="1"]').length >= 1, 'resource sidebar targets should be marked, not deleted');
 
   console.log('Route regression: PASS');
   process.exit(0);

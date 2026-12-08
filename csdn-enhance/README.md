@@ -1,6 +1,6 @@
 # CSDN 阅读增强助手
 
-版本：`1.0.3`
+版本：`1.0.4`
 
 把 CSDN 文章、搜索与资源页改造成更轻、更专注的界面：进入页面即在 document-start 阶段应用可逆净化与布局样式，清掉干扰块，恢复复制、展开与评论工具，补回图片和公式源信息，并把正文导出为 Markdown。设置统一放在管理器菜单和自有面板里，默认不需要额外操作。
 
@@ -36,12 +36,14 @@
 - 管理器菜单「打开 CSDN 增强面板」可查看命中统计并切换功能；面板分概览、阅读、站点、设置四页。
 - `link.csdn.net` 页面只接受明确的 http/https `target`，其他目标不跳转。
 - 面板设置会即时重建净化、版式与导出入口；关闭总开关会解除观察器。
+- 软导航会重新计算当前路由：文章专属规则不会残留到搜索或资源页。
 
 ## 权限与数据
 
 - 只使用 `GM_getValue`、`GM_setValue` 保存开关；不发送文章内容。
 - 不接入账号、Cookie、私信或发布接口。
 - Markdown 导出完全在本地生成，不经过第三方转换服务。
+- 真实浏览器验证脚本使用本地 Chrome 进程、CDP 与本地夹具，不会请求或上传用户数据。
 
 ## 已知限制
 
@@ -62,6 +64,7 @@
 node csdn-enhance/test/test.js
 node csdn-enhance/test/e2e.js
 node csdn-enhance/test/routes.js
+node csdn-enhance/test/real-page.js
 ```
 
 ## 许可证

@@ -62,7 +62,7 @@
     .cse-setting + .cse-setting { border-top:1px solid var(--ghb-bd-2); }
     .cse-copy { flex:1; min-width:0; }
     .cse-setting-title { color:var(--ghb-fg); }
-    .cse-setting-desc { color:var(--ghb-fg-2); font-size:12px; }
+    .cse-setting-desc { color:var(--ghb-fg-2); font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
     .cse-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:14px; }
     .cse-kpi { min-width:0; padding:11px 12px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-2); }
     .cse-kpi-label { overflow:hidden; color:var(--ghb-fg-3); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
@@ -82,7 +82,7 @@
     .cse-switch input:checked + i::after { transform:translateX(18px); }
     .cse-footer { display:flex; justify-content:flex-end; gap:8px; padding:12px 16px; border-top:1px solid var(--ghb-bd-2); background:var(--ghb-bg-2); }
     #cse-toasts { position:fixed; left:50%; bottom:24px; z-index:2147483004; display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; transform:translateX(-50%); }
-    .cse-toast { max-width:min(560px,calc(100vw - 32px)); padding:9px 13px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-3); color:var(--ghb-fg); box-shadow:0 8px 24px rgba(0,0,0,.24); font-size:12px; opacity:0; transform:translateY(10px); transition:opacity .22s,transform .22s; }
+    .cse-toast { max-width:min(560px,calc(100vw - 32px)); padding:9px 13px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-3); color:var(--ghb-fg); box-shadow:0 8px 24px rgba(0,0,0,.24); font-size:12px; line-height:1.55; overflow-wrap:anywhere; opacity:0; transform:translateY(10px); transition:opacity .22s,transform .22s; }
     .cse-toast.cse-ok { border-color:var(--ghb-good); }
     .cse-toast.cse-err { border-color:var(--ghb-bad); }
     .cse-toast.cse-show { opacity:1; transform:none; }
@@ -125,7 +125,6 @@
     .cse-comment-copy:hover { color: var(--ghb-accent, #5bd68f); border-color: var(--ghb-accent, #5bd68f); }
     @media (prefers-reduced-motion: reduce) { .cse-formula-copy { transition: none; } }
 
-.cse-purified { color: inherit; }
 :where(.toolbar-advert,.toolbar-adver-btn,.toolbar-creative-mp,#csdn-toolbar .icon-fire,#marketingBox,.simple-ad-slot,.simple-ad-slot-right,#dmp_ad_58,#footerRightAds,#recommendNps,.csdn-side-toolbar,.toolbar-btn-vip,.member.slide-box,.kp_bos_swiper,.csdn-shop-window-common,#csdn-shop-window,#csdn-shop-window-top,.csdn-new-user-gift-bubble,.toolbar-notice-bubble,.msg-bubble,.passport-login-container,.passport-login-mark,.passport-login-tip-container,.login-mark,#passportbox,.hide-article-box,.hide-article-pos,.blog-footer-bottom,.bottom-pub-footer,.article-copyright,.aside-box-footer,#asideHotArticle,#asideNewComments,#asideNewNps,#asideSearchArticle,#blogColumnPayAdvert,#recommendNps,#asideWriteGuide,.sidetool-writeguide-box,.recommend-box,.recommend-item-box,.run-box,.runner-box,.course-card,.simple-blue-card,.ai-abstract-box,.blog_tip_box,.mediav_ad,.recommend-ad-box,.postTime,.reward-user-box,.shareSuggest,.template-box,.triplet-prompt,.recommend-tit-mod,.tool-active-list,#treeSkill,.swiper-slide-box-remuneration,#csdn-redpack,.csdn-redpack-lottery-btn-box,.csdn-highschool-window,.leftPop,.totast-box,.fouce_close_btn,.toolbar-btns .msg-bubble,.comment-sofa-flag) { display: none !important; }
 
     :is(#mainBox, .container > main, main .blog-content-box) { max-width: 1120px !important; }
@@ -149,16 +148,13 @@
     .login-mark, .login-box, .passport-login-container { display: none !important; }
 
 
-    :is(.cknow-mask, .mask-cover, .mask-cover-img, [class*="maskCover"]) { display: none !important; }
-
-
     :is(.blog_container_aside, #rightAside, .recommend-right, .recommend-right_aside) { display: block !important; }
     :is(#mainBox, .container > main) { min-width: 0 !important; }
-  </style><style>html,body{margin:0;min-height:100%;background:#070b0f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif}.preview{position:fixed;left:18px;top:18px;max-width:330px;padding:10px 12px;border:1px solid #263641;border-radius:10px;background:#0b1014;color:#a3b1bb;font-size:12px;line-height:1.6}.preview b{color:#e9eef2}</style></head><body><div class="preview"><b>CSDN 阅读增强助手 v1.0.3</b><br>概览页：页面模式、净化命中、展开项、导出入口与运行状态；支持阅读 / 站点 / 设置四页。</div><section id="cse-panel" role="dialog" aria-modal="true" aria-labelledby="cse-title" class="cse-open">
+  </style><style>html,body{margin:0;min-height:100%;background:#070b0f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif}.preview{position:fixed;left:18px;top:18px;max-width:330px;padding:10px 12px;border:1px solid #263641;border-radius:10px;background:#0b1014;color:#a3b1bb;font-size:12px;line-height:1.6}.preview b{color:#e9eef2}</style></head><body><div class="preview"><b>CSDN 阅读增强助手 v1.0.4</b><br>概览页：页面模式、净化命中、展开项、导出入口与运行状态；支持阅读 / 站点 / 设置四页。</div><section id="cse-panel" role="dialog" aria-modal="true" aria-labelledby="cse-title" class="cse-open">
         <header class="cse-head">
           <span class="cse-brand" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"></rect><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5h8l3 3v3M9 7.5v17h14v-9"></path><path d="M12 12h6M12 16h7M12 20h5"></path><path d="M18.5 14.5l2.5 2.5-2.5 2.5M21 17h5"></path></g></svg></span>
           <h2 class="cse-title" id="cse-title">CSDN 阅读增强助手</h2>
-          <span class="cse-ver">v1.0.3</span>
+          <span class="cse-ver">v1.0.4</span>
           <span class="cse-spacer"></span>
           <button class="cse-icon-btn" type="button" data-close="" aria-label="关闭面板">×</button>
         </header>
@@ -343,7 +339,7 @@
             <div class="cse-section">
               <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">启用脚本</div><div class="cse-setting-desc">总开关；关闭后停止扫描并移除当前增强。</div></div><label class="cse-switch" aria-label="启用脚本"><input type="checkbox" data-setting="enabled" checked=""><i aria-hidden="true"></i></label></div>
               <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">导出 Markdown</div><div class="cse-setting-desc">立即从正文生成当前文章 Markdown。</div></div><button class="cse-btn cse-primary" type="button" data-action="export">导出</button></div>
-              <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">版本与许可</div><div class="cse-setting-desc">v1.0.3 · MIT · <a href="https://github.com/EFate/js-hub" target="_blank" rel="noreferrer">仓库</a></div></div><span class="cse-page-tag">MIT</span></div>
+              <div class="cse-setting"><div class="cse-copy"><div class="cse-setting-title">版本与许可</div><div class="cse-setting-desc">v1.0.4 · MIT · <a href="https://github.com/EFate/js-hub" target="_blank" rel="noreferrer">仓库</a></div></div><span class="cse-page-tag">MIT</span></div>
             </div>
           </section>
         </div>

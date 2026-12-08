@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CSDN 阅读增强助手
 // @namespace    js-hub/csdn-enhance
-// @version      1.0.3
+// @version      1.0.4
 // @description  CSDN 全站轻量增强：净化、阅读版式、侧栏/工具栏控制、复制/评论/图片/LaTeX 工具、登录守卫、外链直达和 Markdown 导出。
 // @author       EFate
 // @copyright    2026 EFate
@@ -35,12 +35,12 @@
   const META = Object.freeze({
     id: 'csdn-enhance',
     name: 'CSDN 阅读增强助手',
-    version: '1.0.3',
+    version: '1.0.4',
     namespace: 'js-hub/csdn-enhance',
     license: 'MIT',
     repository: 'https://github.com/EFate/js-hub'
   });
-  const VERSION = '1.0.3';
+  const VERSION = '1.0.4';
   const PREFIX = 'cse';
   const KEYS = Object.freeze({
     settings: `${META.id}.settings.v1`
@@ -173,6 +173,8 @@
   let panelOpen = false;
   let lastFocus = null;
   let toastTimer = 0;
+  let routeSyncBound = false;
+  let scanInvocationId = 0;
 
   const state = {
     settings: readSettings(),
@@ -191,9 +193,11 @@
   const iconGlobe = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
   const iconGear = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21h-4v-.09A1.7 1.7 0 0 0 9 19.37a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.63 15H4.54v-4h.09A1.7 1.7 0 0 0 6.63 10a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 11 5.63V5.55h4v.09A1.7 1.7 0 0 0 12 7.63a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 16.37 10h.09v4h-.09a1.7 1.7 0 0 0-1.55 1Z"/></svg>';
 
-  const PURIFIER_BASE_SELECTORS = [...CLEANER_GROUPS.common, ...CLEANER_GROUPS.article, ...CLEANER_GROUPS.modal, ...CLEANER_GROUPS.comment];
+  const COMMON_PURIFIER_SELECTORS = [...CLEANER_GROUPS.common, ...CLEANER_GROUPS.modal];
+  const ARTICLE_PURIFIER_SELECTORS = [...CLEANER_GROUPS.common, ...CLEANER_GROUPS.article, ...CLEANER_GROUPS.modal, ...CLEANER_GROUPS.comment];
   const RESOURCE_PURIFIER_SELECTORS = [...CLEANER_GROUPS.common, ...CLEANER_GROUPS.sidebar, ...CLEANER_GROUPS.modal];
-  const PURIFIER_CSS = `.${PREFIX}-purified { color: inherit; }\n:where(${PURIFIER_BASE_SELECTORS.join(',')}) { display: none !important; }`;
+  const COMMON_PURIFIER_CSS = `:where(${COMMON_PURIFIER_SELECTORS.join(',')}) { display: none !important; }`;
+  const ARTICLE_PURIFIER_CSS = `:where(${ARTICLE_PURIFIER_SELECTORS.join(',')}) { display: none !important; }`;
   const RESOURCE_PURIFIER_CSS = `:where(${RESOURCE_PURIFIER_SELECTORS.join(',')}) { display: none !important; }`;
   const FOCUS_CSS = String.raw`
     :is(#mainBox, .container > main, main .blog-content-box) { max-width: 1120px !important; }
@@ -241,6 +245,10 @@
     resourceSidebarClean: ':is(#recommend, .layout-right, .csdn-side-toolbar) { display: none !important; }',
     resourceExpand: '.resource-desc { max-height: none !important; overflow: visible !important; } label.unfold-font { display: none !important; }'
   });
+  const RESOURCE_ATTR_CSS = String.raw`
+    [data-cse-resource-hidden="1"] { display: none !important; }
+    [data-cse-resource-label="1"] { display: none !important; }
+  `;
   const HOST_CSS = String.raw`
     #${PREFIX}-export-button {
       display: inline-flex; align-items: center; justify-content: center;
@@ -332,7 +340,7 @@
     .${PREFIX}-setting + .${PREFIX}-setting { border-top:1px solid var(--ghb-bd-2); }
     .${PREFIX}-copy { flex:1; min-width:0; }
     .${PREFIX}-setting-title { color:var(--ghb-fg); }
-    .${PREFIX}-setting-desc { color:var(--ghb-fg-2); font-size:12px; }
+    .${PREFIX}-setting-desc { color:var(--ghb-fg-2); font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
     .${PREFIX}-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:14px; }
     .${PREFIX}-kpi { min-width:0; padding:11px 12px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-2); }
     .${PREFIX}-kpi-label { overflow:hidden; color:var(--ghb-fg-3); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
@@ -352,7 +360,7 @@
     .${PREFIX}-switch input:checked + i::after { transform:translateX(18px); }
     .${PREFIX}-footer { display:flex; justify-content:flex-end; gap:8px; padding:12px 16px; border-top:1px solid var(--ghb-bd-2); background:var(--ghb-bg-2); }
     #${PREFIX}-toasts { position:fixed; left:50%; bottom:24px; z-index:2147483004; display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; transform:translateX(-50%); }
-    .${PREFIX}-toast { max-width:min(560px,calc(100vw - 32px)); padding:9px 13px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-3); color:var(--ghb-fg); box-shadow:0 8px 24px rgba(0,0,0,.24); font-size:12px; opacity:0; transform:translateY(10px); transition:opacity .22s,transform .22s; }
+    .${PREFIX}-toast { max-width:min(560px,calc(100vw - 32px)); padding:9px 13px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-3); color:var(--ghb-fg); box-shadow:0 8px 24px rgba(0,0,0,.24); font-size:12px; line-height:1.55; overflow-wrap:anywhere; opacity:0; transform:translateY(10px); transition:opacity .22s,transform .22s; }
     .${PREFIX}-toast.${PREFIX}-ok { border-color:var(--ghb-good); }
     .${PREFIX}-toast.${PREFIX}-err { border-color:var(--ghb-bad); }
     .${PREFIX}-toast.${PREFIX}-show { opacity:1; transform:none; }
@@ -390,6 +398,10 @@
     if (isArticlePage() || isSearchPage() || isResourcePage()) startPage();
   }
 
+  function isCsdnHost(hostname = location.hostname) {
+    return hostname === 'csdn.net' || hostname.endsWith('.csdn.net');
+  }
+
   function getRoute() {
     if (isArticlePage()) return 'article';
     if (isLinkPage()) return 'link';
@@ -399,7 +411,7 @@
   }
 
   function isArticlePage(pathname = location.pathname) {
-    return location.hostname.endsWith('.csdn.net') && /\/article\/details\//.test(pathname);
+    return isCsdnHost() && /\/article\/details\//.test(pathname);
   }
 
   function isLinkPage() {
@@ -407,11 +419,11 @@
   }
 
   function isSearchPage() {
-    return location.hostname === 'so.csdn.net' || location.pathname.startsWith('/so/');
+    return isCsdnHost() && (location.hostname === 'so.csdn.net' || location.pathname.startsWith('/so/'));
   }
 
   function isResourcePage() {
-    return location.hostname === 'download.csdn.net' || location.hostname === 'wenku.csdn.net';
+    return isCsdnHost() && (location.hostname === 'download.csdn.net' || location.hostname === 'wenku.csdn.net');
   }
 
   function normalizeUrl(value, base = location.href) {
@@ -567,6 +579,19 @@
     return Promise.resolve(legacyCopy(text));
   }
 
+  function syncCopySelection() {
+    document.querySelectorAll('#content_views, #article_content').forEach((content) => {
+      if (!(content instanceof HTMLElement)) return;
+      if (state.settings.copyTools) {
+        content.style.setProperty('user-select', 'text', 'important');
+        content.style.setProperty('-webkit-user-select', 'text', 'important');
+      } else {
+        content.style.removeProperty('user-select');
+        content.style.removeProperty('-webkit-user-select');
+      }
+    });
+  }
+
   function legacyCopy(text) {
     let area = null;
     try {
@@ -666,6 +691,12 @@
     });
   }
 
+  function syncCommentCopyVisibility() {
+    document.querySelectorAll(`.${PREFIX}-comment-copy`).forEach((node) => {
+      node.hidden = !state.settings.commentCopy;
+    });
+  }
+
   function ensureCommentCopy() {
     if (!state.settings.commentCopy) return;
     document.querySelectorAll('.comment-box').forEach((box) => {
@@ -694,15 +725,35 @@
   }
 
   function ensureResourceTools() {
+    if (state.settings.resourceSidebarClean) {
+      document.querySelectorAll('#recommend, .layout-right, .csdn-side-toolbar').forEach((node) => node.setAttribute('data-cse-resource-hidden', '1'));
+    } else {
+      document.querySelectorAll('[data-cse-resource-hidden="1"]').forEach((node) => node.removeAttribute('data-cse-resource-hidden'));
+    }
     if (state.settings.resourceExpand) {
       document.querySelectorAll('.resource-desc').forEach((node) => {
+        if (!node.dataset.cseResourceExpanded) {
+          node.dataset.cseResourceExpanded = node.style.maxHeight || '__none__';
+        }
         node.style.maxHeight = 'none';
         node.style.overflow = 'visible';
       });
-      document.querySelectorAll('label.unfold-font').forEach((node) => node.remove());
-    }
-    if (state.settings.resourceSidebarClean) {
-      document.querySelectorAll('#recommend, .layout-right, .csdn-side-toolbar').forEach((node) => node.remove());
+      document.querySelectorAll('label.unfold-font').forEach((node) => {
+        node.dataset.cseResourceLabel = '1';
+        node.hidden = true;
+      });
+    } else {
+      document.querySelectorAll('[data-cse-resource-label="1"]').forEach((node) => {
+        node.hidden = false;
+        delete node.dataset.cseResourceLabel;
+      });
+      document.querySelectorAll('[data-cse-resource-expanded]').forEach((node) => {
+        const original = node.dataset.cseResourceExpanded;
+        if (original && original !== '__none__') node.style.maxHeight = original;
+        else node.style.removeProperty('max-height');
+        node.style.removeProperty('overflow');
+        delete node.dataset.cseResourceExpanded;
+      });
     }
   }
 
@@ -924,9 +975,25 @@
       attributeFilter: ['class', 'open', 'aria-hidden']
     });
     scheduleScan();
-    document.addEventListener('turbo:load', onRouteChange);
-    document.addEventListener('pjax:end', onRouteChange);
-    document.addEventListener('soft-nav:end', onRouteChange);
+    if (!routeSyncBound) {
+      routeSyncBound = true;
+      document.addEventListener('turbo:load', onRouteChange);
+      document.addEventListener('pjax:end', onRouteChange);
+      document.addEventListener('soft-nav:end', onRouteChange);
+      window.addEventListener('popstate', onRouteChange);
+      window.addEventListener('hashchange', onRouteChange);
+      for (const method of ['pushState', 'replaceState']) {
+        const original = window.history?.[method];
+        if (typeof original !== 'function' || original.__cseWrapped) continue;
+        const wrapped = function (...args) {
+          const result = original.apply(this, args);
+          onRouteChange();
+          return result;
+        };
+        wrapped.__cseWrapped = true;
+        window.history[method] = wrapped;
+      }
+    }
     document.addEventListener('click', onDocumentClick, true);
   }
 
@@ -976,9 +1043,10 @@
     if (!scanFirstAt) scanFirstAt = now;
     const remaining = Math.max(0, LIMITS.maxWait - (now - scanFirstAt));
     clearTimeout(scanTimer);
+    const invocationId = ++scanInvocationId;
     scanTimer = setTimeout(() => {
       scanTimer = 0;
-      if (scanning) return;
+      if (scanning || invocationId !== scanInvocationId) return;
       scanning = true;
       scanFirstAt = 0;
       scanDirty = false;
@@ -998,7 +1066,10 @@
       } catch (error) {
         state.runtime.lastError = error.message || '扫描失败';
       } finally {
-        setTimeout(() => { scanning = false; if (scanDirty) scheduleScan(); }, 0);
+        setTimeout(() => {
+          scanning = false;
+          if (scanDirty && invocationId === scanInvocationId) scheduleScan();
+        }, 0);
       }
     }, Math.min(LIMITS.scanDelay, remaining));
   }
@@ -1008,8 +1079,12 @@
     if (next === lastRouteKey) return;
     lastRouteKey = next;
     state.runtime.route = getRoute();
+    titleHost = null;
+    document.getElementById(`${PREFIX}-export-button`)?.remove();
+    document.querySelectorAll(`.${PREFIX}-comment-copy`).forEach((node) => node.remove());
+    installStartupStyle();
+    syncCopySelection();
     if ((isArticlePage() || isSearchPage() || isResourcePage()) && state.settings.enabled) {
-      titleHost = null;
       if (isArticlePage()) ensureExportButton();
       if (isResourcePage()) ensureResourceTools();
       scheduleScan();
@@ -1185,6 +1260,12 @@
       earlyStyle?.remove();
       document.getElementById(`${PREFIX}-export-button`)?.remove();
       document.querySelectorAll(`.${PREFIX}-comment-copy`).forEach((node) => node.remove());
+      document.querySelectorAll('[data-cse-resource-hidden="1"],[data-cse-resource-label="1"],[data-cse-resource-expanded]').forEach((node) => {
+        node.removeAttribute('data-cse-resource-hidden');
+        node.removeAttribute('data-cse-resource-label');
+        node.removeAttribute('data-cse-resource-expanded');
+      });
+      syncCopySelection();
       state.runtime.status = 'idle';
       observer?.disconnect();
       observer = null;
@@ -1202,6 +1283,8 @@
     }
     if (isSearchPage() && state.settings.searchWatermark) removeSearchMasks();
     if (isResourcePage()) ensureResourceTools();
+    syncCopySelection();
+    syncCommentCopyVisibility();
     if (!observer) startWatcher();
     scheduleScan();
   }
@@ -1219,17 +1302,21 @@
         .map(([, css]) => css)
         .join('\n')
       : '';
+    const purifierCss = isArticlePage() ? ARTICLE_PURIFIER_CSS
+      : isResourcePage() ? RESOURCE_PURIFIER_CSS
+        : COMMON_PURIFIER_CSS;
     return [
       HOST_CSS,
-      state.settings.cleaner ? (isResourcePage() ? RESOURCE_PURIFIER_CSS : PURIFIER_CSS) : '',
-      state.settings.focusLayout ? FOCUS_CSS : '',
-      state.settings.autoExpand ? EXPAND_CSS : '',
-      state.settings.copyTools ? COPY_CSS : '',
+      state.settings.cleaner ? purifierCss : '',
+      state.settings.focusLayout && isArticlePage() ? FOCUS_CSS : '',
+      state.settings.autoExpand && isArticlePage() ? EXPAND_CSS : '',
+      state.settings.copyTools && isArticlePage() ? COPY_CSS : '',
       state.settings.loginGuard ? LOGIN_CSS : '',
-      state.settings.searchWatermark ? SEARCH_CSS : '',
+      state.settings.searchWatermark && isSearchPage() ? SEARCH_CSS : '',
       state.settings.keepSidebar && isArticlePage() ? SIDEBAR_CSS : '',
       articleLayoutCss,
       resourceCss,
+      isResourcePage() ? RESOURCE_ATTR_CSS : '',
       state.settings.compactToolbar ? TOOLBAR_CSS : ''
     ].filter(Boolean).join('\n');
   }
