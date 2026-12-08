@@ -47,7 +47,7 @@ global.Node = window.Node;
 window.matchMedia = window.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {} }));
 
 const values = new Map();
-global.GM_info = { script: { version: '1.5.12' } };
+global.GM_info = { script: { version: '1.5.13' } };
 global.GM_getValue = (key, fallback) => values.has(key) ? values.get(key) : fallback;
 global.GM_setValue = (key, value) => values.set(key, value);
 global.GM_deleteValue = (key) => values.delete(key);

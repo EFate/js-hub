@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub 加速 & 增强助手
 // @namespace    js-hub/github-accelerate
-// @version      1.5.12
+// @version      1.5.13
 // @description  GitHub 镜像加速下载 + Release 增强显示：多源节点发现（双聚合接口 + 内置公益镜像池兜底 + 自建节点，统一管理测速）、直链交付（只管发射，兼容 Gopeed）；并对 Release 文件分组排序、显示下载量、精确时间、折叠日志。
 // @author       EFate
 // @copyright    2026 EFate
@@ -58,7 +58,7 @@
      * ==================================================================== */
 
     const NS = 'ghBoost';
-    const VERSION = '1.5.12';
+    const VERSION = '1.5.13';
     const VERSION_LABEL = 'v' + VERSION;
     const AUTHOR = 'EFate';
     const TAG = '[' + NS + ']';
@@ -405,6 +405,7 @@
         OS_OPTIONS: [
             { value: 'windows', label: 'Windows' },
             { value: 'mac', label: 'macOS' },
+            { value: 'harmony', label: 'HarmonyOS' },
             { value: 'linux', label: 'Linux' },
             { value: 'android', label: 'Android' },
             { value: 'ios', label: 'iOS' }
@@ -418,6 +419,12 @@
 
         getCurrentOS() {
             const ua = navigator.userAgent.toLowerCase();
+            const platform = String(
+                (navigator.userAgentData && navigator.userAgentData.platform) ||
+                navigator.platform ||
+                ''
+            ).toLowerCase();
+            if (ua.includes('harmony') || ua.includes('openharmony') || ua.includes('arkweb') || ua.includes('ohos') || platform.includes('harmony')) return 'harmony';
             if (ua.includes('win')) return 'windows';
             if (ua.includes('mac')) return 'mac';
             if (ua.includes('android')) return 'android';
@@ -442,7 +449,7 @@
             if (p.includes('arm') || ua.includes('armv7') || ua.includes('armhf')) return 'arm32';
             if (p.includes('i386') || p.includes('i686') || ua.includes('i386') || ua.includes('i686')) return 'x86';
             const os = this.getCurrentOS();
-            if (os === 'mac') return 'arm64';   // Apple Silicon 已成主流
+            if (os === 'mac' || os === 'harmony') return 'arm64';   // Apple Silicon 与鸿蒙手机/平板均以 ARM64 为主
             return 'x86_64';
         },
 
@@ -465,9 +472,10 @@
             if (n.endsWith('.sig') || n.endsWith('.sha256') || n.endsWith('.pem') || n.endsWith('.blockmap')) {
                 return { id: 'meta', showTag: false };
             }
-            if (n.includes('source') || (n.endsWith('.tar.gz') && !n.endsWith('.app.tar.gz') && !n.includes('linux') && !n.includes('mac') && !n.includes('win'))) {
+            if (n.includes('source') || (n.endsWith('.tar.gz') && !n.endsWith('.app.tar.gz') && !n.includes('linux') && !n.includes('mac') && !n.includes('win') && !n.includes('harmony') && !n.includes('ohos'))) {
                 return { id: 'source', showTag: false };
             }
+            if (n.endsWith('.hap') || n.endsWith('.hsp')) return { id: 'harmony', name: '鸿蒙', showTag: true };
             if (n.endsWith('.exe') || n.endsWith('.msi') || n.includes('-win') || n.includes('_win')) {
                 return { id: 'windows', name: 'Win', showTag: true };
             }
@@ -480,6 +488,9 @@
             if (n.endsWith('.ipa')) {
                 return { id: 'ios', name: 'iOS', showTag: true };
             }
+            if (n.includes('harmonyos') || n.includes('openharmony') || n.includes('-ohos') || n.includes('_ohos')) {
+                return { id: 'harmony', name: '鸿蒙', showTag: true };
+            }
             if (n.endsWith('.deb')) return { id: 'linux-deb', name: 'Debian', showTag: true };
             if (n.endsWith('.rpm')) return { id: 'linux-rpm', name: 'RedHat', showTag: true };
             if (n.endsWith('.appimage')) return { id: 'linux-appimage', name: 'AppImage', showTag: true };
@@ -491,7 +502,7 @@
 
         // 分组 id → 样式类（linux-* 细分缺失时回退 linux-other，移动端合并）
         GROUP_CLASS: {
-            windows: 'gh-group-win', mac: 'gh-group-mac',
+            windows: 'gh-group-win', mac: 'gh-group-mac', harmony: 'gh-group-harmony',
             'linux-deb': 'gh-group-linux-deb', 'linux-rpm': 'gh-group-linux-rpm',
             'linux-arch': 'gh-group-linux-arch', 'linux-appimage': 'gh-group-linux-appimage',
             'linux-flatpak': 'gh-group-linux-flatpak'
@@ -510,7 +521,7 @@
         GROUP_BASE: {
             windows: 9000, mac: 8000, 'linux-deb': 7000, 'linux-rpm': 6000,
             'linux-appimage': 5200, 'linux-flatpak': 5000, 'linux-arch': 4500,
-            'linux-other': 4000, android: 3500, ios: 3000, other: 2000,
+            'linux-other': 4000, harmony: 3800, android: 3500, ios: 3000, other: 2000,
             meta: -1000, source: -2000
         },
 
@@ -537,7 +548,7 @@
             if (fileArch === currentArch) innerScore += 500;
             else innerScore += this.ARCH_SCORE[fileArch] || 0;
 
-            if (name.endsWith('.exe') || name.endsWith('.dmg') || name.endsWith('.appimage') || name.endsWith('.flatpak') || name.endsWith('.apk')) innerScore += 10;
+            if (name.endsWith('.exe') || name.endsWith('.dmg') || name.endsWith('.appimage') || name.endsWith('.flatpak') || name.endsWith('.apk') || name.endsWith('.hap') || name.endsWith('.hsp')) innerScore += 10;
             if (name.endsWith('.zip') || name.endsWith('.7z')) innerScore += 5;
 
             return groupScore + innerScore;
@@ -1612,7 +1623,7 @@
                     '      <tr><td><strong>x86</strong></td><td>i386、i686、32 位</td><td>老电脑、旧工控机</td><td>Intel/AMD 32 位，已逐渐淘汰</td></tr>' +
                     '      <tr><td><strong>x86_64</strong></td><td>amd64、x64</td><td>大多数 Windows/Linux PC</td><td>桌面与服务器最常见</td></tr>' +
                     '      <tr><td><strong>ARM32</strong></td><td>armv7、armeabi-v7a</td><td>老安卓手机、树莓派早期</td><td>32 位 ARM</td></tr>' +
-                    '      <tr><td><strong>ARM64</strong></td><td>aarch64、arm64</td><td>新安卓手机、Apple Silicon、树莓派 3/4/5</td><td>移动设备主流</td></tr>' +
+                    '      <tr><td><strong>ARM64</strong></td><td>aarch64、arm64</td><td>新安卓 / 鸿蒙手机、平板、Apple Silicon、树莓派 3/4/5</td><td>移动设备主流</td></tr>' +
                     '    </tbody>' +
                     '  </table>' +
                     '</div>';
@@ -1908,6 +1919,10 @@ html[data-color-mode="light"]{
     .gh-group-mac:hover { background-color: var(--color-done-muted, rgba(137,87,229,0.15)) !important; }
     .gh-group-mac a[href*="/releases/download/"], .gh-group-mac a[href*="/archive/"] { color: var(--color-done-emphasis, #8957e5) !important; }
 
+    .gh-group-harmony { border-left: 4px solid var(--color-success-emphasis, #2da44e) !important; background-color: var(--color-success-subtle, rgba(46,160,67,0.1)) !important; }
+    .gh-group-harmony:hover { background-color: var(--color-success-muted, rgba(46,160,67,0.15)) !important; }
+    .gh-group-harmony a[href*="/releases/download/"], .gh-group-harmony a[href*="/archive/"] { color: var(--color-success-emphasis, #2da44e) !important; }
+
     .gh-group-mobile { border-left: 4px solid #e3b341 !important; background-color: rgba(227,179,65,0.12) !important; }
     .gh-group-mobile:hover { background-color: rgba(227,179,65,0.18) !important; }
     .gh-group-mobile a[href*="/releases/download/"], .gh-group-mobile a[href*="/archive/"] { color: #e3b341 !important; }
@@ -1941,6 +1956,7 @@ html[data-color-mode="light"]{
     .gh-platform-tag { background-color: transparent !important; }
     .gh-platform-tag.gh-tag-win { color: var(--color-accent-emphasis, #1f6feb) !important; border-color: var(--color-accent-emphasis, #1f6feb) !important; }
     .gh-platform-tag.gh-tag-mac { color: var(--color-done-emphasis, #8957e5) !important; border-color: var(--color-done-emphasis, #8957e5) !important; }
+    .gh-platform-tag.gh-tag-harmony { color: var(--color-success-emphasis, #2da44e) !important; border-color: var(--color-success-emphasis, #2da44e) !important; }
     .gh-platform-tag.gh-tag-mobile { color: #e3b341 !important; border-color: #e3b341 !important; }
     .gh-platform-tag.gh-tag-linux-rpm { color: var(--color-danger-emphasis, #f85149) !important; border-color: var(--color-danger-emphasis, #f85149) !important; }
     .gh-platform-tag.gh-tag-linux-deb { color: var(--color-severe-emphasis, #db6d28) !important; border-color: var(--color-severe-emphasis, #db6d28) !important; }
