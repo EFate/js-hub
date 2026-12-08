@@ -61,12 +61,15 @@ global.GM_addStyle = (css) => {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function sourceContract() {
-  assert.ok(/const VERSION = '1\.0\.3';/.test(SOURCE), 'VERSION should be statically parseable');
-  assert.ok(/@version\s+1\.0\.3/.test(SOURCE), 'Meta version should match');
-  assert.ok(/version: '1\.0\.3'/.test(SOURCE), 'runtime META version should match');
+  assert.ok(/const VERSION = '1\.0\.4';/.test(SOURCE), 'VERSION should be statically parseable');
+  assert.ok(/@version\s+1\.0\.4/.test(SOURCE), 'Meta version should match');
+  assert.ok(/version: '1\.0\.4'/.test(SOURCE), 'runtime META version should match');
   assert.ok(!/EARLY_SAFE_CSS/.test(SOURCE), 'legacy delayed early-safe CSS should be removed');
   assert.ok(/hideLeftBlogAside/.test(SOURCE) && /resourceExpand/.test(SOURCE), 'expanded capability settings should exist');
   assert.ok(/attributeFilter: \['class', 'open', 'aria-hidden'\]/.test(SOURCE), 'attribute observations should be filtered');
+  assert.ok(/routeSyncBound/.test(SOURCE), 'route listeners should be single-bound');
+  assert.ok(/scanInvocationId/.test(SOURCE), 'stale scan timers should be invalidated');
+  assert.ok(/ARTICLE_PURIFIER_CSS/.test(SOURCE) && /COMMON_PURIFIER_CSS/.test(SOURCE), 'route-specific purifier CSS should be separated');
   assert.ok(/MAX_WAIT/.test(SOURCE) || /maxWait/.test(SOURCE), 'scanner should have a max wait');
   assert.ok(/document\.hidden/.test(SOURCE), 'scanner should pause for hidden pages');
   assert.ok(!/setInterval\s*\(/.test(SOURCE), 'no persistent interval polling');
