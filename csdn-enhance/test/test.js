@@ -31,20 +31,6 @@ const dom = new JSDOM(PAGE, {
   runScripts: 'outside-only',
   pretendToBeVisual: true
 });
-const { window } = dom;
-global.window = window;
-global.document = window.document;
-global.location = window.location;
-global.Blob = window.Blob;
-global.URL = window.URL;
-global.requestAnimationFrame = window.requestAnimationFrame.bind(window);
-global.cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
-global.MutationObserver = window.MutationObserver;
-global.HTMLElement = window.HTMLElement;
-global.Node = window.Node;
-global.Element = window.Element;
-Object.defineProperty(global, 'navigator', { configurable: true, value: window.navigator });
-window.matchMedia = window.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {} }));
 
 const values = new Map();
 let clipboard = '';
@@ -52,18 +38,30 @@ global.GM_getValue = (key, fallback) => values.has(key) ? values.get(key) : fall
 global.GM_setValue = (key, value) => values.set(key, value);
 global.GM_registerMenuCommand = () => 1;
 global.GM_setClipboard = (value) => { clipboard += value; };
-global.GM_addStyle = (css) => {
-  const style = document.createElement('style');
-  style.textContent = css;
-  document.head.appendChild(style);
-};
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function bindDom(dom) {
+  const { window } = dom;
+  global.window = window;
+  global.document = window.document;
+  global.location = window.location;
+  global.Blob = window.Blob;
+  global.URL = window.URL;
+  global.requestAnimationFrame = window.requestAnimationFrame.bind(window);
+  global.cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
+  global.MutationObserver = window.MutationObserver;
+  global.HTMLElement = window.HTMLElement;
+  global.Node = window.Node;
+  global.Element = window.Element;
+  Object.defineProperty(global, 'navigator', { configurable: true, value: window.navigator });
+  window.matchMedia = window.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {} }));
+}
+
 function sourceContract() {
-  assert.ok(/const VERSION = '2\.0\.0';/.test(SOURCE), 'VERSION should be statically parseable');
-  assert.ok(/@version\s+2\.0\.0/.test(SOURCE), 'Meta version should match');
-  assert.ok(/version: '2\.0\.0'/.test(SOURCE), 'runtime META version should match');
+  assert.ok(/const VERSION = '2\.0\.1';/.test(SOURCE), 'VERSION should be statically parseable');
+  assert.ok(/@version\s+2\.0\.1/.test(SOURCE), 'Meta version should match');
+  assert.ok(/version: '2\.0\.1'/.test(SOURCE), 'runtime META version should match');
   assert.ok(/classifyUrl/.test(SOURCE), 'route classifier should be explicit');
   assert.ok(/AD_SELECTORS/.test(SOURCE) && /buildRouteCss/.test(SOURCE), 'route-scoped selector policy should exist');
   assert.ok(/attributeFilter: \['class'\]/.test(SOURCE), 'code observer should filter attributes');
@@ -77,7 +75,9 @@ function sourceContract() {
 
 async function run() {
   sourceContract();
+  bindDom(dom);
   values.set('csdn-enhance.settings.v2', {});
+  clipboard = '';
   delete require.cache[require.resolve('../csdn-enhance.user.js')];
   require('../csdn-enhance.user.js');
   assert.ok(document.getElementById('cse-preload-style'), 'startup style should exist synchronously');
@@ -123,7 +123,12 @@ async function run() {
   values.set('csdn-enhance.settings.v2', { latexRaw: true });
   delete require.cache[require.resolve('../csdn-enhance.user.js')];
   const rawDom = new JSDOM(PAGE, { url: 'https://blog.csdn.net/owner/article/details/1', runScripts: 'outside-only', pretendToBeVisual: true });
-  assert.ok(rawDom.window.document, 'LaTeX raw fixture should initialize');
+  bindDom(rawDom);
+  clipboard = '';
+  require('../csdn-enhance.user.js');
+  await wait(400);
+  assert.strictEqual(document.querySelectorAll('.cse-latex-raw').length, 1, 'LaTeX raw should be visible on a fresh DOM');
+  assert.strictEqual(document.getElementById('formula').hidden, true, 'raw LaTeX should hide the original formula');
 
   const copy = document.querySelector('.hljs-button');
   copy.click();
@@ -132,6 +137,17 @@ async function run() {
   document.querySelector('.comment-box .cse-comment-copy').click();
   await wait(20);
   assert.ok(clipboard.includes('这是评论内容'), 'comment copy should copy comment text');
+  values.set('csdn-enhance.settings.v2', {});
+  delete require.cache[require.resolve('../csdn-enhance.user.js')];
+  const disabledDom = new JSDOM(PAGE, { url: 'https://blog.csdn.net/owner/article/details/2', runScripts: 'outside-only', pretendToBeVisual: true });
+  bindDom(disabledDom);
+  disabledDom.window.GM_getValue = (key, fallback) => values.has(key) ? values.get(key) : fallback;
+  disabledDom.window.GM_setValue = (key, value) => values.set(key, value);
+  disabledDom.window.GM_registerMenuCommand = () => 1;
+  disabledDom.window.GM_setClipboard = (value) => { clipboard += value; };
+  require('../csdn-enhance.user.js');
+  await wait(120);
+  assert.strictEqual(document.querySelectorAll('#cse-panel, #cse-overlay').length, 0, 'disabled runtime should not mount its own UI');
 
   console.log('Source contract: PASS');
   console.log('DOM behaviors: PASS');

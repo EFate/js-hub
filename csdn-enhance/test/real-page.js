@@ -131,6 +131,7 @@ async function evaluate(cdp, expression) {
   chrome.on('exit', (code, signal) => chromeLog.push(`exit: code=${code} signal=${signal}`));
 
   let cdp = null;
+  const runtimeIssues = [];
   try {
     const debuggerFile = path.join(PROFILE, 'DevToolsActivePort');
     const started = Date.now();
@@ -162,6 +163,16 @@ async function evaluate(cdp, expression) {
     await cdp.send('Page.enable');
     console.log('Page enabled');
     await cdp.send('Runtime.enable');
+    cdp.on('Runtime.exceptionThrown', (params) => {
+      runtimeIssues.push(params.exceptionDetails?.exception?.description || params.exceptionDetails?.text || 'Runtime exception');
+      if (runtimeIssues.length > 6) runtimeIssues.shift();
+    });
+    cdp.on('Runtime.consoleAPICalled', (params) => {
+      if (params.type !== 'error' && params.type !== 'warning') return;
+      const text = (params.args || []).map((arg) => arg.value ?? arg.description ?? '').join(' ');
+      runtimeIssues.push(`${params.type}: ${text}`);
+      if (runtimeIssues.length > 6) runtimeIssues.shift();
+    });
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
       source: `${userscript}\n//# sourceURL=csdn-enhance.user.js`
     });
@@ -300,11 +311,8 @@ async function evaluate(cdp, expression) {
     const stabilityInfo = JSON.parse(stability);
     assert.ok(stabilityInfo.widthRange < 2, 'article width should not visibly jump after first paint');
 
-    const errors = await evaluate(cdp, `(() => {
-      const messages = [];
-      return JSON.stringify(messages);
-    })()`);
-    assert.ok(errors === '[]', 'browser must not report script errors');
+    const relevantIssues = runtimeIssues.filter((message) => /csdn-enhance|cse-|Uncaught|TypeError|ReferenceError/i.test(message));
+    assert.ok(relevantIssues.length === 0, `browser must not report userscript errors: ${relevantIssues.join(' | ')}`);
 
     console.log('Real Chrome first-paint: PASS');
     console.log('Real Chrome article features: PASS');
