@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CSDN 阅读增强助手
 // @namespace    js-hub/csdn-enhance
-// @version      2.0.0
+// @version      2.0.1
 // @description  CSDN 路由级净化与阅读增强：首屏同步降噪、无登录复制、内容/评论展开、LaTeX/原图工具、资源页处理、外链直达与 Markdown 导出。
 // @author       EFate
 // @copyright    2026 EFate
@@ -35,11 +35,11 @@
   const META = Object.freeze({
     id: 'csdn-enhance',
     name: 'CSDN 阅读增强助手',
-    version: '2.0.0',
+    version: '2.0.1',
     license: 'MIT',
     repository: 'https://github.com/EFate/js-hub'
   });
-  const VERSION = '2.0.0';
+  const VERSION = '2.0.1';
   const PREFIX = 'cse';
   const KEYS = Object.freeze({
     settings: `${META.id}.settings.v2`,
@@ -94,34 +94,58 @@
     clickCodeExpand: true,
     underlineLinks: false
   });
-  const FEATURE_META = Object.freeze({
-    cleaner: ['页面净化', '首屏 CSS 隐藏广告、登录遮罩和无关推荐'],
-    readingLayout: ['阅读版式', '按文章路由稳定正文宽度，不改正文结构'],
-    compactToolbar: ['精简顶栏', '隐藏促销、课程和创作类顶栏入口'],
-    keepSidebar: ['保留阅读侧栏', '保留作者与目录侧栏，不复制宿主节点'],
-    hideLeftBlogAside: ['隐藏左侧博客卡', '隐藏文章页左侧作者卡片'],
-    hideLeftNav: ['隐藏左侧导航', '隐藏文章页左侧站点导航'],
-    hideRightDirectory: ['隐藏右侧目录', '隐藏右侧目录与推荐栏'],
-    hideComments: ['隐藏评论区', '只隐藏评论容器，不删除评论数据'],
-    hideBottomToolbar: ['隐藏底部工具栏', '隐藏文章底部悬浮操作栏'],
-    hideBottomRecommend: ['隐藏底部推荐', '隐藏文章末尾推荐内容'],
-    hideAiToolbar: ['隐藏 AI 伴读', '隐藏底部与右侧 AI 阅读入口'],
-    expandArticle: ['展开全文', '解除正文裁剪并触发明确的展开按钮'],
-    expandCode: ['展开代码块', '解除代码高度并隐藏折叠遮罩'],
-    expandComments: ['展开评论', '解除评论高度并单次点击更多/回复'],
-    copyTools: ['复制恢复', '恢复正文选择与代码复制，去掉复制尾巴'],
-    commentCopy: ['复制评论', '为评论正文提供轻量复制入口'],
-    latexTools: ['LaTeX 工具', '点击公式复制源码，支持可逆原文显示'],
-    latexRaw: ['LaTeX 原文', '在正文公式位置显示可复制的原始源码'],
-    originalImage: ['查看原图', '在 CSDN 灯箱工具栏补充高清原图入口'],
-    loginGuard: ['登录守卫', '只阻止自动登录跳转，保留用户主动登录'],
-    searchMask: ['搜索遮罩', '清理搜索页遮罩层'],
-    resourceExpand: ['资源介绍展开', '展开下载/文库资源介绍'],
-    resourceClean: ['资源侧栏净化', '隐藏资源推荐、用户卡和悬浮栏'],
-    redirectLinks: ['外链直达', '跳过 link.csdn.net 中的安全中转'],
-    exportMarkdown: ['Markdown 导出', '克隆正文并导出本地 Markdown'],
-    clickCodeExpand: ['点击代码展开', '点击折叠代码区域时展开'],
-    underlineLinks: ['正文链接下划线', '增强正文链接的可识别性']
+  const FEATURE_GROUPS = Object.freeze({
+    reading: {
+      title: '阅读体验',
+      desc: '正文版式、内容展开与复制工具，只作用于文章页。',
+      items: {
+        readingLayout: ['阅读版式', '按文章路由稳定正文宽度，不改正文结构'],
+        expandArticle: ['展开全文', '解除正文裁剪并触发明确的展开按钮'],
+        expandCode: ['展开代码块', '解除代码高度并隐藏折叠遮罩'],
+        clickCodeExpand: ['点击代码展开', '点击折叠代码区域时展开'],
+        expandComments: ['展开评论', '解除评论高度并单次点击更多/回复'],
+        copyTools: ['复制恢复', '恢复正文选择与代码复制，去掉复制尾巴'],
+        commentCopy: ['复制评论', '为评论正文提供轻量复制入口'],
+        latexTools: ['LaTeX 工具', '点击公式复制源码，支持可逆原文显示'],
+        latexRaw: ['LaTeX 原文', '在正文公式位置显示可复制的原始源码'],
+        originalImage: ['查看原图', '在 CSDN 灯箱工具栏补充高清原图入口'],
+        underlineLinks: ['正文链接下划线', '增强正文链接的可识别性']
+      }
+    },
+    site: {
+      title: '站点与净化',
+      desc: '清理广告、登录遮罩和推荐位；搜索与资源页分别应用自己的规则。',
+      items: {
+        cleaner: ['页面净化', '首屏 CSS 隐藏广告、登录遮罩和无关推荐'],
+        compactToolbar: ['精简顶栏', '隐藏促销、课程和创作类顶栏入口'],
+        loginGuard: ['登录守卫', '只阻止自动登录跳转，保留用户主动登录'],
+        searchMask: ['搜索遮罩', '清理搜索页遮罩层'],
+        resourceExpand: ['资源介绍展开', '展开下载/文库资源介绍'],
+        resourceClean: ['资源侧栏净化', '隐藏资源推荐、用户卡和悬浮栏'],
+        redirectLinks: ['外链直达', '跳过 link.csdn.net 中的安全中转']
+      }
+    },
+    layout: {
+      title: '布局收敛',
+      desc: '这些开关默认关闭，只有需要彻底专注时才隐藏宿主结构。',
+      items: {
+        keepSidebar: ['保留阅读侧栏', '保留作者与目录侧栏，不复制宿主节点'],
+        hideLeftBlogAside: ['隐藏左侧博客卡', '隐藏文章页左侧作者卡片'],
+        hideLeftNav: ['隐藏左侧导航', '隐藏文章页左侧站点导航'],
+        hideRightDirectory: ['隐藏右侧目录', '隐藏右侧目录与推荐栏'],
+        hideComments: ['隐藏评论区', '只隐藏评论容器，不删除评论数据'],
+        hideBottomToolbar: ['隐藏底部工具栏', '隐藏文章底部悬浮操作栏'],
+        hideBottomRecommend: ['隐藏底部推荐', '隐藏文章末尾推荐内容'],
+        hideAiToolbar: ['隐藏 AI 伴读', '隐藏底部与右侧 AI 阅读入口']
+      }
+    },
+    manage: {
+      title: '导出与管理',
+      desc: '本地导出与运行维护；不发送文章内容。',
+      items: {
+        exportMarkdown: ['Markdown 导出', '克隆正文并导出本地 Markdown']
+      }
+    }
   });
   const AD_SELECTORS = Object.freeze({
     common: [
@@ -244,7 +268,11 @@
     managedNodes: new WeakSet(),
     loginHooks: [],
     runtimeStarted: false,
-    loginTip: null
+    loginTip: null,
+    panelOverlay: null,
+    panelOpener: null,
+    panelTab: 'overview',
+    panelDirty: false
   };
 
   boot();
@@ -461,6 +489,15 @@
 
   function installHintStyle() {
     if (!document.documentElement) return;
+    if (!state.settings.enabled) {
+      document.getElementById(`${PREFIX}-panel-style`)?.remove();
+      document.getElementById(`${PREFIX}-panel`)?.remove();
+      document.getElementById(`${PREFIX}-overlay`)?.remove();
+      document.getElementById(`${PREFIX}-toasts`)?.remove();
+      document.documentElement.classList.remove(`${PREFIX}-html`);
+      document.getElementById(`${PREFIX}-preload-style`)?.remove();
+      return;
+    }
     document.documentElement.classList.add(`${PREFIX}-html`);
     let style = document.getElementById(`${PREFIX}-preload-style`);
     if (!style) {
@@ -521,7 +558,7 @@
         parts.push(`html.${PREFIX}-html #content_views a[href] { text-decoration: underline !important; text-underline-offset: 2px !important; }`);
       }
     }
-    if (route === ROUTES.SEARCH && state.settings.searchMask) {
+    if (route === ROUTES.SEARCH && state.settings.searchMask && state.settings.cleaner) {
       parts.push(`html.${PREFIX}-html :where(${AD_SELECTORS.searchMask.join(',')}) { display: none !important; }`);
     }
     if (route === ROUTES.DOWNLOAD && state.settings.cleaner) {
@@ -686,10 +723,13 @@
       if (node.matches(`#${PREFIX}-export-button`)) node.remove();
     });
     document.querySelectorAll('[data-cse-hidden], [data-cse-resource-hidden]').forEach((node) => {
-      if (node.style.display === 'none') node.style.display = '';
+      if (node.style.display === 'none') {
+        node.style.display = node.dataset.cseRestoreDisplay || '';
+      }
       node.removeAttribute('data-cse-hidden');
       node.removeAttribute('data-cse-resource-hidden');
       delete node.dataset.cseHidden;
+      delete node.dataset.cseRestoreDisplay;
       delete node.dataset.cseRestoreRecorded;
     });
     document.querySelectorAll('[data-cse-resource-height]').forEach((node) => {
@@ -707,6 +747,12 @@
       if (button.dataset.title === '复制代码') delete button.dataset.title;
     });
     document.querySelectorAll('[data-cse-expanded-once]').forEach((pre) => delete pre.dataset.cseExpandedOnce);
+    document.querySelectorAll('[data-cse-code-origin]').forEach((pre) => {
+      pre.style.cssText = pre.dataset.cseCodeOrigin || '';
+      if (pre.dataset.cseCodeHadClass === '1') pre.classList.add('set-code-hide');
+      delete pre.dataset.cseCodeOrigin;
+      delete pre.dataset.cseCodeHadClass;
+    });
     document.querySelectorAll('[data-cse-comment-height]').forEach((node) => {
       node.style.removeProperty('max-height');
       delete node.dataset.cseCommentHeight;
@@ -756,7 +802,11 @@
       const code = pre?.querySelector('code') || button.parentElement?.querySelector('code');
       copyText(code?.textContent || '').then((ok) => {
         button.dataset.title = ok ? '复制成功' : '复制失败';
-        setTimeout(() => { if (button.isConnected) button.dataset.title = '复制代码'; }, 1800);
+        setTimeout(() => {
+          if (button.isConnected) {
+            button.dataset.title = '复制代码';
+          }
+        }, 1800);
       });
     };
     document.addEventListener('click', onClick, true);
@@ -837,6 +887,7 @@
     const onClick = (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
+      if (target.closest(`#${PREFIX}-panel, #${PREFIX}-overlay`)) return;
       if (state.settings.latexTools) {
         const root = document.querySelector('#article_content, #content_views');
         const node = target.closest('.katex, img.mathcode, img[src*="latex"], img[data-original*="latex"]');
@@ -964,10 +1015,9 @@
 
   function bindExport() {
     if (!state.settings.exportMarkdown) return () => {};
-    let button = document.getElementById(`${PREFIX}-export-button`);
-    if (!button) button = mountExportButton();
+    let button = ensureExportButton();
     return () => {
-      button?.remove();
+      document.getElementById(`${PREFIX}-export-button`)?.remove();
       state.runtime.exportReady = false;
     };
   }
@@ -989,6 +1039,13 @@
     return button;
   }
 
+  function ensureExportButton() {
+    const existing = document.getElementById(`${PREFIX}-export-button`);
+    if (existing?.isConnected) return existing;
+    existing?.remove();
+    return mountExportButton();
+  }
+
   function findTitleHost() {
     const title = document.querySelector('#articleContentId, h1.title-article, .article-title-box h1');
     return title ? title.parentElement || title : null;
@@ -1005,7 +1062,6 @@
   }
 
   function exportArticle(button) {
-    const label = button.textContent;
     const source = document.querySelector('#article_content') || document.querySelector('#content_views');
     if (!source) {
       toast('未找到文章正文', 'err');
@@ -1015,11 +1071,14 @@
       toast('文章过大，无法安全导出', 'err');
       return;
     }
+    const label = button.textContent;
     button.disabled = true;
     button.textContent = '转换中…';
     try {
       const markdown = `# ${escapeMarkdown(getTitle())}\n\n> 原文：${location.href}\n\n${htmlToMarkdown(source)}\n`;
+      if (!markdown.trim()) throw new Error('正文为空，无法导出');
       downloadText(`${sanitizeFilename(getTitle())}.md`, markdown);
+      state.runtime.lastError = '';
       toast('Markdown 已导出', 'ok');
     } catch (error) {
       state.runtime.lastError = error.message || '导出失败';
@@ -1101,7 +1160,8 @@
         return text ? `${'\n'}${'#'.repeat(Number(tag[1]))} ${text}\n` : '';
       }
       if (tag === 'pre') {
-        const code = node.textContent.replace(/\n+$/g, '');
+        const codeNode = node.querySelector('code');
+        const code = (codeNode || node).textContent.replace(/\n+$/g, '');
         const lang = node.querySelector('code')?.className.match(/language-([^\s]+)/)?.[1] || node.getAttribute('data-language') || '';
         const fence = code.includes('```') ? '````' : '```';
         return `\n${fence}${lang}\n${code}\n${fence}\n`;
@@ -1121,6 +1181,15 @@
       if (tag === 'blockquote') {
         const text = blockChildren(node).trim();
         return text ? '\n' + text.split('\n').map((line) => `> ${line}`).join('\n') + '\n' : '';
+      }
+      if (tag === 'figure' || tag === 'figcaption' || tag === 'dl' || tag === 'details' || tag === 'summary' || tag === 'video' || tag === 'audio') {
+        const text = blockChildren(node).trim();
+        if (!text) return '';
+        if (tag === 'video' || tag === 'audio') {
+          const source = normalizeHttpUrl(node.getAttribute('src') || node.querySelector('source')?.getAttribute('src') || '');
+          return source ? `\n[${tag === 'video' ? '视频' : '音频'}](${source})\n${text}\n` : `\n${text}\n`;
+        }
+        return `\n${text}\n`;
       }
       if (tag === 'hr') return '\n---\n';
       if (tag === 'img' || tag === 'a' || tag === 'code' || tag === 'br' || tag === 'strong' || tag === 'b' || tag === 'em' || tag === 'i') return inline(node);
@@ -1144,13 +1213,14 @@
       const target = normalizeRedirectTarget(new URLSearchParams(location.search).get('target'));
       if (target) location.replace(target);
     };
-    const linked = document.querySelector('a[href^="http"]');
-    if (linked?.href) {
-      const target = normalizeHttpUrl(linked.href);
-      if (target && !isCsdnHost(new URL(target).hostname)) {
-        location.replace(target);
-        return;
-      }
+    const linkedNode = document.querySelector('.loading-color2, #loadingUrl, .link-loading, a[data-url]');
+    const linked = compactText(linkedNode?.textContent || '') ||
+      normalizeHttpUrl(linkedNode?.getAttribute?.('data-url') || '') ||
+      '';
+    const target = normalizeRedirectTarget(linked);
+    if (target && new URL(target).hostname !== 'link.csdn.net') {
+      location.replace(target);
+      return;
     }
     if (document.body) go();
     else document.addEventListener('DOMContentLoaded', go, { once: true });
@@ -1221,11 +1291,19 @@
         });
       } catch { /* host object can be read-only */ }
     };
+    let retry = 0;
+    let attempts = 0;
+    const retryInstall = () => {
+      const hooks = app.loginHooks.filter((restore) => restore.name !== 'cancelRetry');
+      if (hooks.length || attempts >= 5) return;
+      attempts++;
+      retry = setTimeout(retryInstall, 800);
+    };
     patch(page.csdn?.loginBox, 'show');
     patch(page.csdn?.loginBox, 'showTip');
     patch(page.csdn?.loginBox, 'showAutoTip');
-    const retry = setTimeout(installLoginHooks, 1000);
-    app.loginHooks.push(() => clearTimeout(retry));
+    retryInstall();
+    app.loginHooks.push(function cancelRetry() { clearTimeout(retry); });
     return () => {
       for (const restore of app.loginHooks.reverse()) {
         try { restore(); } catch { /* host object may reject restore */ }
@@ -1378,15 +1456,23 @@
   function processCode() {
     const nodes = app.pendingCode;
     app.pendingCode = [];
-    for (const pre of nodes) {
+    const roots = new Set();
+    for (const pre of nodes.slice(0, LIMITS.scanBudget)) {
       if (app.handledCode.has(pre) || pre.dataset.userCollapsed === '1') continue;
       app.handledCode.add(pre);
+      const content = document.querySelector('#content_views') || document.querySelector('#article_content');
+      if (content) roots.add(content);
       expandCode(pre);
     }
+    return roots;
   }
 
   function expandCode(pre) {
     if (!(pre instanceof Element) || pre.dataset.userCollapsed === '1') return;
+    if (!pre.dataset.cseCodeOrigin) {
+      pre.dataset.cseCodeOrigin = pre.style.cssText;
+      if (pre.classList.contains('set-code-hide')) pre.dataset.cseCodeHadClass = '1';
+    }
     const button = pre.querySelector('.hide-preCode-bt, .look-more-preCode, .hide-preCode-box button');
     if (button) {
       try { button.click(); } catch { /* host handler might be absent */ }
@@ -1404,7 +1490,7 @@
   function processComments() {
     const nodes = app.pendingComments;
     app.pendingComments = [];
-    for (const button of nodes) {
+    for (const button of nodes.slice(0, LIMITS.scanBudget)) {
       if (!button.isConnected) continue;
       if (app.handledComments.has(button)) continue;
       app.handledComments.add(button);
@@ -1424,7 +1510,7 @@
     const boxes = app.pendingCommentsRoots;
     app.pendingCommentsRoots = [];
     if (!state.settings.commentCopy) return;
-    for (const box of boxes) {
+    for (const box of boxes.slice(0, LIMITS.scanBudget)) {
       if (!box.isConnected || app.managedNodes.has(box)) continue;
       app.managedNodes.add(box);
       const button = document.createElement('button');
@@ -1441,7 +1527,7 @@
     app.pendingCopy = [];
     const content = document.querySelector('#content_views') || document.querySelector('#article_content');
     if (!content) return;
-    for (const button of nodes) {
+    for (const button of nodes.slice(0, LIMITS.scanBudget)) {
       if (!content.contains(button)) continue;
       if (!button.dataset.cseManagedCopy) {
         button.dataset.cseManagedCopy = '1';
@@ -1456,7 +1542,7 @@
     const nodes = app.pendingLatex;
     app.pendingLatex = [];
     if (!state.settings.latexTools) return;
-    for (const node of nodes) {
+    for (const node of nodes.slice(0, LIMITS.scanBudget)) {
       if (!node.isConnected || !extractLatexNode(node)) continue;
       if (!node.hasAttribute('data-cse-latex-ready')) {
         node.setAttribute('data-cse-latex-ready', '1');
@@ -1469,7 +1555,7 @@
     const nodes = app.pendingRaw;
     app.pendingRaw = [];
     if (!state.settings.latexRaw) return;
-    for (const node of nodes) {
+    for (const node of nodes.slice(0, LIMITS.scanBudget)) {
       if (app.handledRaw.has(node) || !node.isConnected) continue;
       const latex = extractLatexNode(node);
       if (!latex) continue;
@@ -1553,10 +1639,8 @@
     const nodes = new Set(app.pendingSearch);
     app.pendingSearch = [];
     for (const node of nodes) {
-      if (!node.isConnected || node.dataset.cseHidden) continue;
-      node.dataset.cseHidden = '1';
-      node.setAttribute('data-cse-hidden', '1');
-      node.style.display = 'none';
+      if (!node.isConnected) continue;
+      recordHiddenNode(node);
     }
   }
 
@@ -1588,7 +1672,7 @@
       enqueueArticleChunks();
     }
     if (state.settings.cleaner) {
-    for (const marker of collectNodes(node, AD_SELECTORS.common.join(','))) markDelayedOverlay(marker);
+      for (const marker of collectNodes(node, AD_SELECTORS.common.join(','))) markDelayedOverlay(marker);
     }
     if (node.matches?.('.comment-box, .comment-list-box, #pcCommentBox, #commentPage, #btnMoreComment, .btn-readmore, .btn-read-reply, .comment_read_more_box button')) {
       enqueueComments(node);
@@ -1617,6 +1701,15 @@
 
   function markDelayedOverlay(node) {
     if (!node.isConnected || node.dataset.cseHidden) return;
+    node.dataset.cseRestoreDisplay = node.style.display;
+    node.dataset.cseHidden = '1';
+    node.setAttribute('data-cse-hidden', '1');
+    node.style.display = 'none';
+  }
+
+  function recordHiddenNode(node) {
+    if (!(node instanceof Element) || node.dataset.cseHidden) return;
+    node.dataset.cseRestoreDisplay = node.style.display;
     node.dataset.cseHidden = '1';
     node.setAttribute('data-cse-hidden', '1');
     node.style.display = 'none';
@@ -1650,7 +1743,10 @@
     if (app.route === ROUTES.ARTICLE) {
       enqueueArticleChunks();
       enqueueButtons('copy');
-      if (state.settings.exportMarkdown && !document.getElementById(`${PREFIX}-export-button`)) mountExportButton();
+      if (state.settings.exportMarkdown) {
+        ensureExportButton();
+        state.runtime.exportReady = !!document.getElementById(`${PREFIX}-export-button`);
+      }
       processComments();
       processCode();
       processCopy();
@@ -1661,9 +1757,7 @@
     }
     if (app.route === ROUTES.SEARCH) processSearch();
     if (app.route === ROUTES.DOWNLOAD || app.route === ROUTES.WENKU) processResources();
-    if (app.pendingExport && state.settings.exportMarkdown && !document.getElementById(`${PREFIX}-export-button`)) {
-      mountExportButton();
-    }
+    if (app.pendingExport && state.settings.exportMarkdown) ensureExportButton();
     app.pendingExport = false;
     state.runtime.cleaned = countVisibleHostBlocks();
     refreshPanel();
@@ -1680,11 +1774,35 @@
 
   function refreshPanel() {
     if (!app.panel) return;
-    app.panel.querySelector('[data-kpi="route"]').textContent = routeLabel(app.route);
-    app.panel.querySelector('[data-kpi="clean"]').textContent = String(state.runtime.cleaned);
-    app.panel.querySelector('[data-kpi="expand"]').textContent = String(state.runtime.expanded);
-    app.panel.querySelector('[data-kpi="export"]').textContent = state.runtime.exportReady ? '就绪' : '未就绪';
-    app.panel.querySelector('[data-status]').textContent = state.runtime.lastError || (state.settings.enabled ? '运行中' : '已关闭');
+    if (app.panelTab === 'overview') switchPanelTab('overview', { focus: false });
+    const set = (key, value) => {
+      const node = app.panel.querySelector(`[data-kpi="${key}"]`);
+      if (node) node.textContent = value;
+    };
+    set('route', routeLabel(app.route));
+    set('clean', String(state.runtime.cleaned));
+    set('expand', `展开 ${state.runtime.expanded}`);
+    set('export', state.runtime.exportReady ? '就绪' : '未就绪');
+    const enabledCount = Object.keys(DEFAULT_SETTINGS).filter((key) => state.settings[key]).length;
+    set('enabled', String(enabledCount));
+    const routeMeta = app.panel.querySelector('[data-kpi="route-meta"]');
+    if (routeMeta) routeMeta.textContent = routeDetail(app.route);
+    const status = app.panel.querySelector('[data-status]');
+    if (status) status.textContent = state.runtime.lastError || (state.settings.enabled ? '运行中' : '已关闭');
+    const stateText = state.settings.enabled
+      ? (state.runtime.lastError ? '需要处理' : '运行中')
+      : '已关闭';
+    app.panel.querySelectorAll('[data-runtime-state]').forEach((node) => { node.textContent = stateText; });
+    const exportAction = app.panel.querySelector('[data-action="export"]');
+    if (exportAction) {
+      const ready = app.route === ROUTES.ARTICLE && state.runtime.exportReady;
+      exportAction.disabled = !ready;
+      exportAction.setAttribute('aria-disabled', String(!ready));
+      exportAction.textContent = ready ? '导出当前文章' : (app.route === ROUTES.ARTICLE ? '准备导出…' : '仅文章页可导出');
+    }
+    const exportKpi = app.panel.querySelector('[data-kpi="export"]');
+    exportKpi?.classList.toggle(`${PREFIX}-tone-good`, state.runtime.exportReady);
+    exportKpi?.classList.toggle(`${PREFIX}-tone-warn`, !state.runtime.exportReady && app.route === ROUTES.ARTICLE);
   }
 
   function routeLabel(route) {
@@ -1699,6 +1817,17 @@
       [ROUTES.PASSPORT]: '登录页',
       [ROUTES.OTHER]: '其他页'
     }[route] || '其他页';
+  }
+
+  function routeDetail(route) {
+    if (!state.settings.enabled) return '已关闭 · 可重新启用';
+    if (state.runtime.lastError) return '需要检查设置';
+    if (route === ROUTES.ARTICLE) return state.runtime.exportReady ? '正文工具与导出已就绪' : '正在等待正文';
+    if (route === ROUTES.SEARCH) return state.settings.searchMask ? '搜索遮罩已启用' : '搜索遮罩已关闭';
+    if (route === ROUTES.DOWNLOAD || route === ROUTES.WENKU) return state.settings.resourceClean ? '资源页净化已启用' : '资源页净化已关闭';
+    if (route === ROUTES.LINK) return state.settings.redirectLinks ? '外链直达已启用' : '外链直达已关闭';
+    if (route === ROUTES.PASSPORT) return state.settings.loginGuard ? '登录守卫已启用' : '登录守卫已关闭';
+    return '管理器菜单始终可用';
   }
 
   function toast(message, tone = 'info') {
@@ -1728,11 +1857,20 @@
 
   function openPanel() {
     if (app.panel) {
+      app.panelOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       app.panel.classList.add(`${PREFIX}-open`);
+      app.panel.removeAttribute('inert');
+      app.panelOverlay?.classList.add(`${PREFIX}-open`);
       refreshPanel();
+      focusPanel();
       return;
     }
+    app.panelOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     installPanelCss();
+    app.panelOverlay = document.createElement('div');
+    app.panelOverlay.id = `${PREFIX}-overlay`;
+    app.panelOverlay.className = `${PREFIX}-scope`;
+    app.panelOverlay.setAttribute('data-panel-overlay', '1');
     app.panel = document.createElement('section');
     app.panel.id = `${PREFIX}-panel`;
     app.panel.className = `${PREFIX}-scope ${PREFIX}-open`;
@@ -1740,75 +1878,238 @@
     app.panel.setAttribute('role', 'dialog');
     app.panel.setAttribute('aria-modal', 'true');
     app.panel.setAttribute('aria-labelledby', `${PREFIX}-title`);
+    app.panel.setAttribute('aria-describedby', `${PREFIX}-desc`);
     app.panel.innerHTML = `
       <header class="${PREFIX}-head">
-        <span class="${PREFIX}-brand">${SCRIPT_ICON}</span>
+        <span class="${PREFIX}-brand" aria-hidden="true">${SCRIPT_ICON}</span>
         <h2 id="${PREFIX}-title" class="${PREFIX}-title">${META.name}</h2>
         <span class="${PREFIX}-ver">v${VERSION}</span>
         <span class="${PREFIX}-spacer"></span>
-        <button type="button" class="${PREFIX}-icon" data-close aria-label="关闭">×</button>
+        <button type="button" class="${PREFIX}-icon" data-close aria-label="关闭面板">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9l-9 9"/></svg>
+        </button>
       </header>
-      <div class="${PREFIX}-kpis">
-        <div class="${PREFIX}-kpi"><span>页面</span><strong data-kpi="route">-</strong></div>
-        <div class="${PREFIX}-kpi"><span>命中</span><strong data-kpi="clean">0</strong></div>
-        <div class="${PREFIX}-kpi"><span>展开</span><strong data-kpi="expand">0</strong></div>
-        <div class="${PREFIX}-kpi"><span>导出</span><strong data-kpi="export">未就绪</strong></div>
-      </div>
-      <div class="${PREFIX}-body">
-        <div class="${PREFIX}-section">
-          <div class="${PREFIX}-setting"><div><b>启用脚本</b><p>关闭后移除本脚本产生的样式与按钮。</p></div><label class="${PREFIX}-switch"><input type="checkbox" data-setting="enabled" ${state.settings.enabled ? 'checked' : ''}><i></i></label></div>
-        </div>
-        <div class="${PREFIX}-section ${PREFIX}-options">
-          ${Object.entries(FEATURE_META).map(([key, [title, desc]]) => `<div class="${PREFIX}-setting"><div><b>${title}</b><p>${desc}</p></div><label class="${PREFIX}-switch"><input type="checkbox" data-setting="${key}" ${state.settings[key] ? 'checked' : ''}><i></i></label></div>`).join('')}
-        </div>
+      <nav class="${PREFIX}-tabs" role="tablist" aria-label="功能分类">
+        <button type="button" class="${PREFIX}-tab ${PREFIX}-on" id="${PREFIX}-tab-overview" role="tab" aria-selected="true" aria-controls="${PREFIX}-page-overview" data-tab="overview">概览</button>
+        <button type="button" class="${PREFIX}-tab" id="${PREFIX}-tab-reading" role="tab" aria-selected="false" aria-controls="${PREFIX}-page-reading" data-tab="reading">阅读</button>
+        <button type="button" class="${PREFIX}-tab" id="${PREFIX}-tab-site" role="tab" aria-selected="false" aria-controls="${PREFIX}-page-site" data-tab="site">站点</button>
+        <button type="button" class="${PREFIX}-tab" id="${PREFIX}-tab-manage" role="tab" aria-selected="false" aria-controls="${PREFIX}-page-manage" data-tab="manage">管理</button>
+        <button type="button" class="${PREFIX}-tab" id="${PREFIX}-tab-about" role="tab" aria-selected="false" aria-controls="${PREFIX}-page-about" data-tab="about">关于</button>
+      </nav>
+      <div class="${PREFIX}-body" id="${PREFIX}-body">
+        <section class="${PREFIX}-page ${PREFIX}-on" id="${PREFIX}-page-overview" role="tabpanel" aria-labelledby="${PREFIX}-tab-overview" data-page="overview">
+          <div class="${PREFIX}-overview">
+            <div class="${PREFIX}-overview-hero">
+              <span class="${PREFIX}-eyebrow">CSDN / reading workspace</span>
+              <h3 class="${PREFIX}-overview-title">少一点噪声，多一点专注。</h3>
+              <p class="${PREFIX}-overview-desc" id="${PREFIX}-desc">当前页面的净化、阅读工具和导出状态都在这里。设置按任务分组，不会把打开面板变成面对一长串开关。</p>
+            </div>
+            <div class="${PREFIX}-kpis" aria-label="运行状态摘要">
+              <div class="${PREFIX}-kpi ${PREFIX}-tone-good"><span>页面</span><strong data-kpi="route">-</strong><small data-kpi="route-meta">规则已装载</small></div>
+              <div class="${PREFIX}-kpi"><span>启用能力</span><strong data-kpi="enabled">0</strong><small>共 ${Object.keys(DEFAULT_SETTINGS).length} 项</small></div>
+              <div class="${PREFIX}-kpi"><span>本次命中</span><strong data-kpi="clean">0</strong><small>净化与推荐块</small></div>
+              <div class="${PREFIX}-kpi"><span>导出</span><strong data-kpi="export">未就绪</strong><small data-kpi="expand">展开 0</small></div>
+            </div>
+            <div class="${PREFIX}-quick-actions">
+              <button type="button" class="${PREFIX}-btn ${PREFIX}-primary" data-action="export" aria-label="导出当前文章为 Markdown">导出当前文章</button>
+              <button type="button" class="${PREFIX}-btn" data-go-tab="reading">调整阅读</button>
+              <button type="button" class="${PREFIX}-btn" data-go-tab="site">打开净化</button>
+            </div>
+            <div class="${PREFIX}-note" role="status"><span class="${PREFIX}-dot" aria-hidden="true"></span><span>当前状态：<b data-runtime-state>运行中</b>。入口失效时仍可通过脚本管理器菜单打开本面板。</span></div>
+          </div>
+        </section>
+        <section class="${PREFIX}-page" id="${PREFIX}-page-reading" role="tabpanel" aria-labelledby="${PREFIX}-tab-reading" data-page="reading" hidden>
+          ${renderFeatureSection(FEATURE_GROUPS.reading)}
+        </section>
+        <section class="${PREFIX}-page" id="${PREFIX}-page-site" role="tabpanel" aria-labelledby="${PREFIX}-tab-site" data-page="site" hidden>
+          ${renderFeatureSection(FEATURE_GROUPS.site)}
+          ${renderFeatureSection(FEATURE_GROUPS.layout)}
+        </section>
+        <section class="${PREFIX}-page" id="${PREFIX}-page-manage" role="tabpanel" aria-labelledby="${PREFIX}-tab-manage" data-page="manage" hidden>
+          ${renderFeatureSection(FEATURE_GROUPS.manage)}
+          <div class="${PREFIX}-section">
+            <div class="${PREFIX}-section-head"><h3 class="${PREFIX}-section-title">脚本总开关</h3><span class="${PREFIX}-tag">可恢复</span></div>
+            <div class="${PREFIX}-setting"><div class="${PREFIX}-setting-copy"><div class="${PREFIX}-setting-title">启用脚本</div><div class="${PREFIX}-setting-desc">关闭后移除本脚本产生的样式、按钮与事件监听。</div></div><label class="${PREFIX}-switch"><input type="checkbox" data-setting="enabled" ${state.settings.enabled ? 'checked' : ''} aria-label="启用脚本"><i aria-hidden="true"></i></label></div>
+            <div class="${PREFIX}-alert ${PREFIX}-alert-warn">关闭总开关会立即恢复宿主原本的界面。重新启用后会重新装载当前路由能力。</div>
+          </div>
+        </section>
+        <section class="${PREFIX}-page" id="${PREFIX}-page-about" role="tabpanel" aria-labelledby="${PREFIX}-tab-about" data-page="about" hidden>
+          <div class="${PREFIX}-section">
+            <div class="${PREFIX}-section-head"><h3 class="${PREFIX}-section-title">关于本脚本</h3><span class="${PREFIX}-tag">MIT</span></div>
+            <p class="${PREFIX}-section-desc">版本 <span class="${PREFIX}-mono">v${VERSION}</span> · 只处理 CSDN 页面；不接入账号、Cookie 或发布接口。Markdown 导出在本地生成。</p>
+            <div class="${PREFIX}-about-grid">
+              <div class="${PREFIX}-about-card"><span>运行模型</span><b>路由驱动 · 单观察器</b></div>
+              <div class="${PREFIX}-about-card"><span>隐私</span><b>本地处理 · 不上传</b></div>
+              <div class="${PREFIX}-about-card"><span>许可证</span><b>MIT</b></div>
+              <div class="${PREFIX}-about-card"><span>入口</span><b>管理器菜单 / 标题栏</b></div>
+            </div>
+            <div class="${PREFIX}-license">本脚本允许使用、复制、修改、合并、发布、分发、再许可和销售；再分发时保留版权声明与许可声明。脚本按“现状”提供，不附带明示或暗示担保。<a href="https://github.com/EFate/js-hub/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">查看完整许可证</a></div>
+          </div>
+        </section>
       </div>
       <footer class="${PREFIX}-foot">
-        <span data-status>运行中</span>
+        <span data-status>运行中</span><span class="${PREFIX}-dirty" data-dirty hidden>有未保存更改</span>
+        <span class="${PREFIX}-spacer"></span>
         <button type="button" class="${PREFIX}-btn" data-reset>恢复默认</button>
         <button type="button" class="${PREFIX}-btn ${PREFIX}-primary" data-save>保存并应用</button>
       </footer>
     `;
-    document.body.appendChild(app.panel);
+    app.panelOverlay.appendChild(app.panel);
+    document.body.appendChild(app.panelOverlay);
     installPanelCss();
-    app.panel.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closePanel();
+    app.panelOverlay.addEventListener('click', (event) => {
+      if (event.target === app.panelOverlay) closePanel();
     });
-    app.panel.addEventListener('click', (event) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest('[data-close]')) closePanel();
-      if (target.closest('[data-save]')) {
-        const patch = {};
-        app.panel.querySelectorAll('[data-setting]').forEach((input) => { patch[input.dataset.setting] = input.checked; });
-        if (!state.settings.enabled && patch.enabled) {
-          document.querySelectorAll('[data-cse-hidden], [data-cse-resource-hidden]').forEach((node) => {
-            node.removeAttribute('data-cse-hidden');
-            node.removeAttribute('data-cse-resource-hidden');
-          });
-        }
-        saveSettings(patch);
-        restart();
-        toast('设置已应用', 'ok');
-      }
-      if (target.closest('[data-reset]')) {
-        saveSettings({ ...DEFAULT_SETTINGS });
-        app.panel.remove();
-        app.panel = null;
-        restart();
-        openPanel();
-        toast('已恢复默认设置', 'ok');
-      }
-    });
+    app.panel.addEventListener('keydown', onPanelKeydown);
+    app.panel.addEventListener('change', onPanelChange);
+    app.panel.addEventListener('click', onPanelClick);
+    refreshPanel();
+    focusPanel();
+  }
+
+  function renderFeatureSection(group) {
+    return `<div class="${PREFIX}-section">
+      <div class="${PREFIX}-section-head"><h3 class="${PREFIX}-section-title">${group.title}</h3><span class="${PREFIX}-tag">${Object.keys(group.items).length} 项</span></div>
+      <p class="${PREFIX}-section-desc">${group.desc}</p>
+      <div class="${PREFIX}-options">
+        ${Object.entries(group.items).map(([key, [title, desc]]) => `<div class="${PREFIX}-setting"><div class="${PREFIX}-setting-copy"><div class="${PREFIX}-setting-title">${title}</div><div class="${PREFIX}-setting-desc">${desc}</div></div><label class="${PREFIX}-switch"><input type="checkbox" data-setting="${key}" ${state.settings[key] ? 'checked' : ''} aria-label="${title}"><i aria-hidden="true"></i></label></div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  function focusPanel() {
+    if (!app.panel) return;
+    app.panel.setAttribute('tabindex', '-1');
+    const target = app.panel.querySelector('[data-tab].' + `${PREFIX}-on`) || app.panel.querySelector('[data-action="export"]') || app.panel;
+    requestAnimationFrame(() => target.focus?.());
+  }
+
+  function onPanelKeydown(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closePanel();
+      return;
+    }
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      const tabs = Array.from(app.panel?.querySelectorAll('[data-tab]') || []);
+      const current = document.activeElement;
+      const index = tabs.indexOf(current);
+      if (index < 0) return;
+      event.preventDefault();
+      const delta = event.key === 'ArrowRight' ? 1 : -1;
+      const next = tabs[(index + delta + tabs.length) % tabs.length];
+      switchPanelTab(next.dataset.tab);
+      return;
+    }
+    if (event.key !== 'Tab' || !app.panel) return;
+    const focusable = Array.from(app.panel.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])'))
+      .filter((node) => !node.disabled && !node.hidden && node.getClientRects().length > 0);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function onPanelChange(event) {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.matches('input[data-setting]')) return;
+    if (target.dataset.setting === 'hideComments' && target.checked) {
+      const expand = app.panel?.querySelector('[data-setting="expandComments"]');
+      if (expand) expand.checked = false;
+      toast('隐藏评论区会关闭评论展开，避免冲突', 'warn');
+    }
+    app.panelDirty = true;
+    const dirty = app.panel?.querySelector('[data-dirty]');
+    if (dirty) dirty.hidden = false;
     refreshPanel();
   }
 
+  function onPanelClick(event) {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest('[data-close]')) { closePanel(); return; }
+    const tab = target.closest('[data-tab]');
+    if (tab) { switchPanelTab(tab.dataset.tab); return; }
+    const goTab = target.closest('[data-go-tab]');
+    if (goTab) { switchPanelTab(goTab.dataset.goTab); return; }
+    if (target.closest('[data-async-action]')) return;
+    if (target.closest('[data-action="export"]')) {
+      if (app.route !== ROUTES.ARTICLE) { switchPanelTab('about'); toast('仅在文章页可导出', 'err'); return; }
+      const button = ensureExportButton();
+      if (!button) { toast('文章标题尚未出现，请稍后再试', 'err'); return; }
+      exportArticle(button);
+      return;
+    }
+    if (target.closest('[data-save]')) {
+      const patch = {};
+      app.panel.querySelectorAll('[data-setting]').forEach((input) => { patch[input.dataset.setting] = input.checked; });
+      saveSettings(patch);
+      app.panelDirty = false;
+      const dirty = app.panel.querySelector('[data-dirty]');
+      if (dirty) dirty.hidden = true;
+      restart();
+      toast('设置已应用', 'ok');
+      return;
+    }
+    if (target.closest('[data-reset]')) {
+      saveSettings({ ...DEFAULT_SETTINGS });
+      app.panelDirty = false;
+      const dirty = app.panel.querySelector('[data-dirty]');
+      if (dirty) dirty.hidden = true;
+      app.panel.querySelectorAll('[data-setting]').forEach((input) => {
+        if (Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, input.dataset.setting)) input.checked = DEFAULT_SETTINGS[input.dataset.setting];
+      });
+      restart();
+      refreshPanel();
+      toast('已恢复默认设置', 'ok');
+    }
+  }
+
+  function switchPanelTab(tabName, options = {}) {
+    if (!app.panel || !tabName) return;
+    const tabs = Array.from(app.panel.querySelectorAll('[data-tab]'));
+    const pages = Array.from(app.panel.querySelectorAll('[data-page]'));
+    if (!tabs.some((tab) => tab.dataset.tab === tabName) || !pages.some((page) => page.dataset.page === tabName)) return;
+    app.panelTab = tabName;
+    for (const tab of tabs) {
+      const active = tab.dataset.tab === tabName;
+      tab.classList.toggle(`${PREFIX}-on`, active);
+      tab.setAttribute('aria-selected', String(active));
+      tab.setAttribute('tabindex', active ? '0' : '-1');
+    }
+    for (const page of pages) {
+      const active = page.dataset.page === tabName;
+      page.classList.toggle(`${PREFIX}-on`, active);
+      page.hidden = !active;
+    }
+    const activeTab = tabs.find((tab) => tab.dataset.tab === tabName);
+    if (options.focus !== false) activeTab?.focus();
+  }
+
   function closePanel() {
+    if (!app.panel) return;
+    if (!app.panel.classList.contains(`${PREFIX}-open`)) return;
     app.panel?.classList.remove(`${PREFIX}-open`);
     app.panel?.setAttribute('inert', '');
+    app.panelOverlay?.classList.remove(`${PREFIX}-open`);
+    app.panel?.remove();
+    app.panelOverlay?.remove();
+    app.panel = null;
+    app.panelOverlay = null;
+    const opener = app.panelOpener;
+    app.panelOpener = null;
+    requestAnimationFrame(() => opener?.focus?.());
   }
 
   function restart() {
     disposeCapabilities();
+    closePanel();
     clearEnhancementMarks();
     app.route = ROUTES.OTHER;
     syncPage(true);
@@ -1819,66 +2120,134 @@
     setStyle(`${PREFIX}-panel-style`, String.raw`
       .${PREFIX}-scope {
         color-scheme: dark;
-        --cse-panel-bg:#0b1014; --cse-panel-bg-2:#101820; --cse-panel-bg-3:#17242e;
-        --cse-panel-bd:#263641; --cse-panel-bd-strong:#506575;
-        --cse-panel-fg:#e9eef2; --cse-panel-fg-2:#a3b1bb; --cse-panel-fg-3:#788892;
-        --cse-panel-accent:#5bd68f; --cse-panel-accent-2:#3fbd76; --cse-panel-accent-fg:#07120c;
-        --cse-panel-good:#5bd68f; --cse-panel-warn:#e5b35b; --cse-panel-bad:#ff7b72;
+        --ghb-bg:#0b1014; --ghb-bg-2:#101820; --ghb-bg-3:#17242e;
+        --ghb-bd:#263641; --ghb-bd-2:#1b2932; --ghb-bd-strong:#506575;
+        --ghb-fg:#e9eef2; --ghb-fg-2:#a3b1bb; --ghb-fg-3:#788892;
+        --ghb-accent:#5bd68f; --ghb-accent-2:#3fbd76; --ghb-accent-fg:#07120c;
+        --ghb-accent-soft:rgba(91,214,143,.12);
+        --ghb-good:#5bd68f; --ghb-warn:#e5b35b; --ghb-bad:#ff7b72; --ghb-info:#6cb6ff;
+        --ghb-focus:#8be9b5; --ghb-focus-ring:0 0 0 3px rgba(91,214,143,.28);
+        --ghb-overlay:rgba(0,0,0,.62);
+        --ghb-shadow:0 20px 70px rgba(0,0,0,.42);
+        --ghb-shadow-sm:0 8px 24px rgba(0,0,0,.24);
+        --ghb-font:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Noto Sans SC",sans-serif;
+        --ghb-mono:"Cascadia Code","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+        --ghb-text-xs:11px; --ghb-text-sm:12px; --ghb-text-md:13px; --ghb-text-lg:15px;
+        --ghb-space-1:4px; --ghb-space-2:8px; --ghb-space-3:12px; --ghb-space-4:16px; --ghb-space-5:24px;
+        --ghb-radius-sm:6px; --ghb-radius-md:10px; --ghb-radius-lg:14px; --ghb-radius-pill:999px;
+        --ghb-motion-fast:.15s; --ghb-motion-base:.22s; --ghb-motion-ease:cubic-bezier(.4,0,.2,1);
+        --ghb-z-overlay:2147483001; --ghb-z-panel:2147483002; --ghb-z-toast:2147483004;
         font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Noto Sans SC",sans-serif;
+        font-family:var(--ghb-font);
       }
-      .${PREFIX}-scope, .${PREFIX}-scope * { box-sizing: border-box; }
+      .${PREFIX}-scope, .${PREFIX}-scope * { box-sizing:border-box; }
       @media (prefers-color-scheme: light) {
         .${PREFIX}-scope:not(.${PREFIX}-dark) {
           color-scheme: light;
-          --cse-panel-bg:#f7faf8; --cse-panel-bg-2:#ffffff; --cse-panel-bg-3:#eef4f1;
-          --cse-panel-bd:#d5e0da; --cse-panel-bd-strong:#7f8e87;
-          --cse-panel-fg:#101820; --cse-panel-fg-2:#4d5f68; --cse-panel-fg-3:#5f6f78;
-          --cse-panel-accent:#147a4b; --cse-panel-accent-2:#0f633d; --cse-panel-accent-fg:#ffffff;
-          --cse-panel-good:#1f7a4d; --cse-panel-warn:#8a5a00; --cse-panel-bad:#b83c3c;
+          --ghb-bg:#f7faf8; --ghb-bg-2:#ffffff; --ghb-bg-3:#eef4f1;
+          --ghb-bd:#d5e0da; --ghb-bd-2:#e4ece7; --ghb-bd-strong:#7f8e87;
+          --ghb-fg:#101820; --ghb-fg-2:#4d5f68; --ghb-fg-3:#5f6f78;
+          --ghb-accent:#147a4b; --ghb-accent-2:#0f633d; --ghb-accent-fg:#ffffff;
+          --ghb-accent-soft:rgba(20,122,75,.10);
+          --ghb-good:#1f7a4d; --ghb-warn:#8a5a00; --ghb-bad:#b83c3c; --ghb-info:#1f6fb2;
+          --ghb-focus:#147a4b; --ghb-focus-ring:0 0 0 3px rgba(20,122,75,.22);
+          --ghb-overlay:rgba(8,18,14,.36);
+          --ghb-shadow:0 20px 60px rgba(16,24,32,.16);
+          --ghb-shadow-sm:0 8px 20px rgba(16,24,32,.10);
         }
       }
-      .${PREFIX}-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--cse-panel-bd); }
-      .${PREFIX}-brand { width:30px; height:30px; display:inline-flex; color:var(--cse-panel-accent); }
-      .${PREFIX}-brand svg { width:24px; height:24px; }
-      .${PREFIX}-title { margin:0; font-size:15px; font-weight:650; }
-      .${PREFIX}-ver { padding:1px 7px; border:1px solid var(--cse-panel-bd); border-radius:999px; color:var(--cse-panel-fg-2); font-size:11px; }
+      .${PREFIX}-scope { font-family:var(--ghb-font); font-size:var(--ghb-text-md); line-height:1.5; color:var(--ghb-fg); }
+      .${PREFIX}-scope button,.${PREFIX}-scope input,.${PREFIX}-scope select,.${PREFIX}-scope textarea { font:inherit; }
+      #${PREFIX}-overlay { position:fixed; inset:0; z-index:var(--ghb-z-overlay); background:var(--ghb-overlay); opacity:0; visibility:hidden; pointer-events:none; transition:opacity var(--ghb-motion-base) ease,visibility var(--ghb-motion-base) ease; }
+      #${PREFIX}-overlay.${PREFIX}-open { opacity:1; visibility:visible; pointer-events:auto; }
+      #${PREFIX}-panel { position:fixed; left:50%; top:50%; z-index:var(--ghb-z-panel); width:560px; max-width:calc(100vw - 24px); max-height:min(84vh,760px); display:flex; flex-direction:column; overflow:hidden; background:var(--ghb-bg); border:1px solid var(--ghb-bd); border-radius:var(--ghb-radius-lg); box-shadow:var(--ghb-shadow); color:var(--ghb-fg); opacity:0; visibility:hidden; transform:translate(-50%,-46%) scale(.98); pointer-events:none; transition:opacity var(--ghb-motion-base) var(--ghb-motion-ease),transform var(--ghb-motion-base) var(--ghb-motion-ease),visibility var(--ghb-motion-base) var(--ghb-motion-ease); }
+      #${PREFIX}-panel.${PREFIX}-open { opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto; }
+      .${PREFIX}-head { display:flex; align-items:center; gap:var(--ghb-space-2); padding:14px 16px; border-bottom:1px solid var(--ghb-bd-2); flex:none; }
+      .${PREFIX}-brand { width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; flex:none; color:var(--ghb-accent); }
+      .${PREFIX}-brand svg { width:24px; height:24px; display:block; }
+      .${PREFIX}-title { margin:0; color:var(--ghb-fg); font-size:var(--ghb-text-lg); font-weight:650; letter-spacing:-.01em; }
+      .${PREFIX}-ver { padding:1px 7px; border:1px solid var(--ghb-bd); border-radius:var(--ghb-radius-pill); color:var(--ghb-fg-2); font-size:var(--ghb-text-xs); white-space:nowrap; }
       .${PREFIX}-spacer { flex:1; }
-      .${PREFIX}-icon { width:30px; height:30px; border:0; border-radius:6px; background:transparent; color:var(--cse-panel-fg-2); cursor:pointer; font-size:18px; }
-      .${PREFIX}-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:14px 16px; border-bottom:1px solid var(--cse-panel-bd); }
-      .${PREFIX}-kpi { min-width:0; padding:10px; border:1px solid var(--cse-panel-bd); border-radius:10px; background:var(--cse-panel-bg-2); }
-      .${PREFIX}-kpi span { display:block; color:var(--cse-panel-fg-3); font-size:11px; }
-      .${PREFIX}-kpi strong { display:block; color:var(--cse-panel-fg); font:650 18px/1.2 ui-monospace,Consolas,monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-      .${PREFIX}-body { min-height:180px; overflow:auto; }
+      .${PREFIX}-icon { width:30px; height:30px; border:0; border-radius:var(--ghb-radius-sm); background:transparent; color:var(--ghb-fg-2); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+      .${PREFIX}-icon svg { width:16px; height:16px; }
+      .${PREFIX}-icon:hover { background:var(--ghb-bg-3); color:var(--ghb-fg); }
+      .${PREFIX}-tabs { display:flex; flex:none; overflow-x:auto; border-bottom:1px solid var(--ghb-bd-2); background:var(--ghb-bg-2); scrollbar-width:none; }
+      .${PREFIX}-tabs::-webkit-scrollbar { display:none; }
+      .${PREFIX}-tab { flex:1 0 auto; min-width:78px; min-height:38px; padding:0 12px; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--ghb-fg-2); font-size:var(--ghb-text-md); cursor:pointer; transition:color var(--ghb-motion-fast),background var(--ghb-motion-fast),border-color var(--ghb-motion-fast); }
+      .${PREFIX}-tab:hover { color:var(--ghb-fg); background:var(--ghb-bg-3); }
+      .${PREFIX}-tab.${PREFIX}-on { color:var(--ghb-fg); font-weight:650; border-bottom-color:var(--ghb-accent); }
+      .${PREFIX}-body { flex:1; overflow-y:auto; min-height:180px; scrollbar-width:thin; scrollbar-color:var(--ghb-bd) transparent; }
+      .${PREFIX}-body::-webkit-scrollbar { width:8px; }
+      .${PREFIX}-body::-webkit-scrollbar-thumb { background:var(--ghb-bd); border-radius:4px; }
+      .${PREFIX}-page { display:none; }
+      .${PREFIX}-page.${PREFIX}-on { display:block; }
+      .${PREFIX}-overview { display:grid; gap:var(--ghb-space-4); padding:var(--ghb-space-4); }
+      .${PREFIX}-overview-hero { display:grid; gap:5px; }
+      .${PREFIX}-eyebrow { color:var(--ghb-fg-3); font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; overflow-wrap:anywhere; }
+      .${PREFIX}-overview-title { margin:0; color:var(--ghb-fg); font-size:18px; font-weight:680; line-height:1.25; letter-spacing:-.02em; }
+      .${PREFIX}-overview-desc { margin:0; max-width:48ch; color:var(--ghb-fg-2); font-size:var(--ghb-text-sm); line-height:1.65; }
+      .${PREFIX}-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--ghb-space-2); }
+      .${PREFIX}-kpi { min-width:0; padding:11px 12px; border:1px solid var(--ghb-bd); border-radius:var(--ghb-radius-md); background:var(--ghb-bg-2); }
+      .${PREFIX}-kpi span,.${PREFIX}-kpi small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .${PREFIX}-kpi span { color:var(--ghb-fg-3); font-size:var(--ghb-text-xs); }
+      .${PREFIX}-kpi strong { display:block; margin-top:4px; overflow:hidden; color:var(--ghb-fg); font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.15; text-overflow:ellipsis; white-space:nowrap; }
+      .${PREFIX}-kpi small { margin-top:3px; color:var(--ghb-fg-2); font-size:var(--ghb-text-xs); }
+      .${PREFIX}-kpi.${PREFIX}-tone-good { border-color:color-mix(in srgb,var(--ghb-good) 42%,var(--ghb-bd)); }
+      .${PREFIX}-kpi.${PREFIX}-tone-warn { border-color:color-mix(in srgb,var(--ghb-warn) 42%,var(--ghb-bd)); }
+      .${PREFIX}-quick-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ghb-space-2); }
+      .${PREFIX}-note { display:flex; align-items:center; gap:var(--ghb-space-2); padding:9px 11px; border:1px solid var(--ghb-bd); border-radius:var(--ghb-radius-sm); background:var(--ghb-bg-2); color:var(--ghb-fg-2); font-size:var(--ghb-text-sm); }
+      .${PREFIX}-dot { width:7px; height:7px; flex:none; border-radius:50%; background:var(--ghb-accent); box-shadow:0 0 0 4px var(--ghb-accent-soft); }
       .${PREFIX}-section { padding:14px 16px; }
-      .${PREFIX}-section + .${PREFIX}-section { border-top:1px solid var(--cse-panel-bd); }
-      .${PREFIX}-options { display:grid; gap:0; }
+      .${PREFIX}-section + .${PREFIX}-section { border-top:1px solid var(--ghb-bd-2); }
+      .${PREFIX}-section-head { display:flex; align-items:baseline; gap:var(--ghb-space-2); margin-bottom:var(--ghb-space-2); }
+      .${PREFIX}-section-title { margin:0; color:var(--ghb-fg); font-size:var(--ghb-text-md); font-weight:650; }
+      .${PREFIX}-section-desc { margin:0 0 10px; color:var(--ghb-fg-2); font-size:var(--ghb-text-sm); line-height:1.65; }
+      .${PREFIX}-tag { padding:1px 7px; border:1px solid var(--ghb-bd); border-radius:var(--ghb-radius-pill); color:var(--ghb-fg-2); font-size:var(--ghb-text-xs); white-space:nowrap; }
       .${PREFIX}-setting { display:flex; align-items:center; gap:16px; min-height:48px; padding:8px 0; }
-      .${PREFIX}-setting + .${PREFIX}-setting { border-top:1px solid var(--cse-panel-bd); }
-      .${PREFIX}-setting b { font-weight:650; }
-      .${PREFIX}-setting p { margin:2px 0 0; color:var(--cse-panel-fg-2); font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+      .${PREFIX}-setting + .${PREFIX}-setting { border-top:1px solid var(--ghb-bd-2); }
+      .${PREFIX}-setting-copy { flex:1; min-width:0; }
+      .${PREFIX}-setting-title { color:var(--ghb-fg); font-size:var(--ghb-text-md); font-weight:650; overflow-wrap:anywhere; }
+      .${PREFIX}-setting-desc { margin-top:2px; color:var(--ghb-fg-2); font-size:var(--ghb-text-sm); line-height:1.55; overflow-wrap:anywhere; }
       .${PREFIX}-switch { position:relative; width:40px; height:22px; flex:none; cursor:pointer; }
-      .${PREFIX}-switch input { position:absolute; inset:0; opacity:0; cursor:pointer; }
-      .${PREFIX}-switch i { display:block; width:40px; height:22px; border-radius:11px; background:var(--cse-panel-bd-strong); position:relative; }
-      .${PREFIX}-switch i::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:var(--cse-panel-bg-2); transition:transform .22s; }
-      .${PREFIX}-switch input:checked + i { background:var(--cse-panel-accent); }
+      .${PREFIX}-switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; z-index:1; }
+      .${PREFIX}-switch i { display:block; width:40px; height:22px; border-radius:11px; background:var(--ghb-bd-strong); position:relative; transition:background var(--ghb-motion-base); }
+      .${PREFIX}-switch i::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:var(--ghb-bg-2); transition:transform var(--ghb-motion-base) var(--ghb-motion-ease); }
+      .${PREFIX}-switch input:checked + i { background:var(--ghb-accent); }
       .${PREFIX}-switch input:checked + i::after { transform:translateX(18px); }
-      .${PREFIX}-foot { display:flex; align-items:center; gap:8px; padding:12px 16px; border-top:1px solid var(--cse-panel-bd); background:var(--cse-panel-bg-2); }
-      .${PREFIX}-foot span { flex:1; color:var(--cse-panel-fg-2); font-size:12px; }
-      .${PREFIX}-btn { display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:5px 11px; border:1px solid var(--cse-panel-bd-strong); border-radius:6px; background:var(--cse-panel-bg-3); color:var(--cse-panel-fg); font:inherit; font-size:12px; cursor:pointer; }
-      .${PREFIX}-btn.${PREFIX}-primary { border-color:var(--cse-panel-accent); background:var(--cse-panel-accent); color:var(--cse-panel-accent-fg); }
-      #${PREFIX}-toasts { position:fixed; z-index:2147483002; left:50%; bottom:24px; display:flex; pointer-events:none; transform:translateX(-50%); }
-      .${PREFIX}-toast { padding:9px 13px; border:1px solid var(--cse-panel-bd); border-radius:10px; background:var(--cse-panel-bg-3); color:var(--cse-panel-fg); opacity:0; transition:opacity .2s; }
-      .${PREFIX}-toast.${PREFIX}-ok { border-color:var(--cse-panel-good); }
-      .${PREFIX}-toast.${PREFIX}-err { border-color:var(--cse-panel-bad); }
-      #${PREFIX}-panel { position:fixed; z-index:2147483000; top:max(24px,5vh); left:50%; transform:translateX(-50%); width:min(560px,calc(100vw - 24px)); max-height:min(84vh,760px); display:flex; flex-direction:column; overflow:hidden; background:var(--cse-panel-bg); color:var(--cse-panel-fg); border:1px solid var(--cse-panel-bd); border-radius:14px; box-shadow:0 24px 80px rgba(0,0,0,.34); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .22s,visibility .22s; }
-      #${PREFIX}-panel.${PREFIX}-open { opacity:1; visibility:visible; pointer-events:auto; }
-      .${PREFIX}-toast.${PREFIX}-show { opacity:1; }
-      .${PREFIX}-comment-copy { display:inline-flex; margin-top:6px; padding:2px 8px; border:1px solid var(--cse-panel-bd-strong); border-radius:6px; background:transparent; color:var(--cse-panel-fg-2); font:500 11px/1.4 -apple-system,BlinkMacSystemFont,"Microsoft YaHei UI",sans-serif; cursor:pointer; }
-      .${PREFIX}-latex-raw { display:inline; margin:0 2px; padding:1px 4px; border:1px dashed var(--cse-panel-accent); border-radius:4px; background:var(--cse-panel-bg-2); color:var(--cse-panel-accent); font:12px/1.5 "Cascadia Code",Consolas,monospace; cursor:copy; }
-      .${PREFIX}-login-tip { position:fixed; z-index:2147483003; top:64px; left:50%; transform:translateX(-50%); border:1px solid var(--cse-panel-accent); border-radius:10px; background:var(--cse-panel-bg); color:var(--cse-panel-fg); padding:9px 16px; font:13px/1.5 -apple-system,BlinkMacSystemFont,"Microsoft YaHei UI",sans-serif; cursor:pointer; }
-      .${PREFIX}-scope :where(button,input,a,[tabindex]):focus-visible { outline:2px solid var(--cse-panel-accent); outline-offset:2px; }
-      @media (prefers-reduced-motion: reduce) { .${PREFIX}-scope *, .${PREFIX}-scope *::before, .${PREFIX}-scope *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; } }
-      @media (max-width:520px) { .${PREFIX}-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .${PREFIX}-scope button { min-height:44px; } }
+      .${PREFIX}-alert { padding:9px 11px; border:1px solid var(--ghb-bd); border-left:3px solid var(--ghb-info); border-radius:var(--ghb-radius-sm); background:var(--ghb-bg-2); color:var(--ghb-fg-2); font-size:var(--ghb-text-sm); line-height:1.6; }
+      .${PREFIX}-alert.${PREFIX}-alert-warn { border-left-color:var(--ghb-warn); }
+      .${PREFIX}-about-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ghb-space-2); margin-top:var(--ghb-space-3); }
+      .${PREFIX}-about-card { min-width:0; padding:10px 11px; border:1px solid var(--ghb-bd); border-radius:var(--ghb-radius-md); background:var(--ghb-bg-2); }
+      .${PREFIX}-about-card span { display:block; color:var(--ghb-fg-3); font-size:var(--ghb-text-xs); }
+      .${PREFIX}-about-card b { display:block; margin-top:4px; color:var(--ghb-fg); font-size:var(--ghb-text-sm); overflow-wrap:anywhere; }
+      .${PREFIX}-license { margin-top:var(--ghb-space-3); padding:12px 13px; border:1px solid var(--ghb-bd); border-radius:var(--ghb-radius-sm); background:var(--ghb-bg-2); color:var(--ghb-fg-2); font-size:var(--ghb-text-sm); line-height:1.7; }
+      .${PREFIX}-license a { display:inline-block; margin-top:4px; color:var(--ghb-accent); }
+      .${PREFIX}-mono { font-family:var(--ghb-mono); color:var(--ghb-fg); }
+      .${PREFIX}-foot { display:flex; align-items:center; gap:var(--ghb-space-2); padding:12px 16px; border-top:1px solid var(--ghb-bd-2); background:var(--ghb-bg-2); flex:none; }
+      .${PREFIX}-foot [data-status] { flex:1; min-width:0; color:var(--ghb-fg-2); font-size:var(--ghb-text-sm); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .${PREFIX}-dirty { color:var(--ghb-warn); font-size:var(--ghb-text-xs); white-space:nowrap; }
+      .${PREFIX}-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:5px 11px; border:1px solid var(--ghb-bd-strong); border-radius:var(--ghb-radius-sm); background:var(--ghb-bg-3); color:var(--ghb-fg); font-size:var(--ghb-text-sm); cursor:pointer; white-space:nowrap; transition:background var(--ghb-motion-fast),border-color var(--ghb-motion-fast),color var(--ghb-motion-fast),opacity var(--ghb-motion-fast); }
+      .${PREFIX}-btn:hover { background:var(--ghb-bd); border-color:var(--ghb-fg-3); }
+      .${PREFIX}-btn[disabled],.${PREFIX}-btn[aria-disabled="true"] { opacity:.5; cursor:not-allowed; pointer-events:none; }
+      .${PREFIX}-btn.${PREFIX}-primary { border-color:var(--ghb-accent); background:var(--ghb-accent); color:var(--ghb-accent-fg); }
+      .${PREFIX}-btn.${PREFIX}-primary:hover { border-color:var(--ghb-accent-2); background:var(--ghb-accent-2); }
+      #${PREFIX}-toasts { position:fixed; z-index:var(--ghb-z-toast); left:50%; bottom:24px; display:flex; flex-direction:column; align-items:center; gap:8px; max-width:min(560px,calc(100vw - 32px)); transform:translateX(-50%); pointer-events:none; }
+      .${PREFIX}-toast { display:flex; align-items:center; gap:8px; max-width:100%; padding:9px 13px; border:1px solid var(--ghb-bd); border-radius:var(--ghb-radius-md); background:var(--ghb-bg-3); color:var(--ghb-fg); box-shadow:var(--ghb-shadow-sm); font-size:var(--ghb-text-sm); opacity:0; transform:translateY(10px); transition:opacity var(--ghb-motion-base),transform var(--ghb-motion-base) var(--ghb-motion-ease); }
+      .${PREFIX}-toast::before { content:''; width:7px; height:7px; flex:none; border-radius:50%; background:var(--ghb-info); }
+      .${PREFIX}-toast.${PREFIX}-ok { border-color:var(--ghb-good); }
+      .${PREFIX}-toast.${PREFIX}-ok::before { background:var(--ghb-good); }
+      .${PREFIX}-toast.${PREFIX}-err { border-color:var(--ghb-bad); }
+      .${PREFIX}-toast.${PREFIX}-err::before { background:var(--ghb-bad); }
+      .${PREFIX}-toast.${PREFIX}-show { opacity:1; transform:none; }
+      .${PREFIX}-comment-copy { display:inline-flex; margin-top:6px; padding:2px 8px; border:1px solid var(--ghb-bd-strong); border-radius:var(--ghb-radius-sm); background:transparent; color:var(--ghb-fg-2); font:500 11px/1.4 var(--ghb-font); cursor:pointer; }
+      .${PREFIX}-latex-raw { display:inline; margin:0 2px; padding:1px 4px; border:1px dashed var(--ghb-accent); border-radius:4px; background:var(--ghb-bg-2); color:var(--ghb-accent); font:12px/1.5 var(--ghb-mono); cursor:copy; }
+      .${PREFIX}-login-tip { position:fixed; z-index:2147483003; top:64px; left:50%; transform:translateX(-50%); border:1px solid var(--ghb-accent); border-radius:var(--ghb-radius-md); background:var(--ghb-bg); color:var(--ghb-fg); padding:9px 16px; font:13px/1.5 var(--ghb-font); cursor:pointer; }
+      .${PREFIX}-scope :where(button,input,a,[tabindex]):focus-visible { outline:2px solid var(--ghb-focus); outline-offset:2px; }
+      .${PREFIX}-scope .${PREFIX}-switch input:focus-visible + i { box-shadow:var(--ghb-focus-ring); }
+      @media (pointer:coarse) { .${PREFIX}-btn,.${PREFIX}-icon,.${PREFIX}-tab { min-height:44px; } .${PREFIX}-icon { width:44px; height:44px; } }
+      @media (prefers-reduced-motion: reduce) { .${PREFIX}-scope *, .${PREFIX}-scope *::before, .${PREFIX}-scope *::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; scroll-behavior:auto!important; } }
+      @media (max-width:640px) { .${PREFIX}-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .${PREFIX}-about-grid { grid-template-columns:1fr; } }
+      @media (max-width:520px) { #${PREFIX}-panel { width:calc(100vw - 20px); max-height:88vh; border-radius:12px; } .${PREFIX}-head { padding:12px 14px; } .${PREFIX}-section { padding:12px 14px; } .${PREFIX}-foot { padding:10px 14px; flex-wrap:wrap; } .${PREFIX}-overview { padding:14px; } .${PREFIX}-quick-actions .${PREFIX}-btn { flex:1 1 calc(50% - var(--ghb-space-2)); } .${PREFIX}-kpi strong { font-size:17px; } }
     `);
   }
 
@@ -1890,8 +2259,9 @@
         toast('仅在文章页可导出', 'err');
         return;
       }
-      const button = document.getElementById(`${PREFIX}-export-button`);
+      const button = ensureExportButton();
       if (button) exportArticle(button);
+      else toast('文章标题尚未出现，请稍后再试', 'err');
     });
   }
 })();
