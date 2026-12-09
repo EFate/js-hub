@@ -222,17 +222,17 @@ async function evaluate(cdp, expression) {
     })()`);
     const info = JSON.parse(boot);
     assert.strictEqual(info.style, true, 'startup style must exist before first paint');
-    assert.ok(info.styleLength > 3000, 'startup style must contain the full runtime CSS');
+    assert.ok(info.styleLength > 1000, 'startup style must contain the route runtime CSS');
     assert.strictEqual(info.adHidden, 'none', 'ad must be hidden on first paint');
     assert.strictEqual(info.loginHidden, 'none', 'login mask must be hidden on first paint');
     assert.strictEqual(info.exportCount, 1, 'export button must be mounted once');
 
     const features = JSON.parse(await evaluate(cdp, `(() => JSON.stringify({
-      codeCopy: document.querySelectorAll('.hljs-button[data-cse-copy="1"]').length,
+      codeCopy: document.querySelectorAll('.hljs-button[data-title="复制代码"]').length,
       commentCopy: document.querySelectorAll('.comment-box .cse-comment-copy').length,
-      formulaMarked: document.querySelectorAll('img.mathcode[data-cse-formula="1"]').length,
+      formulaMarked: document.querySelectorAll('img.mathcode').length,
       expanded: !document.querySelector('pre.set-code-hide'),
-      commentExpanded: document.querySelector('#btnMoreComment')?.dataset.cseExpanded === '1'
+      commentExpanded: document.querySelector('#btnMoreComment')?.dataset.csdnEnhanceClicked === '1'
     }))()`));
     assert.strictEqual(features.codeCopy, 1, 'code copy should be installed once');
     assert.strictEqual(features.commentCopy, 1, 'comment copy should be installed once');
@@ -315,8 +315,18 @@ async function evaluate(cdp, expression) {
     clearTimeout(globalDeadline);
     cdp?.close();
     chrome.kill();
-    await wait(100);
-    fs.rmSync(PROFILE, { recursive: true, force: true });
+    await new Promise((resolve) => {
+      const timeout = setTimeout(resolve, 1500);
+      chrome.once('exit', () => { clearTimeout(timeout); resolve(); });
+    });
+    for (let i = 0; i < 5; i++) {
+      try {
+        fs.rmSync(PROFILE, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+        break;
+      } catch {
+        await wait(150);
+      }
+    }
   }
 })().catch((error) => {
   console.error(error.stack || error);

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CSDN 阅读增强助手
 // @namespace    js-hub/csdn-enhance
-// @version      1.0.4
-// @description  CSDN 全站轻量增强：净化、阅读版式、侧栏/工具栏控制、复制/评论/图片/LaTeX 工具、登录守卫、外链直达和 Markdown 导出。
+// @version      2.0.0
+// @description  CSDN 路由级净化与阅读增强：首屏同步降噪、无登录复制、内容/评论展开、LaTeX/原图工具、资源页处理、外链直达与 Markdown 导出。
 // @author       EFate
 // @copyright    2026 EFate
 // @license      MIT
@@ -13,6 +13,7 @@
 // @match        *://link.csdn.net/*
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        unsafeWindow
 // @grant        GM_registerMenuCommand
 // @grant        GM_setClipboard
 // @noframes
@@ -23,37 +24,50 @@
   'use strict';
 
   /*
-   * Architecture:
-   * L1 config / selectors / defaults
-   * L2 pure domain functions: page routing, URL safety, LaTeX extraction, Markdown cleanup
-   * L3 adapters: storage, clipboard, DOM, export
-   * L4 state: validated settings + runtime diagnostics
-   * L5 capabilities: purifier, reading tools, media tools, exporter, panel
-   * L6 lifecycle: one MutationObserver + explicit route sync
+   * L1 路由、选择器与默认配置
+   * L2 纯解析函数
+   * L3 样式、剪贴板、下载适配器
+   * L4 可逆能力注册表
+   * L5 单观察器与路由生命周期
+   * L6 面板与管理器入口
    */
 
   const META = Object.freeze({
     id: 'csdn-enhance',
     name: 'CSDN 阅读增强助手',
-    version: '1.0.4',
-    namespace: 'js-hub/csdn-enhance',
+    version: '2.0.0',
     license: 'MIT',
     repository: 'https://github.com/EFate/js-hub'
   });
-  const VERSION = '1.0.4';
+  const VERSION = '2.0.0';
   const PREFIX = 'cse';
   const KEYS = Object.freeze({
-    settings: `${META.id}.settings.v1`
+    settings: `${META.id}.settings.v2`,
+    manualLoginAt: `${META.id}.manual-login-at`
   });
   const LIMITS = Object.freeze({
-    scanDelay: 120,
-    maxWait: 720,
-    toast: 2200
+    scanDelay: 100,
+    scanMaxWait: 700,
+    scanBudget: 500,
+    loginIntentWindow: 20000,
+    toast: 2400,
+    exportChars: 3500000
+  });
+  const ROUTES = Object.freeze({
+    ARTICLE: 'article',
+    BLOG: 'blog',
+    SEARCH: 'search',
+    DOWNLOAD: 'download',
+    WENKU: 'wenku',
+    DEVPESS: 'devpress',
+    LINK: 'link',
+    PASSPORT: 'passport',
+    OTHER: 'other'
   });
   const DEFAULT_SETTINGS = Object.freeze({
     enabled: true,
     cleaner: true,
-    focusLayout: true,
+    readingLayout: true,
     compactToolbar: false,
     keepSidebar: true,
     hideLeftBlogAside: false,
@@ -63,405 +77,230 @@
     hideBottomToolbar: false,
     hideBottomRecommend: false,
     hideAiToolbar: false,
-    autoExpand: true,
+    expandArticle: true,
+    expandCode: true,
     expandComments: true,
     copyTools: true,
     commentCopy: true,
-    mediaTools: true,
+    latexTools: true,
+    latexRaw: false,
+    originalImage: true,
     loginGuard: true,
-    searchWatermark: true,
+    searchMask: true,
     resourceExpand: true,
-    resourceSidebarClean: true,
+    resourceClean: true,
     redirectLinks: true,
-    exportMarkdown: true
+    exportMarkdown: true,
+    clickCodeExpand: true,
+    underlineLinks: false
   });
-  const FEATURE_LABELS = Object.freeze({
-    cleaner: ['界面净化', '隐藏广告、登录提示和无关推荐'],
-    focusLayout: ['专注版式', '收窄噪声并稳定正文阅读宽度'],
-    compactToolbar: ['精简工具栏', '关闭不受欢迎的顶部促销与创作入口'],
-    keepSidebar: ['保留阅读侧栏', '保留作者、目录等阅读相关侧栏'],
-    hideLeftBlogAside: ['隐藏左侧博客信息', '关闭文章左侧的作者博客卡片'],
-    hideLeftNav: ['隐藏左侧导航', '关闭文章左侧的站点导航'],
-    hideRightDirectory: ['隐藏右侧目录', '关闭文章右侧目录与推荐栏'],
-    hideComments: ['隐藏评论区', '关闭文章底部评论区域'],
-    hideBottomToolbar: ['隐藏底部工具栏', '关闭底部悬浮操作栏'],
-    hideBottomRecommend: ['隐藏底部推荐', '关闭文章底部推荐内容'],
-    hideAiToolbar: ['隐藏 AI 伴读', '关闭底部与侧边 AI 入口'],
-    autoExpand: ['自动展开', '展开全文与折叠代码块，尊重手动收起'],
-    expandComments: ['展开评论', '自动展开评论与回复，保留评论内容'],
-    copyTools: ['复制恢复', '恢复正文划选与代码复制按钮'],
-    commentCopy: ['复制评论', '为每条评论添加轻量复制按钮'],
-    mediaTools: ['原图 / LaTeX', '预览原图并复制公式源文本'],
-    loginGuard: ['登录守卫', '阻止非主动的登录页跳转并保留手动登录'],
-    searchWatermark: ['搜索水印', '清理 C 知道搜索页遮罩'],
-    resourceExpand: ['展开资源介绍', '资源页自动展开完整介绍'],
-    resourceSidebarClean: ['资源侧栏净化', '隐藏资源页推荐、用户信息与悬浮栏'],
-    redirectLinks: ['外链直达', '跳过 link.csdn.net 中转页'],
-    exportMarkdown: ['Markdown 导出', '把当前文章转换为本地 .md 文件']
+  const FEATURE_META = Object.freeze({
+    cleaner: ['页面净化', '首屏 CSS 隐藏广告、登录遮罩和无关推荐'],
+    readingLayout: ['阅读版式', '按文章路由稳定正文宽度，不改正文结构'],
+    compactToolbar: ['精简顶栏', '隐藏促销、课程和创作类顶栏入口'],
+    keepSidebar: ['保留阅读侧栏', '保留作者与目录侧栏，不复制宿主节点'],
+    hideLeftBlogAside: ['隐藏左侧博客卡', '隐藏文章页左侧作者卡片'],
+    hideLeftNav: ['隐藏左侧导航', '隐藏文章页左侧站点导航'],
+    hideRightDirectory: ['隐藏右侧目录', '隐藏右侧目录与推荐栏'],
+    hideComments: ['隐藏评论区', '只隐藏评论容器，不删除评论数据'],
+    hideBottomToolbar: ['隐藏底部工具栏', '隐藏文章底部悬浮操作栏'],
+    hideBottomRecommend: ['隐藏底部推荐', '隐藏文章末尾推荐内容'],
+    hideAiToolbar: ['隐藏 AI 伴读', '隐藏底部与右侧 AI 阅读入口'],
+    expandArticle: ['展开全文', '解除正文裁剪并触发明确的展开按钮'],
+    expandCode: ['展开代码块', '解除代码高度并隐藏折叠遮罩'],
+    expandComments: ['展开评论', '解除评论高度并单次点击更多/回复'],
+    copyTools: ['复制恢复', '恢复正文选择与代码复制，去掉复制尾巴'],
+    commentCopy: ['复制评论', '为评论正文提供轻量复制入口'],
+    latexTools: ['LaTeX 工具', '点击公式复制源码，支持可逆原文显示'],
+    latexRaw: ['LaTeX 原文', '在正文公式位置显示可复制的原始源码'],
+    originalImage: ['查看原图', '在 CSDN 灯箱工具栏补充高清原图入口'],
+    loginGuard: ['登录守卫', '只阻止自动登录跳转，保留用户主动登录'],
+    searchMask: ['搜索遮罩', '清理搜索页遮罩层'],
+    resourceExpand: ['资源介绍展开', '展开下载/文库资源介绍'],
+    resourceClean: ['资源侧栏净化', '隐藏资源推荐、用户卡和悬浮栏'],
+    redirectLinks: ['外链直达', '跳过 link.csdn.net 中的安全中转'],
+    exportMarkdown: ['Markdown 导出', '克隆正文并导出本地 Markdown'],
+    clickCodeExpand: ['点击代码展开', '点击折叠代码区域时展开'],
+    underlineLinks: ['正文链接下划线', '增强正文链接的可识别性']
   });
-  const CLEANER_GROUPS = Object.freeze({
+  const AD_SELECTORS = Object.freeze({
     common: [
-      '.toolbar-advert', '.toolbar-adver-btn', '.toolbar-creative-mp',
-      '#csdn-toolbar .icon-fire', '#marketingBox', '.simple-ad-slot', '.simple-ad-slot-right',
-      '#dmp_ad_58', '#footerRightAds', '#recommendNps', '.csdn-side-toolbar',
-      '.toolbar-btn-vip', '.member.slide-box', '.kp_bos_swiper',
-      '.csdn-shop-window-common', '#csdn-shop-window', '#csdn-shop-window-top',
-      '.csdn-new-user-gift-bubble', '.toolbar-notice-bubble', '.msg-bubble',
-      '.passport-login-container', '.passport-login-mark', '.passport-login-tip-container',
-      '.login-mark', '#passportbox', '.hide-article-box', '.hide-article-pos',
-      '.blog-footer-bottom', '.bottom-pub-footer', '.article-copyright'
+      '.toolbar-advert', '.toolbar-adver-btn', '.toolbar-notice-bubble', '.msg-bubble',
+      '.toolbar-creative-mp', '.csdn-toolbar-creative-mp', '#csdn-new-user-gift-bubble',
+      '.csdn-new-user-gift-bubble', '.csdn-new-user-gift-bubble-anchor', '.icon-fire',
+      '.simple-ad-slot', '.simple-ad-slot-right', '#dmp_ad_58', '#footerRightAds',
+      '#recommendNps', '#marketingBox', '.csdn-shop-window-common', '#csdn-shop-window',
+      '#csdn-shop-window-top', '#csdn-redpack', '.csdn-redpack-lottery-btn-box',
+      '.csdn-highschool-window', '.leftPop', '.totast-box', '.passport-login-container',
+      '.passport-login-mark', '.passport-login-tip-container', '.login-mark', '#passportbox',
+      '.article-lock-overlay', '.hide-article-box', '.hide-article-pos', '.article-copyright',
+      '#copyright-box', '.blog-footer-bottom', '.bottom-pub-footer'
     ],
-    article: [
-      '.aside-box-footer', '#asideHotArticle', '#asideNewComments', '#asideNewNps',
-      '#asideSearchArticle', '#blogColumnPayAdvert', '#recommendNps', '#asideWriteGuide',
-      '.sidetool-writeguide-box', '.recommend-box', '.recommend-item-box',
-      '.run-box', '.runner-box', '.course-card', '.simple-blue-card', '.ai-abstract-box',
-      '.blog_tip_box', '.mediav_ad', '.recommend-ad-box', '.postTime',
-      '.reward-user-box', '.shareSuggest', '.template-box', '.triplet-prompt',
-      '.recommend-tit-mod', '.tool-active-list', '#treeSkill', '.swiper-slide-box-remuneration'
+    articleAds: [
+      '.blog_tip_box', '.mediav_ad', '.recommend-ad-box', '.type_hot_word',
+      '.fourth_column', '#asideFooter', '#ad-div', '#479', '#480', '.postTime',
+      '.reward-user-box', '.t0', '.shareSuggest', '.template-box', '.comment-sofa-flag',
+      '.triplet-prompt', '.recommend-tit-mod', '.tool-active-list', '#treeSkill',
+      '.runner-box', '.ins-code-runner-btn', '.ai-abstract-box', '.simple-blue-card',
+      '#blogAiChat', '.cknow-ai-box', '.cknow-ai-border'
     ],
-    sidebar: [
-      '#addAdBox', '.recommend-top-adbox', '.indexSuperise', '#recommendAdBox',
-      '.programmer1Box', '.programmer2Box', '.programmer3Box', '.programmer4Box',
-      '.blog-expert-recommend-box', '.recommend-recommend-box', '.meau-gotop-box',
-      '.to-reward', '.sidecolumn-deepseek', '.gitcode-qc-right-box', '#blogAiChat',
-      '.sidetool-writeguide-box'
+    articleRecommend: [
+      '#recommend', '.recommend-box', '.recommend-item-box', '.recommend-card-box',
+      '.more-article', '.article-show-more', '.recommend-list-box', '.first-recommend-box',
+      '.second-recommend-box'
     ],
-    modal: [
-      '#csdn-redpack', '.csdn-redpack-lottery-btn-box', '.csdn-highschool-window',
-      '.leftPop', '.totast-box', '.fouce_close_btn', '.toolbar-btns .msg-bubble'
+    resource: [
+      '#recommend', '.layout-right', '.csdn-side-toolbar', '#addAdBox',
+      '.recommend-top-adbox', '.indexSuperise', '#recommendAdBox', '.programmer1Box',
+      '.programmer2Box', '.programmer3Box', '.programmer4Box', '.blog-expert-recommend-box',
+      '.recommend-recommend-box', '.fixed_dl', '.content_recom', '.blind_box'
     ],
-    comment: ['.comment-sofa-flag']
+    wenku: [
+      '#app > div > div.main.pb-32 > div > div.top-bar',
+      '#chatgpt-article-detail > div.layout-center > div.main > div.article-box > div.cont.first-show.forbid > div.open',
+      '#recommend', '.layout-right', '.csdn-side-toolbar', '.page-container > div.btn'
+    ],
+    searchMask: ['.cknow-mask', '.mask-cover', '.mask-cover-img', '[class*="maskCover"]']
   });
-  const ARTICLE_LAYOUT_SELECTORS = Object.freeze({
+  const ARTICLE_HIDE = Object.freeze({
     hideLeftBlogAside: ['aside.blog_container_aside'],
     hideLeftNav: ['aside.layout-sidebar-aside'],
     hideRightDirectory: ['#rightAsideConcision', '#rightAside', '.recommend-right_aside'],
-    hideComments: ['#comment'],
+    hideComments: ['#pcCommentBox', '#comment'],
     hideBottomToolbar: ['#toolBarBox', '#simple-sticky-userbar'],
     hideBottomRecommend: ['.recommend-box', '.more-article', '.article-show-more', '.recommend-card-box'],
-    hideAiToolbar: ['.runner-box', '[class*="Container_"]:has([class^="chatMain"])', '#blogAiChat']
+    hideAiToolbar: ['.runner-box', '#blogAiChat', '.article-aside-container']
   });
-  const RESOURCE_SEARCH_SELECTORS = Object.freeze({
-    resourceRecommend: ['#recommend', '.layout-right', '.csdn-side-toolbar'],
-    resourceIntro: ['.resource-desc', 'label.unfold-font'],
-    searchMask: ['.cknow-mask', '.mask-cover', '.mask-cover-img', '[class*="maskCover"]']
-  });
-  const SCAN_TRIGGER_SELECTOR = [
-    '#articleContentId', 'h1.title-article', '#article_content', '#content_views',
-    'pre.set-code-hide', '.hljs-button', 'img.mathcode', 'img[src*="latex"]',
-    '.imgViewDom', '.img-preview-opt-box', '.toc', '.article-copyright',
-    '.comment-box', '.comment-list-box', '.new-opt-box', '.hljs-button',
-    '.passport-login-container', '.login-mark', '.cknow-mask', '.mask-cover'
+  const COPY_SELECTOR = [
+    '#content_views', '#article_content', '#article_content :is(p, li, pre, code, article)',
+    '#content_views :is(p, li, pre, code, article)'
   ].join(',');
+  const TOOLBAR_SELECTOR = [
+    '.toolbar-btn-vip', '.toolbar-btn-mp', '.toolbar-btn-collect', '.toolbar-btn-write',
+    '.toolbar-subMenu-box', '.toolbar-menus > li[title*="课程"]',
+    '.toolbar-menus > li[title*="插件"]', '.toolbar-menus > li[title*="认证"]'
+  ].join(',');
+  const COMMENT_BUTTON_SELECTOR = [
+    '#btnMoreComment', '.btn-readmore', '.btn-read-reply',
+    '.comment_read_more_box button', '.show-more-comment', '.comment-more'
+  ].join(',');
+  const IMAGE_SELECTOR = [
+    '.katex', 'img.mathcode', 'img[src*="latex"]', 'img[data-original*="latex"]'
+  ].join(',');
+  const CODE_SELECTOR = 'pre.set-code-hide';
+  const SCAN_TRIGGER = [
+    '#articleContentId', 'h1.title-article', '.article-title-box h1', '#article_content', '#content_views',
+    'pre.set-code-hide', '.hide-preCode-bt', '.look-more-preCode', '.hljs-button',
+    '.katex', 'img.mathcode', 'img[src*="latex"]', '.imgViewDom', '.img-preview-opt-box',
+    '.comment-box', '.comment-list-box', '#pcCommentBox', '#commentPage', '#btnMoreComment',
+    '.btn-readmore', '.btn-read-reply', '.comment_read_more_box button', '.first-recommend-box',
+    '.second-recommend-box', '.resource-desc', '.forbid', 'label.unfold-font',
+    '.cont.first-show.forbid > div.open', '.cknow-mask', '.mask-cover', '.mask-cover-img',
+    ...AD_SELECTORS.common, 'iframe[src*="ad"]', '[data-type="ad"]'
+  ].join(',');
+  const SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5h8l3 3v3M9 7.5v17h14v-9"/><path d="M12 12h6M12 16h7M12 20h5"/><path d="M18.5 14.5l2.5 2.5-2.5 2.5M21 17h5"/></g></svg>`;
+  const BLOCK_HINT = String.raw`
+    html.${PREFIX}-html :where(${AD_SELECTORS.common.join(',')}) { display: none !important; }
+    html.${PREFIX}-html :where(${COPY_SELECTOR}) { user-select: text !important; -webkit-user-select: text !important; }
+  `;
 
-  /** @type {HTMLElement | null} */
-  let earlyStyle = null;
-  /** @type {HTMLElement | null} */
-  let runtimeStyle = null;
-  /** @type {HTMLElement | null} */
-  let uiRoot = null;
-  /** @type {MutationObserver | null} */
-  let observer = null;
-  let scanTimer = 0;
-  let scanFirstAt = 0;
-  let scanDirty = false;
-  let scanning = false;
-  let autoExpanded = new WeakSet();
-  let titleHost = null;
-  let lastRouteKey = '';
-  let panelOpen = false;
-  let lastFocus = null;
-  let toastTimer = 0;
-  let routeSyncBound = false;
-  let scanInvocationId = 0;
-
+  const activeStops = new Set();
   const state = {
     settings: readSettings(),
     runtime: {
       status: 'idle',
-      route: getRoute(),
+      route: ROUTES.OTHER,
       cleaned: 0,
       expanded: 0,
       exportReady: false,
       lastError: ''
     }
   };
+  const app = {
+    route: ROUTES.OTHER,
+    observer: null,
+    scanTimer: 0,
+    scanFirstAt: 0,
+    scanning: false,
+    pendingComments: [],
+    pendingCommentsRoots: [],
+    pendingCode: [],
+    pendingCopy: [],
+    pendingImages: [],
+    pendingLatex: [],
+    pendingRaw: [],
+    pendingResources: [],
+    pendingSearch: [],
+    pendingExport: false,
+    invocation: 0,
+    routeKey: '',
+    panel: null,
+    toastTimer: 0,
+    navigateBound: false,
+    handledComments: new WeakSet(),
+    handledCode: new WeakSet(),
+    handledRaw: new WeakSet(),
+    resourceRestores: [],
+    managedNodes: new WeakSet(),
+    loginHooks: [],
+    runtimeStarted: false,
+    loginTip: null
+  };
 
-  const SCRIPT_ICON = String.raw`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="9" fill="#080d10" stroke="#263641" stroke-width="1"/><g fill="none" stroke="#5bd68f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5h8l3 3v3M9 7.5v17h14v-9"/><path d="M12 12h6M12 16h7M12 20h5"/><path d="M18.5 14.5l2.5 2.5-2.5 2.5M21 17h5"/></g></svg>`;
-  const iconBook = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 11h8"/></svg>';
-  const iconGlobe = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
-  const iconGear = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21h-4v-.09A1.7 1.7 0 0 0 9 19.37a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.63 15H4.54v-4h.09A1.7 1.7 0 0 0 6.63 10a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 11 5.63V5.55h4v.09A1.7 1.7 0 0 0 12 7.63a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 16.37 10h.09v4h-.09a1.7 1.7 0 0 0-1.55 1Z"/></svg>';
-
-  const COMMON_PURIFIER_SELECTORS = [...CLEANER_GROUPS.common, ...CLEANER_GROUPS.modal];
-  const ARTICLE_PURIFIER_SELECTORS = [...CLEANER_GROUPS.common, ...CLEANER_GROUPS.article, ...CLEANER_GROUPS.modal, ...CLEANER_GROUPS.comment];
-  const RESOURCE_PURIFIER_SELECTORS = [...CLEANER_GROUPS.common, ...CLEANER_GROUPS.sidebar, ...CLEANER_GROUPS.modal];
-  const COMMON_PURIFIER_CSS = `:where(${COMMON_PURIFIER_SELECTORS.join(',')}) { display: none !important; }`;
-  const ARTICLE_PURIFIER_CSS = `:where(${ARTICLE_PURIFIER_SELECTORS.join(',')}) { display: none !important; }`;
-  const RESOURCE_PURIFIER_CSS = `:where(${RESOURCE_PURIFIER_SELECTORS.join(',')}) { display: none !important; }`;
-  const FOCUS_CSS = String.raw`
-    :is(#mainBox, .container > main, main .blog-content-box) { max-width: 1120px !important; }
-    :is(main, #mainBox) { margin-left: auto !important; margin-right: auto !important; }
-    :is(#article_content, #content_views) { max-width: 920px !important; margin-left: auto !important; margin-right: auto !important; }
-    :is(#article_content, #content_views) :is(img, video, table, pre, .table-box) { max-width: 100% !important; }
-  `;
-  const EXPAND_CSS = String.raw`
-    pre.set-code-hide, .article_content, .user-article.user-article-hide { height: auto !important; overflow: visible !important; }
-    pre.set-code-hide .hide-preCode-box { display: none !important; }
-    pre { max-height: none !important; }
-    .comment-list-box { max-height: none !important; }
-  `;
-  const COPY_CSS = String.raw`
-    :is(#content_views, #content_views pre, #content_views pre code, #content_views article) {
-      user-select: text !important; -webkit-user-select: text !important;
-    }
-    .article-copyright { display: none !important; }
-  `;
-  const LOGIN_CSS = String.raw`
-    .login-mark, .login-box, .passport-login-container { display: none !important; }
-  `;
-  const SEARCH_CSS = String.raw`
-    :is(.cknow-mask, .mask-cover, .mask-cover-img, [class*="maskCover"]) { display: none !important; }
-  `;
-  const SIDEBAR_CSS = String.raw`
-    :is(.blog_container_aside, #rightAside, .recommend-right, .recommend-right_aside) { display: block !important; }
-    :is(#mainBox, .container > main) { min-width: 0 !important; }
-  `;
-  const ARTICLE_LAYOUT_CSS = Object.freeze({
-    hideLeftBlogAside: 'aside.blog_container_aside { display: none !important; }',
-    hideLeftNav: 'aside.layout-sidebar-aside { display: none !important; }',
-    hideRightDirectory: ':is(#rightAsideConcision, #rightAside, .recommend-right_aside) { display: none !important; }',
-    hideComments: '#comment { display: none !important; }',
-    hideBottomToolbar: ':is(#toolBarBox, #simple-sticky-userbar) { display: none !important; }',
-    hideBottomRecommend: ':is(.more-article, .article-show-more, .recommend-card-box) { display: none !important; }',
-    hideAiToolbar: ':is(.runner-box, #blogAiChat, [class*="Container_"]:has([class^="chatMain"])) { display: none !important; }'
-  });
-  const TOOLBAR_CSS = String.raw`
-    :is(.toolbar-btn-vip, .toolbar-btn-mp, .toolbar-btn-collect, .toolbar-btn-write,
-        .toolbar-subMenu-box, .toolbar-menus > li[title*="课程"], .toolbar-menus > li[title*="插件"],
-        .toolbar-menus > li[title*="认证"], .sidetool-writeguide-box) { display: none !important; }
-  `;
-  const RESOURCE_CSS = Object.freeze({
-    resourceSidebarClean: ':is(#recommend, .layout-right, .csdn-side-toolbar) { display: none !important; }',
-    resourceExpand: '.resource-desc { max-height: none !important; overflow: visible !important; } label.unfold-font { display: none !important; }'
-  });
-  const RESOURCE_ATTR_CSS = String.raw`
-    [data-cse-resource-hidden="1"] { display: none !important; }
-    [data-cse-resource-label="1"] { display: none !important; }
-  `;
-  const HOST_CSS = String.raw`
-    #${PREFIX}-export-button {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-height: 30px; padding: 4px 11px; margin-left: 10px;
-      border: 1px solid var(--button-default-borderColor-rest, #506575); border-radius: 7px;
-      background: var(--button-default-bgColor-rest, #17242e); color: var(--button-default-fgColor-rest, #e9eef2);
-      font: 600 12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif;
-      cursor: pointer; vertical-align: middle;
-    }
-    #${PREFIX}-export-button:hover { border-color: var(--ghb-accent, #5bd68f); color: var(--ghb-accent, #5bd68f); }
-    #${PREFIX}-export-button:focus-visible { outline: 2px solid #5bd68f; outline-offset: 2px; }
-    .${PREFIX}-formula-copy {
-      display: inline; margin: 0 2px; padding: 1px 4px; border: 1px dashed #8ab4f8; border-radius: 4px;
-      background: #f3f8ff; color: #0b4f9c; font: 12px/1.5 "Cascadia Code",Consolas,monospace;
-      cursor: copy; user-select: text !important;
-    }
-    .${PREFIX}-comment-copy {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-height: 24px; padding: 2px 8px; margin-top: 6px;
-      border: 1px solid var(--button-default-borderColor-rest, #506575); border-radius: 6px;
-      background: transparent; color: var(--button-default-fgColor-rest, #a3b1bb);
-      font: 500 11px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",sans-serif;
-      cursor: pointer;
-    }
-    .${PREFIX}-comment-copy:hover { color: var(--ghb-accent, #5bd68f); border-color: var(--ghb-accent, #5bd68f); }
-    @media (prefers-reduced-motion: reduce) { .${PREFIX}-formula-copy { transition: none; } }
-  `;
-  const UI_CSS = String.raw`
-    .${PREFIX}-scope {
-      color-scheme: dark;
-      --ghb-bg:#0b1014; --ghb-bg-2:#101820; --ghb-bg-3:#17242e;
-      --ghb-bd:#263641; --ghb-bd-2:#1b2932; --ghb-bd-strong:#506575;
-      --ghb-fg:#e9eef2; --ghb-fg-2:#a3b1bb; --ghb-fg-3:#788892;
-      --ghb-accent:#5bd68f; --ghb-accent-2:#3fbd76; --ghb-accent-fg:#07120c;
-      --ghb-accent-soft:rgba(91,214,143,.12); --ghb-good:#5bd68f; --ghb-warn:#e5b35b; --ghb-bad:#ff7b72; --ghb-info:#6cb6ff;
-      --ghb-focus:#8be9b5; --ghb-focus-ring:0 0 0 3px rgba(91,214,143,.28);
-      --ghb-overlay:rgba(0,0,0,.62); --ghb-shadow:0 20px 70px rgba(0,0,0,.42);
-      font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Noto Sans SC",sans-serif;
-      color:var(--ghb-fg);
-    }
-    .${PREFIX}-scope, .${PREFIX}-scope * { box-sizing: border-box; }
-    @media (prefers-color-scheme: light) {
-      .${PREFIX}-scope:not(.${PREFIX}-dark) {
-        color-scheme: light;
-        --ghb-bg:#f7faf8; --ghb-bg-2:#fff; --ghb-bg-3:#eef4f1;
-        --ghb-bd:#d5e0da; --ghb-bd-2:#e4ece7; --ghb-bd-strong:#7f8e87;
-        --ghb-fg:#101820; --ghb-fg-2:#4d5f68; --ghb-fg-3:#5f6f78;
-        --ghb-accent:#147a4b; --ghb-accent-2:#0f633d; --ghb-accent-fg:#fff;
-        --ghb-accent-soft:rgba(20,122,75,.1); --ghb-good:#1f7a4d; --ghb-warn:#8a5a00; --ghb-bad:#b83c3c; --ghb-info:#1f6fb2;
-        --ghb-focus:#147a4b; --ghb-focus-ring:0 0 0 3px rgba(20,122,75,.22);
-        --ghb-overlay:rgba(8,18,14,.36); --ghb-shadow:0 20px 60px rgba(16,24,32,.16);
-      }
-    }
-    .${PREFIX}-scope.${PREFIX}-light {
-      color-scheme: light;
-      --ghb-bg:#f7faf8; --ghb-bg-2:#fff; --ghb-bg-3:#eef4f1;
-      --ghb-bd:#d5e0da; --ghb-bd-2:#e4ece7; --ghb-bd-strong:#7f8e87;
-      --ghb-fg:#101820; --ghb-fg-2:#4d5f68; --ghb-fg-3:#5f6f78;
-      --ghb-accent:#147a4b; --ghb-accent-2:#0f633d; --ghb-accent-fg:#fff;
-      --ghb-accent-soft:rgba(20,122,75,.1); --ghb-good:#1f7a4d; --ghb-warn:#8a5a00; --ghb-bad:#b83c3c; --ghb-info:#1f6fb2;
-      --ghb-focus:#147a4b; --ghb-focus-ring:0 0 0 3px rgba(20,122,75,.22);
-      --ghb-overlay:rgba(8,18,14,.36); --ghb-shadow:0 20px 60px rgba(16,24,32,.16);
-    }
-    #${PREFIX}-overlay { position:fixed; inset:0; z-index:2147483001; background:var(--ghb-overlay); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .22s,visibility .22s; }
-    #${PREFIX}-overlay.${PREFIX}-open { opacity:1; visibility:visible; pointer-events:auto; }
-    #${PREFIX}-panel {
-      position:fixed; left:50%; top:50%; z-index:2147483002; width:560px; max-width:calc(100vw - 24px);
-      max-height:min(84vh,760px); display:flex; flex-direction:column; overflow:hidden;
-      background:var(--ghb-bg); border:1px solid var(--ghb-bd); border-radius:14px; box-shadow:var(--ghb-shadow);
-      opacity:0; visibility:hidden; transform:translate(-50%,-46%) scale(.98); pointer-events:none;
-      transition:opacity .22s,transform .22s cubic-bezier(.4,0,.2,1),visibility .22s;
-    }
-    #${PREFIX}-panel.${PREFIX}-open { opacity:1; visibility:visible; transform:translate(-50%,-50%) scale(1); pointer-events:auto; }
-    .${PREFIX}-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--ghb-bd-2); }
-    .${PREFIX}-brand { width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; color:var(--ghb-accent); flex:none; }
-    .${PREFIX}-brand svg { width:24px; height:24px; display:block; }
-    .${PREFIX}-title { margin:0; font-size:15px; font-weight:650; }
-    .${PREFIX}-ver { padding:1px 7px; border:1px solid var(--ghb-bd); border-radius:999px; color:var(--ghb-fg-2); font-size:11px; }
-    .${PREFIX}-spacer { flex:1; }
-    .${PREFIX}-tabs { display:flex; overflow-x:auto; border-bottom:1px solid var(--ghb-bd-2); background:var(--ghb-bg-2); }
-    .${PREFIX}-tab { flex:1 0 auto; min-width:82px; min-height:38px; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--ghb-fg-2); cursor:pointer; font:inherit; }
-    .${PREFIX}-tab.${PREFIX}-on { color:var(--ghb-fg); border-bottom-color:var(--ghb-accent); font-weight:650; }
-    .${PREFIX}-body { flex:1; overflow:auto; min-height:180px; }
-    .${PREFIX}-page { display:none; }
-    .${PREFIX}-page.${PREFIX}-on { display:block; }
-    .${PREFIX}-section { padding:14px 16px; }
-    .${PREFIX}-section + .${PREFIX}-section { border-top:1px solid var(--ghb-bd-2); }
-    .${PREFIX}-setting { display:flex; align-items:center; gap:16px; min-height:48px; padding:8px 0; }
-    .${PREFIX}-setting + .${PREFIX}-setting { border-top:1px solid var(--ghb-bd-2); }
-    .${PREFIX}-copy { flex:1; min-width:0; }
-    .${PREFIX}-setting-title { color:var(--ghb-fg); }
-    .${PREFIX}-setting-desc { color:var(--ghb-fg-2); font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
-    .${PREFIX}-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:14px; }
-    .${PREFIX}-kpi { min-width:0; padding:11px 12px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-2); }
-    .${PREFIX}-kpi-label { overflow:hidden; color:var(--ghb-fg-3); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
-    .${PREFIX}-kpi-value { margin-top:4px; overflow:hidden; color:var(--ghb-fg); font:700 19px/1.15 var(--ghb-font, sans-serif); font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; }
-    .${PREFIX}-kpi-meta { color:var(--ghb-fg-2); font-size:11px; }
-    .${PREFIX}-btn { display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:5px 11px; border:1px solid var(--ghb-bd-strong); border-radius:6px; background:var(--ghb-bg-3); color:var(--ghb-fg); font:inherit; font-size:12px; cursor:pointer; }
-    .${PREFIX}-btn:hover { border-color:var(--ghb-fg-3); }
-    .${PREFIX}-btn.${PREFIX}-primary { border-color:var(--ghb-accent); background:var(--ghb-accent); color:var(--ghb-accent-fg); }
-    .${PREFIX}-btn.${PREFIX}-primary:hover { background:var(--ghb-accent-2); }
-    .${PREFIX}-icon-btn { width:30px; height:30px; border:0; border-radius:6px; background:transparent; color:var(--ghb-fg-2); cursor:pointer; font-size:18px; }
-    .${PREFIX}-icon-btn:hover { background:var(--ghb-bg-3); color:var(--ghb-fg); }
-    .${PREFIX}-switch { position:relative; width:40px; height:22px; flex:none; cursor:pointer; }
-    .${PREFIX}-switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
-    .${PREFIX}-switch i { display:block; width:40px; height:22px; border-radius:11px; background:var(--ghb-bd-strong); position:relative; }
-    .${PREFIX}-switch i::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:var(--ghb-bg-2); transition:transform .22s; }
-    .${PREFIX}-switch input:checked + i { background:var(--ghb-accent); }
-    .${PREFIX}-switch input:checked + i::after { transform:translateX(18px); }
-    .${PREFIX}-footer { display:flex; justify-content:flex-end; gap:8px; padding:12px 16px; border-top:1px solid var(--ghb-bd-2); background:var(--ghb-bg-2); }
-    #${PREFIX}-toasts { position:fixed; left:50%; bottom:24px; z-index:2147483004; display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; transform:translateX(-50%); }
-    .${PREFIX}-toast { max-width:min(560px,calc(100vw - 32px)); padding:9px 13px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-3); color:var(--ghb-fg); box-shadow:0 8px 24px rgba(0,0,0,.24); font-size:12px; line-height:1.55; overflow-wrap:anywhere; opacity:0; transform:translateY(10px); transition:opacity .22s,transform .22s; }
-    .${PREFIX}-toast.${PREFIX}-ok { border-color:var(--ghb-good); }
-    .${PREFIX}-toast.${PREFIX}-err { border-color:var(--ghb-bad); }
-    .${PREFIX}-toast.${PREFIX}-show { opacity:1; transform:none; }
-    .${PREFIX}-scope :where(button,input,textarea,select,a,[tabindex]):focus-visible { outline:2px solid var(--ghb-focus); outline-offset:2px; }
-    @media (prefers-reduced-motion: reduce) { .${PREFIX}-scope *, .${PREFIX}-scope *::before, .${PREFIX}-scope *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; } }
-    .${PREFIX}-nav-card { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--ghb-bd); border-radius:10px; background:var(--ghb-bg-2); cursor:pointer; text-align:left; width:100%; color:var(--ghb-fg); }
-    .${PREFIX}-nav-card:hover { border-color:var(--ghb-accent); }
-    .${PREFIX}-nav-card + .${PREFIX}-nav-card { margin-top:8px; }
-    .${PREFIX}-nav-icon { width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius:8px; background:var(--ghb-bg-3); color:var(--ghb-accent); flex:none; }
-    .${PREFIX}-nav-title { font-weight:650; }
-    .${PREFIX}-nav-desc { color:var(--ghb-fg-2); font-size:12px; }
-    .${PREFIX}-empty { padding:28px 16px; text-align:center; color:var(--ghb-fg-2); font-size:12px; }
-    .${PREFIX}-page-tag { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; background:var(--ghb-accent-soft); color:var(--ghb-accent); font-size:11px; font-weight:600; }
-    @media (max-width:520px) { .${PREFIX}-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .${PREFIX}-setting { align-items:flex-start; } .${PREFIX}-scope button { min-height:44px; } }
-  `;
-
-  state.settings = readSettings();
-  installStartupStyle();
-  registerMenu();
-
-  if (document.readyState === 'loading' && !document.body) {
-    document.addEventListener('DOMContentLoaded', boot, { once: true });
-  } else {
-    boot();
-  }
+  boot();
 
   function boot() {
-    installStartupStyle();
-    if (state.settings.loginGuard) installLoginGuard();
-    if (isLinkPage()) {
-      tryLinkRedirect();
+    if (document.documentElement) document.documentElement.classList.add(`${PREFIX}-html`);
+    registerMenu();
+    installNavigateBridge();
+    if (document.readyState === 'loading') {
+      installEarlyStyle();
+      document.addEventListener('DOMContentLoaded', start, { once: true });
+    } else {
+      start();
+    }
+  }
+
+  function start() {
+    installHintStyle();
+    if (!state.settings.enabled) {
+      state.runtime.status = 'disabled';
+      refreshPanel();
       return;
     }
-    if (!state.settings.enabled) return;
-    if (isArticlePage() || isSearchPage() || isResourcePage()) startPage();
+    syncPage();
+  }
+
+  function classifyUrl(input = location.href) {
+    let url;
+    try {
+      url = new URL(String(input || location.href), location.href);
+    } catch {
+      return ROUTES.OTHER;
+    }
+    const host = url.hostname;
+    const path = url.pathname;
+    if (host === 'link.csdn.net') return ROUTES.LINK;
+    if (host === 'passport.csdn.net') return ROUTES.PASSPORT;
+    if (host === 'so.csdn.net' || path.startsWith('/so/')) return ROUTES.SEARCH;
+    if (host === 'download.csdn.net') return ROUTES.DOWNLOAD;
+    if (host === 'wenku.csdn.net') return ROUTES.WENKU;
+    if (host === 'blog.csdn.net' && /\/article\/details\//.test(path)) return ROUTES.ARTICLE;
+    if (host === 'devpress.csdn.net' || (host.endsWith('.csdn.net') && host.split('.').length >= 3 && path.endsWith('.html') && !path.startsWith('/article/details/'))) return ROUTES.DEVPESS;
+    if (isCsdnHost(host)) return ROUTES.BLOG;
+    return ROUTES.OTHER;
   }
 
   function isCsdnHost(hostname = location.hostname) {
     return hostname === 'csdn.net' || hostname.endsWith('.csdn.net');
   }
 
-  function getRoute() {
-    if (isArticlePage()) return 'article';
-    if (isLinkPage()) return 'link';
-    if (isSearchPage()) return 'search';
-    if (isResourcePage()) return 'resource';
-    return 'other';
-  }
-
-  function isArticlePage(pathname = location.pathname) {
-    return isCsdnHost() && /\/article\/details\//.test(pathname);
-  }
-
-  function isLinkPage() {
-    return location.hostname === 'link.csdn.net';
-  }
-
-  function isSearchPage() {
-    return isCsdnHost() && (location.hostname === 'so.csdn.net' || location.pathname.startsWith('/so/'));
+  function isArticlePage() {
+    return app.route === ROUTES.ARTICLE;
   }
 
   function isResourcePage() {
-    return isCsdnHost() && (location.hostname === 'download.csdn.net' || location.hostname === 'wenku.csdn.net');
-  }
-
-  function normalizeUrl(value, base = location.href) {
-    try {
-      const url = new URL(String(value || ''), base);
-      return /^https?:$/.test(url.protocol) ? url.href : '';
-    } catch {
-      return '';
-    }
-  }
-
-  function decodeTarget(raw) {
-    let value = String(raw || '').trim();
-    for (let i = 0; i < 3 && value; i++) {
-      try {
-        const next = decodeURIComponent(value);
-        if (next === value) break;
-        value = next;
-      } catch {
-        break;
-      }
-    }
-    return normalizeUrl(value);
-  }
-
-  function tryLinkRedirect() {
-    if (!state.settings.enabled || !state.settings.redirectLinks) return;
-    const target = decodeTarget(new URLSearchParams(location.search).get('target'));
-    if (!target) return;
-    replaceLocation(target);
-  }
-
-  function replaceLocation(value) {
-    try {
-      location.replace(value);
-    } catch {
-      location.href = value;
-    }
+    return app.route === ROUTES.DOWNLOAD || app.route === ROUTES.WENKU;
   }
 
   function readSettings() {
@@ -489,365 +328,718 @@
     }
   }
 
-  function installStartupStyle() {
-    if (!state.settings.enabled || !document.documentElement) return;
+  function compactText(value) {
+    return String(value || '').replace(/[\u200b\u2060\ufeff]/g, '').replace(/\u00a0/g, ' ').trim();
+  }
+
+  function decodeEntities(value) {
+    let text = compactText(value);
+    if (!text.includes('&')) return text;
+    const node = document.createElement('textarea');
+    for (let i = 0; i < 3; i++) {
+      node.innerHTML = text.replace(/</g, '&lt;');
+      const decoded = compactText(node.value);
+      if (decoded === text) break;
+      text = decoded;
+    }
+    return text;
+  }
+
+  function safeDecodeURIComponent(value) {
+    const text = String(value || '').replace(/%(?![0-9A-Fa-f]{2})/g, '%25');
+    try {
+      return decodeURIComponent(text);
+    } catch {
+      return text;
+    }
+  }
+
+  function texFromUrl(raw) {
+    if (!raw) return '';
+    let value = String(raw);
+    for (let i = 0; i < 3; i++) {
+      const decoded = safeDecodeURIComponent(value);
+      if (decoded === value) break;
+      value = decoded;
+    }
+    const queryStart = value.indexOf('?');
+    if (queryStart === -1) return '';
+    const query = value.slice(queryStart + 1).split('#')[0];
+    const match = query.match(/(?:^|&)(?:tex|latex|formula|text|math)?=(.*?)(?=&(?:[^=&]+)=|$)/i);
+    let candidate = match ? match[1] : '';
+    if (!candidate) {
+      const eq = value.match(/(?:eq|equation)\?(.*)$/i);
+      if (eq) candidate = eq[1].split('#')[0];
+    }
+    if (!candidate) return '';
+    candidate = candidate.split(/&(?!#\d+;|#x[0-9a-fA-F]+;|[A-Za-z][A-Za-z0-9]*;)/)[0];
+    return compactText(decodeEntities(safeDecodeURIComponent(candidate)));
+  }
+
+  function looksLikeTex(value) {
+    const text = compactText(value);
+    return /\\[A-Za-z]|[_^]\{|[{}][^}]*\\[A-Za-z]/.test(text);
+  }
+
+  function extractLatexNode(node) {
+    if (!(node instanceof Element)) return '';
+    if (node.matches('img.mathcode')) {
+      const alt = node.getAttribute('alt');
+      if (alt && alt.trim()) return compactText(alt);
+    }
+    const alt = node.getAttribute('alt');
+    if (alt && looksLikeTex(alt)) return compactText(alt);
+    for (const key of ['data-tex', 'data-latex', 'data-formula', 'data-math', 'title']) {
+      const value = node.getAttribute(key);
+      if (value && looksLikeTex(value)) return compactText(value);
+    }
+    if (node.matches('.katex')) {
+      const ann = node.querySelector('annotation[encoding="application/x-tex"], annotation');
+      if (ann && ann.textContent.trim()) return compactText(ann.textContent);
+      const mathml = node.querySelector('.katex-mathml');
+      if (mathml && mathml.textContent.trim()) {
+        const text = compactText(mathml.textContent);
+        const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        if (lines.length > 1 && !/<\/?[a-z]/.test(lines[lines.length - 1])) return lines[lines.length - 1];
+        if (looksLikeTex(text) || text.length < 400) return text;
+      }
+    }
+    return texFromUrl(node.getAttribute('src') || node.getAttribute('data-original') || node.getAttribute('data-src') || '');
+  }
+
+  function copyText(text) {
+    if (!text) return Promise.resolve(false);
+    if (typeof GM_setClipboard === 'function') {
+      try {
+        GM_setClipboard(text, 'text');
+        return Promise.resolve(true);
+      } catch {
+        // Fall through to browser adapters.
+      }
+    }
+    if (navigator.clipboard?.writeText) {
+      return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopy(text));
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function legacyCopy(text) {
+    const active = document.activeElement;
+    const selection = window.getSelection?.();
+    const ranges = selection ? Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)) : [];
+    const area = document.createElement('textarea');
+    try {
+      area.value = text;
+      area.readOnly = true;
+      area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(area);
+      area.select();
+      return !!document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      area.remove();
+      if (selection && ranges.length) {
+        selection.removeAllRanges();
+        for (const range of ranges) selection.addRange(range);
+      }
+      active?.focus?.();
+    }
+  }
+
+  function installEarlyStyle() {
+    if (!document.documentElement) return;
+    document.documentElement.classList.add(`${PREFIX}-html`);
     let style = document.getElementById(`${PREFIX}-preload-style`);
     if (!style) {
       style = document.createElement('style');
       style.id = `${PREFIX}-preload-style`;
       document.documentElement.appendChild(style);
     }
-    style.textContent = buildRuntimeCss();
-    earlyStyle = style;
-    runtimeStyle = style;
+    style.textContent = state.settings.enabled ? buildEarlyCss() : '';
   }
 
-  function installStyle(id, css) {
-    if (document.getElementById(id)) return document.getElementById(id);
-    const style = document.createElement('style');
-    style.id = id;
+  function installHintStyle() {
+    if (!document.documentElement) return;
+    document.documentElement.classList.add(`${PREFIX}-html`);
+    let style = document.getElementById(`${PREFIX}-preload-style`);
+    if (!style) {
+      style = document.createElement('style');
+      style.id = `${PREFIX}-preload-style`;
+      document.documentElement.appendChild(style);
+    }
+    document.documentElement.classList.toggle(`${PREFIX}-html`, state.settings.enabled);
+    style.textContent = state.settings.enabled
+      ? `${state.settings.cleaner ? BLOCK_HINT : ''}\n${buildRouteCss()}`
+      : '';
+  }
+
+  function setStyle(id, css) {
+    let style = document.getElementById(id);
+    if (!style) {
+      style = document.createElement('style');
+      style.id = id;
+      (document.head || document.documentElement).appendChild(style);
+    }
     style.textContent = css;
-    (document.head || document.documentElement).appendChild(style);
     return style;
   }
 
-  function startPage() {
-    state.runtime.route = getRoute();
-    installStartupStyle();
-    ensureCleaner();
-    if (isArticlePage()) {
-      ensureCopyTools();
-      ensureCommentCopy();
-      ensureMediaTools();
-      ensureExportButton();
-      ensureExpand();
-      ensureComments();
-      if (state.settings.loginGuard) installPageLoginGuard();
+  function buildRouteCss() {
+    const route = app.route || classifyUrl();
+    const parts = [];
+    if (state.settings.compactToolbar && route === ROUTES.ARTICLE) {
+      parts.push(`:where(${TOOLBAR_SELECTOR}) { display: none !important; }`);
     }
-    if (isSearchPage() && state.settings.searchWatermark) removeSearchMasks();
-    if (isResourcePage()) ensureResourceTools();
-    startWatcher();
+    if (route === ROUTES.ARTICLE) {
+      if (state.settings.cleaner) {
+        parts.push(`html.${PREFIX}-html :where(${[...AD_SELECTORS.articleAds, ...AD_SELECTORS.articleRecommend].join(',')}) { display: none !important; }`);
+      }
+      if (state.settings.readingLayout) {
+        parts.push(`
+          html.${PREFIX}-html :is(#mainBox, .container > main, main .blog-content-box) { max-width: 1280px !important; }
+          html.${PREFIX}-html :is(#article_content, #content_views) { max-width: 1000px !important; margin-inline: auto !important; }
+          html.${PREFIX}-html :is(#article_content, #content_views) :is(img, video, table, pre, .table-box) { max-width: 100% !important; }
+        `);
+      }
+      for (const [key, selectors] of Object.entries(ARTICLE_HIDE)) {
+        if (state.settings[key]) parts.push(`html.${PREFIX}-html :where(${selectors.join(',')}) { display: none !important; }`);
+      }
+      if (state.settings.expandArticle) {
+        parts.push(`
+          html.${PREFIX}-html :is(#article_content, #content_views, .article_content, .main-content .user-article) { height: auto !important; overflow: visible !important; }
+          html.${PREFIX}-html :is(.hide-article-box.hide-article-pos.text-center, .article-show-more) { display: none !important; }
+        `);
+      }
+      if (state.settings.expandCode) {
+        parts.push(`
+          html.${PREFIX}-html pre.set-code-hide { height: auto !important; max-height: none !important; overflow: visible !important; }
+          html.${PREFIX}-html pre.set-code-hide :is(.hide-preCode-box, .hide-preCode-bt) { display: none !important; }
+        `);
+      }
+      if (state.settings.underlineLinks) {
+        parts.push(`html.${PREFIX}-html #content_views a[href] { text-decoration: underline !important; text-underline-offset: 2px !important; }`);
+      }
+    }
+    if (route === ROUTES.SEARCH && state.settings.searchMask) {
+      parts.push(`html.${PREFIX}-html :where(${AD_SELECTORS.searchMask.join(',')}) { display: none !important; }`);
+    }
+    if (route === ROUTES.DOWNLOAD && state.settings.cleaner) {
+      parts.push(`html.${PREFIX}-html :where(${[...AD_SELECTORS.resource, ...AD_SELECTORS.common].join(',')}) { display: none !important; }`);
+    }
+    if (route === ROUTES.WENKU) {
+      parts.push(`html.${PREFIX}-html .forbid { user-select: text !important; }`);
+      if (state.settings.resourceClean) parts.push(`html.${PREFIX}-html :where(${AD_SELECTORS.wenku.join(',')}) { display: none !important; }`);
+    }
+    return parts.join('\n');
+  }
+
+  function buildEarlyCss() {
+    if (!state.settings.cleaner) return '';
+    return BLOCK_HINT;
+  }
+
+  function installNavigateBridge() {
+    if (app.navigateStop) app.navigateStop();
+    if (app.navigateBound) return;
+    app.navigateBound = true;
+    const onChange = () => {
+      const nextUrl = location.href;
+      if (nextUrl === app.routeKey) return;
+      app.routeKey = nextUrl;
+      syncPage(true);
+    };
+    window.addEventListener('popstate', onChange);
+    window.addEventListener('hashchange', onChange);
+    for (const method of ['pushState', 'replaceState']) {
+      const original = window.history?.[method];
+      if (typeof original !== 'function' || original._cseWrapped) continue;
+      const wrapped = function (...args) {
+        const result = original.apply(this, args);
+        onChange();
+        return result;
+      };
+      wrapped._cseWrapped = true;
+      window.history[method] = wrapped;
+    }
+    for (const event of ['turbo:load', 'pjax:end', 'soft-nav:end']) document.addEventListener(event, onChange);
+    const onVisibility = () => {
+      if (!document.hidden) scheduleScan();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const onNavigate = (event) => onNavigationNavigate(event);
+    if (window.navigation?.addEventListener) window.navigation.addEventListener('navigate', onNavigate);
+    app.navigateStop = () => {
+      window.removeEventListener('popstate', onChange);
+      window.removeEventListener('hashchange', onChange);
+      for (const event of ['turbo:load', 'pjax:end', 'soft-nav:end']) document.removeEventListener(event, onChange);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.navigation?.removeEventListener?.('navigate', onNavigate);
+      app.navigateStop = null;
+    };
+  }
+
+  function syncPage(force = false) {
+    const route = classifyUrl();
+    if (!force && route === app.route && app.runtimeStarted) return;
+    disposeCapabilities();
+    clearEnhancementMarks();
+    app.route = route;
+    state.runtime.route = route;
+    installHintStyle();
+    if (!state.settings.enabled) {
+      state.runtime.status = 'disabled';
+      refreshPanel();
+      return;
+    }
+    if (route === ROUTES.LINK) {
+      startRedirect();
+      state.runtime.status = 'ready';
+      app.runtimeStarted = true;
+      return;
+    }
+    if (route === ROUTES.PASSPORT) {
+      startPassportGuard();
+      state.runtime.status = 'ready';
+      app.runtimeStarted = true;
+      return;
+    }
+    if (route === ROUTES.ARTICLE) {
+      if (state.settings.loginGuard) registerCapability(bindLoginIntent);
+      registerCapability(bindClipboard);
+      registerCapability(bindArticleRead);
+      registerCapability(bindExport);
+    } else if (route === ROUTES.SEARCH) {
+      if (state.settings.loginGuard) registerCapability(bindLoginIntent);
+      registerCapability(bindSearch);
+    } else if (route === ROUTES.DOWNLOAD || route === ROUTES.WENKU) {
+      if (state.settings.loginGuard) registerCapability(bindLoginIntent);
+      registerCapability(bindResource);
+    } else if (isCsdnHost()) {
+      if (state.settings.loginGuard) registerCapability(bindLoginIntent);
+    }
     state.runtime.status = 'ready';
+    app.runtimeStarted = true;
+    startObserver();
+    refreshPanel();
+    scheduleScan(0);
   }
 
-  function ensureCleaner() {
-    if (!state.settings.cleaner) { state.runtime.cleaned = 0; return; }
-    const groups = [CLEANER_GROUPS.common];
-    if (isArticlePage()) groups.push(CLEANER_GROUPS.article, CLEANER_GROUPS.modal, CLEANER_GROUPS.comment);
-    if (isResourcePage()) groups.push(CLEANER_GROUPS.sidebar, CLEANER_GROUPS.modal);
-    state.runtime.cleaned = countSelectors(groups.flat());
+  function registerCapability(startCapability) {
+    const stop = startCapability();
+    if (typeof stop === 'function') activeStops.add(stop);
   }
 
-  function countSelectors(selectors) {
-    let count = 0;
-    for (const selector of selectors) {
-      try { count += document.querySelectorAll(selector).length; } catch { /* host selector changed */ }
+  function disposeCapabilities() {
+    for (const stop of Array.from(activeStops).reverse()) {
+      try { stop(); } catch { /* capability may already be gone */ }
     }
-    return count;
+    activeStops.clear();
+    app.observer?.disconnect();
+    app.observer = null;
+    clearTimeout(app.scanTimer);
+    app.scanTimer = 0;
+    app.scanFirstAt = 0;
+    app.scanning = false;
+    app.invocation++;
+    app.pendingComments = [];
+    app.pendingCommentsRoots = [];
+    app.pendingCode = [];
+    app.pendingCopy = [];
+    app.pendingImages = [];
+    app.pendingLatex = [];
+    app.pendingRaw = [];
+    app.pendingResources = [];
+    app.pendingSearch = [];
+    app.pendingExport = false;
+    app.loginStop?.();
+    app.loginStop = null;
+    app.loginHooks = [];
+    app.loginTip?.remove();
+    app.loginTip = null;
+    clearTimeout(app.loginTipTimer);
+    app.runtimeStarted = false;
+    installHintStyle();
   }
 
-  function ensureCopyTools() {
-    if (!state.settings.copyTools) return;
-    const content = document.querySelector('#content_views') || document.querySelector('#article_content') || document.body;
-    if (!content) return;
-    content.querySelectorAll('.hljs-button').forEach((button) => {
-      if (button.getAttribute('data-cse-copy') === '1') return;
-      button.setAttribute('data-cse-copy', '1');
-      button.removeAttribute('onclick');
-      button.setAttribute('data-title', '复制代码');
-      button.addEventListener('click', (event) => {
-        if (!state.settings.copyTools) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const host = button.closest('pre, .opt-box, .hljs') || button.parentElement;
-        const codeNode = host?.querySelector('code') || button.parentElement?.querySelector('code');
-        const code = codeNode?.innerText || codeNode?.textContent || '';
-        copyText(code).then((ok) => {
-          button.setAttribute('data-title', ok ? '已复制' : '复制失败');
-          setTimeout(() => button.setAttribute('data-title', '复制代码'), 1800);
-        });
-      });
-    });
-  }
-
-  function copyText(text) {
-    if (!text) return Promise.resolve(false);
-    if (typeof GM_setClipboard === 'function') {
-      try { GM_setClipboard(text, 'text'); return Promise.resolve(true); } catch { /* fall through */ }
-    }
-    if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopy(text));
-    return Promise.resolve(legacyCopy(text));
-  }
-
-  function syncCopySelection() {
-    document.querySelectorAll('#content_views, #article_content').forEach((content) => {
-      if (!(content instanceof HTMLElement)) return;
-      if (state.settings.copyTools) {
-        content.style.setProperty('user-select', 'text', 'important');
-        content.style.setProperty('-webkit-user-select', 'text', 'important');
-      } else {
-        content.style.removeProperty('user-select');
-        content.style.removeProperty('-webkit-user-select');
+  function clearEnhancementMarks({ keepStyle = false } = {}) {
+    restoreResources();
+    for (const node of document.querySelectorAll('[data-cse-restore-recorded]')) {
+      const origin = node.dataset.cseRestoreOrigin;
+      if (origin) {
+        node.style.cssText = origin;
       }
-    });
-  }
-
-  function legacyCopy(text) {
-    let area = null;
-    try {
-      area = document.createElement('textarea');
-      area.value = text;
-      area.readOnly = true;
-      area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
-      document.body.appendChild(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      return !!ok;
-    } catch {
-      return false;
-    } finally {
-      area?.remove();
+      delete node.dataset.cseRestoreRecorded;
+      delete node.dataset.cseRestoreOrigin;
+      node.removeAttribute('data-cse-resource-hidden');
     }
-  }
-
-  function ensureMediaTools() {
-    if (!state.settings.mediaTools) return;
-    document.querySelectorAll('img.mathcode, img[src*="latex"], img[data-original*="latex"]').forEach((img) => {
-      if (img.dataset.cseFormula === '1') return;
-      img.dataset.cseFormula = '1';
-      img.addEventListener('click', (event) => {
-        if (!state.settings.mediaTools) return;
-        const latex = extractLatex(img);
-        if (!latex) return;
-        event.preventDefault();
-        event.stopPropagation();
-        copyText(latex).then((ok) => toast(ok ? '已复制 LaTeX 原文' : 'LaTeX 复制失败', ok ? 'ok' : 'err'));
-      }, true);
-    });
-  }
-
-  function looksLikeLatex(value) {
-    return /\\[A-Za-z]+|[_^]\{|[{}][^}]*\\[A-Za-z]+/.test(String(value || ''));
-  }
-
-  function decodeEntities(value) {
-    const text = String(value || '').trim();
-    if (!text.includes('&')) return text;
-    const node = document.createElement('textarea');
-    node.innerHTML = text.replace(/</g, '&lt;');
-    return node.value.replace(/\u00a0/g, ' ').trim();
-  }
-
-  function extractUrlParam(raw, names) {
-    if (!raw) return '';
-    try {
-      const url = new URL(raw, location.href);
-      for (const name of names) {
-        const found = url.searchParams.get(name);
-        if (found) return decodeEntities(found);
-      }
-      return '';
-    } catch {
-      return '';
-    }
-  }
-
-  function extractLatex(img) {
-    if (!img) return '';
-    const alt = img.getAttribute('alt') || '';
-    if (alt.trim() && (img.classList.contains('mathcode') || looksLikeLatex(alt))) return decodeEntities(alt);
-    for (const key of ['data-tex', 'data-latex', 'title']) {
-      const value = img.getAttribute(key) || '';
-      if (value && looksLikeLatex(value)) return decodeEntities(value);
-    }
-    return extractUrlParam(img.getAttribute('src') || '', ['tex', 'latex', 'formula', 'text']);
-  }
-
-  function ensureExpand() {
-    if (!state.settings.autoExpand) return;
-    let expandedNow = 0;
-    document.querySelectorAll('pre.set-code-hide').forEach((pre) => {
-      if (autoExpanded.has(pre) || pre.dataset.cseUserCollapsed === '1') return;
-      autoExpanded.add(pre);
-      const button = pre.querySelector('.hide-preCode-bt, .hide-preCode-box button, .read-more');
-      if (button) {
-        button.click();
-        expandedNow++;
-      }
-      pre.classList.remove('set-code-hide');
-    });
-    state.runtime.expanded += expandedNow;
-  }
-
-  function ensureComments() {
-    if (!state.settings.expandComments) return;
-    document.querySelectorAll('.comment-list-box').forEach((box) => {
-      box.style.maxHeight = 'none';
-    });
-    document.querySelectorAll('#btnMoreComment, .btn-readmore, .btn-read-reply').forEach((button) => {
-      if (button.dataset.cseExpanded === '1') return;
-      button.dataset.cseExpanded = '1';
-      try { button.click(); } catch { /* host changed */ }
-    });
-  }
-
-  function syncCommentCopyVisibility() {
-    document.querySelectorAll(`.${PREFIX}-comment-copy`).forEach((node) => {
-      node.hidden = !state.settings.commentCopy;
-    });
-  }
-
-  function ensureCommentCopy() {
-    if (!state.settings.commentCopy) return;
-    document.querySelectorAll('.comment-box').forEach((box) => {
-      if (box.dataset.cseCommentCopy === '1') return;
-      box.dataset.cseCommentCopy = '1';
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `${PREFIX}-comment-copy`;
-      button.textContent = '复制评论';
-      button.title = '复制这条评论';
-      button.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        const text = box.querySelector('.new-comment, .comment-content, .comment')?.textContent?.trim() || '';
-        copyText(text).then((ok) => {
-          button.textContent = ok ? '已复制' : '复制失败';
-          setTimeout(() => { button.textContent = '复制评论'; }, 1600);
-        });
-      });
-      box.appendChild(button);
-    });
-  }
-
-  function removeSearchMasks() {
-    document.querySelectorAll('.cknow-mask, .mask-cover, .mask-cover-img, [class*="maskCover"]').forEach((node) => node.remove());
-  }
-
-  function ensureResourceTools() {
-    if (state.settings.resourceSidebarClean) {
-      document.querySelectorAll('#recommend, .layout-right, .csdn-side-toolbar').forEach((node) => node.setAttribute('data-cse-resource-hidden', '1'));
-    } else {
-      document.querySelectorAll('[data-cse-resource-hidden="1"]').forEach((node) => node.removeAttribute('data-cse-resource-hidden'));
-    }
-    if (state.settings.resourceExpand) {
-      document.querySelectorAll('.resource-desc').forEach((node) => {
-        if (!node.dataset.cseResourceExpanded) {
-          node.dataset.cseResourceExpanded = node.style.maxHeight || '__none__';
+    document.querySelectorAll(`.${PREFIX}-comment-copy, .${PREFIX}-latex-raw, .${PREFIX}-original, #${PREFIX}-export-button`).forEach((node) => {
+      if (node.matches(`.${PREFIX}-comment-copy, .${PREFIX}-original`)) node.remove();
+      if (node.matches(`.${PREFIX}-latex-raw`)) {
+        const formula = node.previousElementSibling;
+        if (formula) {
+          formula.hidden = false;
+          delete formula.dataset.cseLatexRaw;
         }
-        node.style.maxHeight = 'none';
-        node.style.overflow = 'visible';
+        node.remove();
+      }
+      if (node.matches(`#${PREFIX}-export-button`)) node.remove();
+    });
+    document.querySelectorAll('[data-cse-hidden], [data-cse-resource-hidden]').forEach((node) => {
+      if (node.style.display === 'none') node.style.display = '';
+      node.removeAttribute('data-cse-hidden');
+      node.removeAttribute('data-cse-resource-hidden');
+      delete node.dataset.cseHidden;
+      delete node.dataset.cseRestoreRecorded;
+    });
+    document.querySelectorAll('[data-cse-resource-height]').forEach((node) => {
+      node.style.removeProperty('height');
+      node.style.removeProperty('max-height');
+      node.style.removeProperty('overflow');
+      delete node.dataset.cseResourceHeight;
+    });
+    document.querySelectorAll('[data-cse-latex-ready]').forEach((node) => {
+      node.removeAttribute('data-cse-latex-ready');
+      node.style.removeProperty('cursor');
+    });
+    document.querySelectorAll('[data-cse-managed-copy]').forEach((button) => {
+      delete button.dataset.cseManagedCopy;
+      if (button.dataset.title === '复制代码') delete button.dataset.title;
+    });
+    document.querySelectorAll('[data-cse-expanded-once]').forEach((pre) => delete pre.dataset.cseExpandedOnce);
+    document.querySelectorAll('[data-cse-comment-height]').forEach((node) => {
+      node.style.removeProperty('max-height');
+      delete node.dataset.cseCommentHeight;
+    });
+    app.handledComments = new WeakSet();
+    app.handledCode = new WeakSet();
+    app.handledRaw = new WeakSet();
+    app.managedNodes = new WeakSet();
+    state.runtime.expanded = 0;
+    state.runtime.cleaned = 0;
+    if (!keepStyle) installHintStyle();
+  }
+
+  function bindLoginIntent() {
+    const onIntent = (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest('a[href*="passport.csdn.net"]')) return;
+      try { GM_setValue(KEYS.manualLoginAt, Date.now()); } catch { /* storage is optional */ }
+    };
+    document.addEventListener('click', onIntent, true);
+    return () => document.removeEventListener('click', onIntent, true);
+  }
+
+  function bindClipboard() {
+    if (!state.settings.copyTools) return () => {};
+    const onCopy = (event) => {
+      const selection = window.getSelection?.();
+      if (!selection || selection.isCollapsed) return;
+      const text = selection.toString();
+      if (!text) return;
+      event.preventDefault();
+      event.stopPropagation();
+      copyText(text);
+    };
+    document.addEventListener('copy', onCopy, true);
+    const onClick = (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const button = target.closest('.hljs-button');
+      if (!button) return;
+      const content = document.querySelector('#content_views') || document.querySelector('#article_content');
+      if (!content || !content.contains(button)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const pre = button.closest('pre') || button.closest('.hljs') || button.parentElement;
+      const code = pre?.querySelector('code') || button.parentElement?.querySelector('code');
+      copyText(code?.textContent || '').then((ok) => {
+        button.dataset.title = ok ? '复制成功' : '复制失败';
+        setTimeout(() => { if (button.isConnected) button.dataset.title = '复制代码'; }, 1800);
       });
-      document.querySelectorAll('label.unfold-font').forEach((node) => {
-        node.dataset.cseResourceLabel = '1';
-        node.hidden = true;
-      });
-    } else {
-      document.querySelectorAll('[data-cse-resource-label="1"]').forEach((node) => {
-        node.hidden = false;
-        delete node.dataset.cseResourceLabel;
-      });
-      document.querySelectorAll('[data-cse-resource-expanded]').forEach((node) => {
-        const original = node.dataset.cseResourceExpanded;
-        if (original && original !== '__none__') node.style.maxHeight = original;
-        else node.style.removeProperty('max-height');
-        node.style.removeProperty('overflow');
-        delete node.dataset.cseResourceExpanded;
-      });
+    };
+    document.addEventListener('click', onClick, true);
+    enqueueButtons('copy');
+    neutralizeCopyrightHooks();
+    return () => {
+      document.removeEventListener('copy', onCopy, true);
+      document.removeEventListener('click', onClick, true);
+    };
+  }
+
+  function neutralizeCopyrightHooks() {
+    const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+    try {
+      if (page.articleType !== 0) {
+        Object.defineProperty(page, 'articleType', { value: 0, writable: false, configurable: true });
+      }
+    } catch { /* host may redefine this property */ }
+    try {
+      page.csdn?.copyright?.init?.('', '', '');
+    } catch { /* copyright hooks may be absent */ }
+  }
+
+  function bindArticleRead() {
+    const stops = [];
+    const stopTap = bindTapTools();
+    stops.push(stopTap);
+    enqueueArticleChunks();
+    if (state.settings.expandCode || state.settings.clickCodeExpand) stops.push(bindCodeObserver());
+    if (state.settings.expandComments || state.settings.commentCopy) stops.push(bindCommentObserver());
+    if (state.settings.originalImage) stops.push(bindImageViewer());
+    return () => stops.reverse().forEach((stop) => stop());
+  }
+
+  function bindCodeObserver() {
+    const root = document.querySelector('#content_views') || document.querySelector('#article_content');
+    if (!root) return () => {};
+    enqueueCode(root);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'attributes') {
+          if (record.target.matches?.('pre.set-code-hide')) enqueueCode(record.target);
+          continue;
+        }
+        for (const node of record.addedNodes) {
+          if (node.nodeType === 1) enqueueCode(node);
+        }
+      }
+    });
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    const onClick = (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const pre = target.closest('pre.set-code-hide');
+      if (!pre || !state.settings.clickCodeExpand) return;
+      expandCode(pre);
+    };
+    root.addEventListener('click', onClick, true);
+    return () => { observer.disconnect(); root.removeEventListener('click', onClick, true); };
+  }
+
+  function bindCommentObserver() {
+    const root = document.querySelector('#pcCommentBox, #commentPage, .comment-list-box');
+    if (!root) return () => {};
+    enqueueComments(root);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType === 1) enqueueComments(node);
+        }
+      }
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }
+
+  function bindTapTools() {
+    const onClick = (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (state.settings.latexTools) {
+        const root = document.querySelector('#article_content, #content_views');
+        const node = target.closest('.katex, img.mathcode, img[src*="latex"], img[data-original*="latex"]');
+        if (node && root?.contains(node)) {
+          const latex = extractLatexNode(node);
+          if (latex) {
+            event.preventDefault();
+            event.stopPropagation();
+            copyText(latex).then((ok) => toast(ok ? '已复制 LaTeX 源码' : 'LaTeX 复制失败', ok ? 'ok' : 'err'));
+            return;
+          }
+        }
+      }
+      if (state.settings.commentCopy) {
+        const copyButton = target.closest(`.${PREFIX}-comment-copy`);
+        const box = copyButton?.closest('.comment-box');
+        if (copyButton && box) {
+          event.preventDefault();
+          event.stopPropagation();
+          const source = box.querySelector('.new-comment, .comment-content, .comment');
+          copyText(source?.textContent || '').then((ok) => {
+            copyButton.textContent = ok ? '已复制' : '复制失败';
+            setTimeout(() => { if (copyButton.isConnected) copyButton.textContent = '复制评论'; }, 1600);
+          });
+        }
+      }
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }
+
+  function bindImageViewer() {
+    const root = document.body;
+    if (!root) return () => {};
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'attributes') {
+          if (record.target instanceof Element && record.target.closest('.imgViewDom')) {
+            enqueueImageViewer(record.target.closest('.imgViewDom'));
+          }
+          continue;
+        }
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          const viewer = node.matches?.('.imgViewDom') ? node : node.querySelector?.('.imgViewDom');
+          if (viewer) {
+            enqueueImageViewer(viewer);
+            break;
+          }
+        }
+      }
+    });
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'src', 'data-original', 'data-src']
+    });
+    return () => observer.disconnect();
+  }
+
+  function bestImageUrl(img) {
+    const preferred = [
+      img.getAttribute('data-original'), img.getAttribute('data-original-src'),
+      img.getAttribute('data-src'), img.getAttribute('src')
+    ].map((value) => normalizeHttpUrl(value)).find(Boolean) || '';
+    let best = preferred;
+    let bestSize = -1;
+    try {
+      bestSize = Number(new URL(best).searchParams.get('w') || 0);
+    } catch { bestSize = 0; }
+    const srcset = img.getAttribute('srcset');
+    if (srcset) {
+      for (const part of srcset.split(',')) {
+        const match = part.trim().match(/(.+)\s+(\d+)w/);
+        if (!match) continue;
+        const size = Number(match[2]);
+        const candidate = normalizeHttpUrl(match[1]);
+        if (candidate && size >= bestSize) { best = candidate; bestSize = size; }
+      }
+    }
+    return best;
+  }
+
+  function normalizeHttpUrl(value) {
+    try {
+      const url = new URL(String(value), location.href);
+      return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+    } catch {
+      return '';
     }
   }
 
-  function installLoginGuard() {
-    if (window.__cseLoginGuard) return;
-    window.__cseLoginGuard = true;
-    document.addEventListener('click', (event) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest('a[href*="passport.csdn.net"]')) {
-        try { GM_setValue('csdnEnhance.manualLoginAt', Date.now()); } catch { /* storage unavailable */ }
+  function bindSearch() {
+    const root = document.body;
+    if (!root) return () => {};
+    enqueueSearch(root);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType === 1) enqueueSearch(node);
+        }
       }
-    }, true);
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }
 
-  function installPageLoginGuard() {
-    if (window.__csePageLoginGuard || !window.navigation?.addEventListener) return;
-    window.__csePageLoginGuard = true;
-    window.navigation.addEventListener('navigate', (event) => {
-      if (!state.settings.loginGuard || event.userInitiated) return;
-      const destination = event.destination?.url || '';
-      if (!/^https?:\/\/passport\.csdn\.net\//.test(destination)) return;
-      event.preventDefault();
-      toast('已拦截自动登录跳转；可手动点击登录入口', 'err');
+  function bindResource() {
+    const root = document.body;
+    if (!root) return () => {};
+    enqueueResources(root);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType === 1) enqueueResources(node);
+        }
+      }
     });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+    };
+  }
+
+  function bindExport() {
+    if (!state.settings.exportMarkdown) return () => {};
+    let button = document.getElementById(`${PREFIX}-export-button`);
+    if (!button) button = mountExportButton();
+    return () => {
+      button?.remove();
+      state.runtime.exportReady = false;
+    };
+  }
+
+  function mountExportButton() {
+    const host = findTitleHost();
+    if (!host) return null;
+    if (document.getElementById(`${PREFIX}-export-button`)) return document.getElementById(`${PREFIX}-export-button`);
+    const button = document.createElement('button');
+    button.id = `${PREFIX}-export-button`;
+    button.className = `${PREFIX}-export`;
+    button.type = 'button';
+    button.textContent = '导出 MD';
+    button.title = '把当前文章导出为 Markdown';
+    button.addEventListener('click', () => exportArticle(button));
+    host.insertAdjacentElement('afterend', button);
+    state.runtime.exportReady = true;
+    applyExportStyle(button);
+    return button;
   }
 
   function findTitleHost() {
     const title = document.querySelector('#articleContentId, h1.title-article, .article-title-box h1');
-    if (!title) return null;
-    return title.parentElement || title;
-  }
-
-  function routeLabel(route) {
-    return route === 'article' ? 'CSDN 文章页'
-      : route === 'search' ? 'CSDN 搜索页'
-        : route === 'resource' ? 'CSDN 资源页'
-          : route === 'link' ? 'CSDN 中转页' : '其他 CSDN 页面';
+    return title ? title.parentElement || title : null;
   }
 
   function getTitle() {
     const title = document.querySelector('#articleContentId, h1.title-article, .article-title-box h1');
-    return (title?.textContent || document.title.replace(/\s*-\s*CSDN.*$/i, '')).trim() || 'CSDN article';
+    return compactText(title?.textContent || document.title.replace(/\s*-\s*CSDN.*$/i, '')) || 'CSDN article';
   }
 
-  function ensureExportButton() {
-    if (!state.settings.exportMarkdown) {
-      document.getElementById(`${PREFIX}-export-button`)?.remove();
-      state.runtime.exportReady = false;
+  function applyExportStyle(button) {
+    if (!button) return;
+    button.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;margin-left:8px;padding:4px 10px;border:1px solid #5bd68f;border-radius:6px;background:transparent;color:#2f9e62;font:500 12px/1.4 -apple-system,BlinkMacSystemFont,"Microsoft YaHei UI",sans-serif;cursor:pointer;vertical-align:middle;';
+  }
+
+  function exportArticle(button) {
+    const label = button.textContent;
+    const source = document.querySelector('#article_content') || document.querySelector('#content_views');
+    if (!source) {
+      toast('未找到文章正文', 'err');
       return;
     }
-    if (!isArticlePage()) return;
-    const host = findTitleHost();
-    if (!host) return;
-    if (titleHost !== host) { titleHost = host; }
-    let button = document.getElementById(`${PREFIX}-export-button`);
-    if (!button || !button.isConnected) {
-      button = document.createElement('button');
-      button.id = `${PREFIX}-export-button`;
-      button.type = 'button';
-      button.textContent = '导出 MD';
-      button.title = '将当前文章导出为 Markdown';
-      button.addEventListener('click', () => exportMarkdown(button));
-      host.insertAdjacentElement('afterend', button);
+    if (source.textContent.length > LIMITS.exportChars) {
+      toast('文章过大，无法安全导出', 'err');
+      return;
     }
-    state.runtime.exportReady = true;
-  }
-
-  function exportMarkdown(button) {
-    const original = button.textContent;
     button.disabled = true;
     button.textContent = '转换中…';
     try {
-      const content = document.querySelector('#article_content, #content_views');
-      if (!content) throw new Error('未找到文章正文');
-      const markdown = buildMarkdown(content, getTitle());
-      const safeTitle = sanitizeFilename(getTitle());
-      downloadText(`${safeTitle}.md`, markdown);
+      const markdown = `# ${escapeMarkdown(getTitle())}\n\n> 原文：${location.href}\n\n${htmlToMarkdown(source)}\n`;
+      downloadText(`${sanitizeFilename(getTitle())}.md`, markdown);
       toast('Markdown 已导出', 'ok');
     } catch (error) {
       state.runtime.lastError = error.message || '导出失败';
       toast(`导出失败：${state.runtime.lastError}`, 'err');
     } finally {
       button.disabled = false;
-      button.textContent = original;
+      button.textContent = label;
     }
   }
 
   function sanitizeFilename(value) {
-    return String(value || 'CSDN article').replace(/[\\/:*?"<>|\r\n]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 120) || 'CSDN article';
+    const name = String(value || 'CSDN article')
+      .replace(/[\\/:*?"<>|\r\n]+/g, '_')
+      .replace(/[\s.]+$/g, '')
+      .slice(0, 120) || 'CSDN article';
+    return /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(name) ? `_${name}` : name;
   }
 
-  function downloadText(filename, content) {
-    if (typeof URL.createObjectURL !== 'function') throw new Error('当前浏览器不支持对象 URL 下载');
-    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+  function downloadText(filename, text) {
+    const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -856,21 +1048,19 @@
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    setTimeout(() => {
-      if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
-    }, 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function htmlToMarkdown(root) {
     const clone = root.cloneNode(true);
-    clone.querySelectorAll('style,script,iframe,noscript,button,input,select,textarea,.hide-preCode-box,.hljs-button,.toc,#main-toc,#hr-toc,[id*="-toc"]').forEach((node) => node.remove());
+    clone.querySelectorAll('style,script,iframe,noscript,button,input,select,textarea,.hljs-button,.hide-preCode-box,.toc,#main-toc,#hr-toc,[id*="-toc"],.first-recommend-box,.second-recommend-box').forEach((node) => node.remove());
     clone.querySelectorAll('img').forEach((img) => {
-      const src = normalizeUrl(img.getAttribute('src') || img.getAttribute('data-src') || '');
+      const src = normalizeHttpUrl(img.getAttribute('src') || img.getAttribute('data-original') || img.getAttribute('data-src') || '');
       if (src) img.setAttribute('src', src);
       img.removeAttribute('srcset');
     });
-    clone.querySelectorAll('a').forEach((link) => {
-      const href = normalizeUrl(link.getAttribute('href') || '');
+    clone.querySelectorAll('a[href]').forEach((link) => {
+      const href = normalizeHttpUrl(link.getAttribute('href') || '');
       if (href) link.setAttribute('href', href);
     });
     const inline = (node) => {
@@ -879,23 +1069,22 @@
       const tag = node.tagName.toLowerCase();
       if (tag === 'br') return '\n';
       if (tag === 'img') {
-        const src = node.getAttribute('src') || '';
-        if (!src) return '';
-        if (node.classList.contains('mathcode')) {
-          const latex = extractLatex(node);
-          if (latex) return '$' + latex.replace(/\$/g, '\\$') + '$';
+        if (node.matches('.mathcode, .katex, img[src*="latex"], img[data-original*="latex"]')) {
+          const latex = extractLatexNode(node);
+          if (latex) return `$${latex.replace(/\$/g, '\\$')}$`;
         }
-        return `![${(node.getAttribute('alt') || '').replace(/[\[\]]/g, '\\$&')}](${src})`;
+        const src = node.getAttribute('src') || '';
+        return src ? `![${(node.getAttribute('alt') || '').replace(/\[\]/g, '')}](${src})` : '';
       }
       if (tag === 'a') {
         const label = inlineChildren(node).trim();
         const href = node.getAttribute('href') || '';
-        return href && label ? `[${label.replace(/[\[\]]/g, '\\$&')}](${href})` : label;
+        return href && label ? `[${label}](${href})` : label;
       }
       if (tag === 'code') {
-        const code = node.textContent.replace(/`/g, '\\`');
-        const ticks = node.textContent.includes('`') ? '``' : '`';
-        return ticks + code + ticks;
+        const text = node.textContent;
+        const ticks = text.includes('`') ? '``' : '`';
+        return `${ticks}${text.replace(/`/g, '\\`')}${ticks}`;
       }
       const content = inlineChildren(node);
       if (tag === 'strong' || tag === 'b') return content.trim() ? `**${content.trim()}**` : content;
@@ -903,440 +1092,626 @@
       return content;
     };
     const inlineChildren = (node) => Array.from(node.childNodes).map((child) => inline(child)).join('');
-    const indentBlock = (text) => text.split('\n').map((line) => '> ' + line).join('\n');
-    const renderNode = (node) => {
+    const block = (node) => {
       if (node.nodeType === 3) return node.textContent.replace(/\s+/g, ' ');
       if (node.nodeType !== 1) return '';
       const tag = node.tagName.toLowerCase();
       if (/^h[1-6]$/.test(tag)) {
         const text = inlineChildren(node).trim();
-        return text ? `\n${'#'.repeat(Number(tag[1]))} ${text}\n` : '';
+        return text ? `${'\n'}${'#'.repeat(Number(tag[1]))} ${text}\n` : '';
       }
       if (tag === 'pre') {
-        const code = node.textContent.replace(/\n+$/, '');
-        const lang = node.querySelector('code')?.className.match(/language-([^\s]+)/)?.[1] || '';
-        return `\n\`\`\`${lang}\n${code}\n\`\`\`\n`;
+        const code = node.textContent.replace(/\n+$/g, '');
+        const lang = node.querySelector('code')?.className.match(/language-([^\s]+)/)?.[1] || node.getAttribute('data-language') || '';
+        const fence = code.includes('```') ? '````' : '```';
+        return `\n${fence}${lang}\n${code}\n${fence}\n`;
       }
       if (tag === 'table') {
         const rows = Array.from(node.querySelectorAll('tr'));
         if (!rows.length) return '';
-        const formatRow = (row) => Array.from(row.children)
-          .map((cell) => inlineChildren(cell).trim().replace(/\|/g, '\\|')).join(' | ');
-        const head = formatRow(rows[0]);
-        const separator = Array.from(rows[0].children).map(() => '---').join(' | ');
-        const body = rows.slice(1).map(formatRow);
-        return `\n| ${head} |\n| ${separator} |\n${body.map((row) => `| ${row} |`).join('\n')}\n`;
+        const format = (row) => Array.from(row.children).map((cell) => inlineChildren(cell).trim().replace(/\|/g, '\\|')).join(' | ');
+        return `\n| ${format(rows[0])} |\n| ${Array.from(rows[0].children).map(() => '---').join(' | ')} |\n${rows.slice(1).map((row) => `| ${format(row)} |`).join('\n')}\n`;
       }
       if (tag === 'ul' || tag === 'ol') {
-        const items = Array.from(node.children).filter((child) => child.tagName.toLowerCase() === 'li');
-        return '\n' + items.map((item, index) => {
-          const text = renderChildren(item).trim().replace(/\n{2,}/g, '\n').replace(/\n/g, '\n  ');
+        return '\n' + Array.from(node.children).filter((item) => item.tagName.toLowerCase() === 'li').map((item, index) => {
+          const text = blockChildren(item).trim().replace(/\n{2,}/g, '\n').replace(/\n/g, '\n  ');
           return `${tag === 'ol' ? `${index + 1}.` : '-'} ${text}`;
         }).join('\n') + '\n';
       }
       if (tag === 'blockquote') {
-        const text = renderChildren(node).trim();
-        return text ? `\n${indentBlock(text)}\n` : '';
+        const text = blockChildren(node).trim();
+        return text ? '\n' + text.split('\n').map((line) => `> ${line}`).join('\n') + '\n' : '';
       }
       if (tag === 'hr') return '\n---\n';
-      if (tag === 'img' || tag === 'a' || tag === 'code' || tag === 'br' || tag === 'strong' ||
-          tag === 'b' || tag === 'em' || tag === 'i') return inline(node);
+      if (tag === 'img' || tag === 'a' || tag === 'code' || tag === 'br' || tag === 'strong' || tag === 'b' || tag === 'em' || tag === 'i') return inline(node);
       if (/^(p|div|section|article|li)$/.test(tag)) {
-        const text = renderChildren(node).trim();
+        const text = blockChildren(node).trim();
         return text ? `\n${text}\n` : '';
       }
-      return renderChildren(node);
+      return blockChildren(node);
     };
-    const renderChildren = (node) => Array.from(node.childNodes).map((child) => renderNode(child)).join('');
-    return renderChildren(clone)
-      .replace(/[ \t]+\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-  }
-
-  function buildMarkdown(content, title) {
-    const body = htmlToMarkdown(content);
-    return `# ${escapeMarkdown(title)}\n\n> 由 CSDN 阅读增强助手导出。图片和链接保留原始网络地址。\n\n${body}\n`;
+    const blockChildren = (node) => Array.from(node.childNodes).map((child) => block(child)).join('');
+    return blockChildren(clone).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
   function escapeMarkdown(value) {
     return String(value || '').replace(/([\\`*_{}[\]()#+.!<>|-])/g, '\\$1');
   }
 
-  function startWatcher() {
-    if (observer) return;
-    observer = new MutationObserver((records) => {
-      if (isMutationRelevant(records)) scheduleScan();
-    });
-    observer.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['class', 'open', 'aria-hidden']
-    });
-    scheduleScan();
-    if (!routeSyncBound) {
-      routeSyncBound = true;
-      document.addEventListener('turbo:load', onRouteChange);
-      document.addEventListener('pjax:end', onRouteChange);
-      document.addEventListener('soft-nav:end', onRouteChange);
-      window.addEventListener('popstate', onRouteChange);
-      window.addEventListener('hashchange', onRouteChange);
-      for (const method of ['pushState', 'replaceState']) {
-        const original = window.history?.[method];
-        if (typeof original !== 'function' || original.__cseWrapped) continue;
-        const wrapped = function (...args) {
-          const result = original.apply(this, args);
-          onRouteChange();
-          return result;
-        };
-        wrapped.__cseWrapped = true;
-        window.history[method] = wrapped;
+  function startRedirect() {
+    if (!state.settings.redirectLinks) return;
+    const go = () => {
+      const target = normalizeRedirectTarget(new URLSearchParams(location.search).get('target'));
+      if (target) location.replace(target);
+    };
+    const linked = document.querySelector('a[href^="http"]');
+    if (linked?.href) {
+      const target = normalizeHttpUrl(linked.href);
+      if (target && !isCsdnHost(new URL(target).hostname)) {
+        location.replace(target);
+        return;
       }
     }
-    document.addEventListener('click', onDocumentClick, true);
+    if (document.body) go();
+    else document.addEventListener('DOMContentLoaded', go, { once: true });
   }
 
-  function isMutationRelevant(records) {
-    for (const record of records) {
-      if (record.target instanceof Element && record.target.closest(`#${PREFIX}-panel, #${PREFIX}-overlay`)) continue;
-      if (record.type === 'attributes') {
-        if (record.target?.matches?.('pre, .hljs-button, .imgViewDom, .mathcode, .toc, .article-copyright')) return true;
-        continue;
-      }
-      for (const node of record.addedNodes) {
-        if (node.nodeType !== 1) continue;
-        if (node.matches?.(SCAN_TRIGGER_SELECTOR) || node.querySelector?.(SCAN_TRIGGER_SELECTOR)) return true;
-      }
+  function normalizeRedirectTarget(raw) {
+    let value = String(raw || '').trim();
+    for (let i = 0; i < 3; i++) {
+      const next = safeDecodeURIComponent(value);
+      if (next === value) break;
+      value = next;
     }
-    return false;
+    return normalizeHttpUrl(value);
   }
 
-  function onDocumentClick(event) {
+  function startPassportGuard() {
+    if (!state.settings.loginGuard) return;
+    if (Date.now() - safeManualLoginAt() < LIMITS.loginIntentWindow) return;
+    document.addEventListener('click', preventPassiveLogin, true);
+    const stopHooks = installLoginHooks();
+    const activateTip = () => {
+      if (!app.loginTip?.isConnected) showLoginGuardTip();
+    };
+    if (document.body) activateTip();
+    else document.addEventListener('DOMContentLoaded', activateTip, { once: true });
+    app.loginStop = () => {
+      stopHooks();
+      document.removeEventListener('click', preventPassiveLogin, true);
+      document.removeEventListener('DOMContentLoaded', activateTip);
+    };
+  }
+
+  function onNavigationNavigate(event) {
+    if (!state.settings.loginGuard || event.userInitiated) return;
+    const destination = event.destination?.url || '';
+    if (!/^https?:\/\/passport\.csdn\.net\//.test(destination)) return;
+    if (Date.now() - safeManualLoginAt() < LIMITS.loginIntentWindow) return;
+    event.preventDefault();
+    showLoginGuardTip();
+  }
+
+  function preventPassiveLogin(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (target.matches('pre.set-code-hide')) {
-      target.dataset.cseUserCollapsed = '1';
+    const link = target.closest('a[href*="passport.csdn.net"]');
+    if (!link || Date.now() - safeManualLoginAt() < LIMITS.loginIntentWindow) return;
+    event.preventDefault();
+    event.stopPropagation();
+    showLoginGuardTip();
+  }
+
+  function installLoginHooks() {
+    if (app.loginHooks.length) return () => {};
+    const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+    const patch = (parent, name) => {
+      let original;
+      try { original = parent?.[name]; } catch { return; }
+      if (typeof original !== 'function') return;
+      const replacement = function (...args) {
+        if (Date.now() - safeManualLoginAt() < LIMITS.loginIntentWindow) return original.apply(this, args);
+        showLoginGuardTip();
+        return undefined;
+      };
+      try {
+        parent[name] = replacement;
+        app.loginHooks.push(() => {
+          if (parent[name] === replacement) parent[name] = original;
+        });
+      } catch { /* host object can be read-only */ }
+    };
+    patch(page.csdn?.loginBox, 'show');
+    patch(page.csdn?.loginBox, 'showTip');
+    patch(page.csdn?.loginBox, 'showAutoTip');
+    const retry = setTimeout(installLoginHooks, 1000);
+    app.loginHooks.push(() => clearTimeout(retry));
+    return () => {
+      for (const restore of app.loginHooks.reverse()) {
+        try { restore(); } catch { /* host object may reject restore */ }
+      }
+      app.loginHooks = [];
+    };
+  }
+
+  function safeManualLoginAt() {
+    try { return Number(GM_getValue(KEYS.manualLoginAt, 0)) || 0; } catch { return 0; }
+  }
+
+  function showLoginGuardTip() {
+    if (app.loginTip?.isConnected) return;
+    app.loginTip = document.createElement('button');
+    app.loginTip.type = 'button';
+    app.loginTip.className = `${PREFIX}-login-tip`;
+    app.loginTip.textContent = '已拦截自动登录，点此手动登录';
+    app.loginTip.addEventListener('click', () => {
+      try { GM_setValue(KEYS.manualLoginAt, Date.now()); } catch { /* storage is optional */ }
+      location.href = 'https://passport.csdn.net/account/login';
+    });
+    document.body?.appendChild(app.loginTip);
+    app.loginTipTimer = setTimeout(() => app.loginTip?.remove(), 8000);
+  }
+
+  function startObserver() {
+    app.observer?.disconnect();
+    if (!document.body) return;
+    app.observer = new MutationObserver((records) => {
+      if (document.hidden) return;
+      for (const record of records) {
+        if (record.target instanceof Element &&
+            record.target.closest(`#${PREFIX}-panel, #${PREFIX}-toasts, .${PREFIX}-login-tip, .${PREFIX}-comment-copy, .${PREFIX}-latex-raw, .${PREFIX}-original`)) continue;
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          if (node.matches?.(SCAN_TRIGGER)) stageNode(node);
+          const matches = node.querySelectorAll?.(SCAN_TRIGGER);
+          if (matches?.length) matches.forEach(stageNode);
+        }
+      }
+      if (hasPendingWork()) scheduleScan();
+    });
+    app.observer.observe(document.body, { childList: true, subtree: true });
+  }
+
+  function hasPendingWork() {
+    return !!(app.pendingComments.length || app.pendingCode.length ||
+      app.pendingCopy.length || app.pendingImages.length || app.pendingLatex.length ||
+      app.pendingRaw.length || app.pendingResources.length || app.pendingSearch.length ||
+      app.pendingExport);
+  }
+
+  function enqueueCode(root) {
+    if (!root || !(root instanceof Element)) return;
+    for (const pre of collectNodes(root, CODE_SELECTOR)) {
+      if (app.handledCode.has(pre) || pre.dataset.userCollapsed === '1') continue;
+      app.pendingCode.push(pre);
+    }
+    if (!app.pendingCode.length) return;
+    scheduleScan();
+  }
+
+  function enqueueComments(root) {
+    if (!root || !(root instanceof Element)) return;
+    const buttons = collectNodes(root, COMMENT_BUTTON_SELECTOR);
+    const boxes = collectNodes(root, '.comment-box');
+    if (buttons.length) app.pendingComments.push(...buttons);
+    if (boxes.length) app.pendingCommentsRoots.push(...boxes);
+    if (buttons.length || boxes.length || isCommentNode(root)) scheduleScan();
+  }
+
+  function enqueueButtons(kind = 'copy') {
+    const content = document.querySelector('#content_views') || document.querySelector('#article_content');
+    if (!content) return;
+    if (kind === 'copy') {
+      for (const button of content.querySelectorAll('.hljs-button')) {
+        if (button.dataset.cseManagedCopy === '1') continue;
+        app.pendingCopy.push(button);
+      }
+      if (app.pendingCopy.length) scheduleScan();
+    }
+  }
+
+  function enqueueViewer() {
+    if (!state.settings.originalImage) return;
+    for (const viewer of document.querySelectorAll('.imgViewDom')) {
+      if (viewer.querySelector('.img-preview-opt-box')) app.pendingImages.push(viewer);
+    }
+  }
+
+  function enqueueArticleChunks() {
+    if (app.route !== ROUTES.ARTICLE) return;
+    const content = document.querySelector('#content_views') || document.querySelector('#article_content');
+    if (!content) {
+      if (state.settings.exportMarkdown) app.pendingExport = true;
       return;
     }
-    if (target.closest('.imgViewDom .img-preview-opt-box') && state.settings.mediaTools) {
-      const image = document.querySelector('.imgViewDom .swiper-slide-active img');
-      const toolbar = target.closest('.imgViewDom .img-preview-opt-box');
-      if (!image || !toolbar || toolbar.querySelector(`.${PREFIX}-original`)) return;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `${PREFIX}-original btn-img-preview fz-14 mx-8`;
-      button.textContent = '原图';
-      button.title = '在浏览器中打开原图';
-      button.addEventListener('click', () => {
-        const src = normalizeUrl(image.currentSrc || image.getAttribute('src') || '');
-        if (src) window.open(src, '_blank', 'noopener');
-      });
-      toolbar.appendChild(button);
+    if (state.settings.expandCode || state.settings.clickCodeExpand) enqueueCode(content);
+    if (state.settings.expandComments || state.settings.commentCopy) enqueueComments(content);
+    if (state.settings.latexTools) {
+      for (const node of content.querySelectorAll(IMAGE_SELECTOR)) app.pendingLatex.push(node);
+    }
+    if (state.settings.latexRaw) {
+      for (const node of content.querySelectorAll(IMAGE_SELECTOR)) app.pendingRaw.push(node);
+    }
+    enqueueViewer();
+    if (state.settings.exportMarkdown) app.pendingExport = true;
+    if (app.pendingLatex.length || app.pendingRaw.length || app.pendingImages.length || app.pendingExport) scheduleScan();
+  }
+
+  function enqueueImageViewer(node) {
+    if (!node) return;
+    const viewer = node instanceof Element ? (node.matches('.imgViewDom') ? node : node.closest?.('.imgViewDom') || node.querySelector?.('.imgViewDom')) : null;
+    if (!viewer) return;
+    app.pendingImages.push(viewer);
+    scheduleScan();
+  }
+
+  function enqueueResources(root) {
+    if (!root || !(root instanceof Element)) return;
+    for (const node of collectNodes(root, '.resource-desc, .forbid, label.unfold-font, .cont.first-show.forbid > div.open')) {
+      app.pendingResources.push(node);
+    }
+    for (const node of collectNodes(root, AD_SELECTORS.resource.join(','))) {
+      app.pendingResources.push(node);
+    }
+    if (app.pendingResources.length) scheduleScan();
+  }
+
+  function enqueueSearch(root) {
+    if (!root || !(root instanceof Element)) return;
+    for (const node of collectNodes(root, AD_SELECTORS.searchMask.join(','))) {
+      app.pendingSearch.push(node);
+    }
+    if (app.pendingSearch.length) scheduleScan();
+  }
+
+  function collectNodes(root, selector) {
+    const out = [];
+    if (root.matches?.(selector)) out.push(root);
+    root.querySelectorAll?.(selector).forEach((node) => out.push(node));
+    return out;
+  }
+
+  function isCommentNode(node) {
+    return !!node?.closest?.('#pcCommentBox, #commentPage, .comment-list-box, .comment-box');
+  }
+
+  function processCode() {
+    const nodes = app.pendingCode;
+    app.pendingCode = [];
+    for (const pre of nodes) {
+      if (app.handledCode.has(pre) || pre.dataset.userCollapsed === '1') continue;
+      app.handledCode.add(pre);
+      expandCode(pre);
     }
   }
 
-  function scheduleScan() {
-    if (document.hidden) return;
-    scanDirty = true;
-    const now = Date.now();
-    if (!scanFirstAt) scanFirstAt = now;
-    const remaining = Math.max(0, LIMITS.maxWait - (now - scanFirstAt));
-    clearTimeout(scanTimer);
-    const invocationId = ++scanInvocationId;
-    scanTimer = setTimeout(() => {
-      scanTimer = 0;
-      if (scanning || invocationId !== scanInvocationId) return;
-      scanning = true;
-      scanFirstAt = 0;
-      scanDirty = false;
-      try {
-        if (!isArticlePage() && !isSearchPage() && !isResourcePage()) return;
-        ensureCleaner();
-        if (isArticlePage()) {
-          ensureCopyTools();
-          ensureCommentCopy();
-          ensureMediaTools();
-          ensureExportButton();
-          ensureExpand();
-          ensureComments();
-        }
-        if (isSearchPage() && state.settings.searchWatermark) removeSearchMasks();
-        if (isResourcePage()) ensureResourceTools();
-      } catch (error) {
-        state.runtime.lastError = error.message || '扫描失败';
-      } finally {
-        setTimeout(() => {
-          scanning = false;
-          if (scanDirty && invocationId === scanInvocationId) scheduleScan();
-        }, 0);
-      }
-    }, Math.min(LIMITS.scanDelay, remaining));
+  function expandCode(pre) {
+    if (!(pre instanceof Element) || pre.dataset.userCollapsed === '1') return;
+    const button = pre.querySelector('.hide-preCode-bt, .look-more-preCode, .hide-preCode-box button');
+    if (button) {
+      try { button.click(); } catch { /* host handler might be absent */ }
+    }
+    pre.classList.remove('set-code-hide');
+    pre.style.setProperty('height', 'auto', 'important');
+    pre.style.setProperty('max-height', 'none', 'important');
+    pre.style.setProperty('overflow', 'visible', 'important');
+    if (!pre.dataset.cseExpandedOnce) {
+      pre.dataset.cseExpandedOnce = '1';
+      state.runtime.expanded++;
+    }
   }
 
-  function onRouteChange() {
-    const next = location.pathname + location.search;
-    if (next === lastRouteKey) return;
-    lastRouteKey = next;
-    state.runtime.route = getRoute();
-    titleHost = null;
-    document.getElementById(`${PREFIX}-export-button`)?.remove();
-    document.querySelectorAll(`.${PREFIX}-comment-copy`).forEach((node) => node.remove());
-    installStartupStyle();
-    syncCopySelection();
-    if ((isArticlePage() || isSearchPage() || isResourcePage()) && state.settings.enabled) {
-      if (isArticlePage()) ensureExportButton();
-      if (isResourcePage()) ensureResourceTools();
+  function processComments() {
+    const nodes = app.pendingComments;
+    app.pendingComments = [];
+    for (const button of nodes) {
+      if (!button.isConnected) continue;
+      if (app.handledComments.has(button)) continue;
+      app.handledComments.add(button);
+      button.dataset.csdnEnhanceClicked = '1';
+      try { button.click(); } catch { /* host handler might be absent */ }
+    }
+    if (app.route === ROUTES.ARTICLE && state.settings.expandComments && !state.settings.hideComments) {
+      document.querySelectorAll('#comment, #pcCommentBox, .comment-list-box').forEach((node) => {
+        if (node.style.maxHeight) return;
+        node.dataset.cseCommentHeight = node.style.maxHeight || '';
+        node.style.setProperty('max-height', 'none', 'important');
+      });
+    }
+  }
+
+  function processCommentCopy() {
+    const boxes = app.pendingCommentsRoots;
+    app.pendingCommentsRoots = [];
+    if (!state.settings.commentCopy) return;
+    for (const box of boxes) {
+      if (!box.isConnected || app.managedNodes.has(box)) continue;
+      app.managedNodes.add(box);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `${PREFIX}-comment-copy`;
+      button.textContent = '复制评论';
+      button.title = '复制这条评论';
+      box.appendChild(button);
+    }
+  }
+
+  function processCopy() {
+    const nodes = app.pendingCopy;
+    app.pendingCopy = [];
+    const content = document.querySelector('#content_views') || document.querySelector('#article_content');
+    if (!content) return;
+    for (const button of nodes) {
+      if (!content.contains(button)) continue;
+      if (!button.dataset.cseManagedCopy) {
+        button.dataset.cseManagedCopy = '1';
+        button.removeAttribute('onclick');
+        button.setAttribute('data-title', '复制代码');
+      }
+      if (!button.dataset.title) button.setAttribute('data-title', '复制代码');
+    }
+  }
+
+  function processLatex() {
+    const nodes = app.pendingLatex;
+    app.pendingLatex = [];
+    if (!state.settings.latexTools) return;
+    for (const node of nodes) {
+      if (!node.isConnected || !extractLatexNode(node)) continue;
+      if (!node.hasAttribute('data-cse-latex-ready')) {
+        node.setAttribute('data-cse-latex-ready', '1');
+        node.style.cursor = 'copy';
+      }
+    }
+  }
+
+  function processRawLatex() {
+    const nodes = app.pendingRaw;
+    app.pendingRaw = [];
+    if (!state.settings.latexRaw) return;
+    for (const node of nodes) {
+      if (app.handledRaw.has(node) || !node.isConnected) continue;
+      const latex = extractLatexNode(node);
+      if (!latex) continue;
+      app.handledRaw.add(node);
+      node.dataset.cseLatexRaw = '1';
+      const raw = document.createElement('span');
+      raw.className = `${PREFIX}-latex-raw`;
+      raw.textContent = latex;
+      raw.title = '点击复制 LaTeX 源码';
+      raw.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        copyText(latex).then((ok) => toast(ok ? '已复制 LaTeX 源码' : 'LaTeX 复制失败', ok ? 'ok' : 'err'));
+      });
+      node.hidden = true;
+      node.insertAdjacentElement('afterend', raw);
+    }
+  }
+
+  function processImageViewer() {
+    const viewers = new Set(app.pendingImages);
+    app.pendingImages = [];
+    if (!state.settings.originalImage) return;
+    for (const viewer of viewers) {
+      if (!viewer.isConnected) continue;
+      const active = viewer.querySelector('.swiper-slide-active img') || viewer.querySelector('img');
+      const toolbar = viewer.querySelector('.img-preview-opt-box');
+      if (!active || !toolbar) continue;
+      const source = bestImageUrl(active);
+      if (!source) continue;
+      let button = toolbar.querySelector(`.${PREFIX}-original`);
+      if (!button || !app.managedNodes.has(button)) {
+        button?.remove();
+        button = document.createElement('button');
+        button.type = 'button';
+        button.className = `${PREFIX}-original btn-img-preview fz-14 mx-8`;
+        button.textContent = '原图';
+        button.title = '在浏览器中打开原图';
+        button.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (button.dataset.source) window.open(button.dataset.source, '_blank', 'noopener,noreferrer');
+        });
+        toolbar.appendChild(button);
+        app.managedNodes.add(button);
+      }
+      if (button.dataset.source !== source) {
+        button.dataset.source = source;
+        button.title = source;
+      }
+    }
+  }
+
+  function processResources() {
+    const nodes = new Set(app.pendingResources);
+    app.pendingResources = [];
+    for (const node of nodes) {
+      if (!node.isConnected) continue;
+      if (state.settings.resourceClean && AD_SELECTORS.resource.some((selector) => node.matches?.(selector))) {
+        recordResourceRestore(node, 'hidden');
+        node.setAttribute('data-cse-resource-hidden', '1');
+        node.style.display = 'none';
+        continue;
+      }
+      if (state.settings.resourceExpand && node.matches?.('label.unfold-font, .cont.first-show.forbid > div.open')) {
+        recordResourceRestore(node, 'hidden');
+        node.setAttribute('data-cse-resource-hidden', '1');
+        node.style.display = 'none';
+        continue;
+      }
+      if (state.settings.resourceExpand && (node.matches?.('.resource-desc') || node.matches?.('.forbid'))) {
+        recordResourceRestore(node, 'styles');
+        node.style.setProperty('height', 'auto', 'important');
+        node.style.setProperty('max-height', 'none', 'important');
+        node.style.setProperty('overflow', 'auto', 'important');
+      }
+    }
+  }
+
+  function processSearch() {
+    const nodes = new Set(app.pendingSearch);
+    app.pendingSearch = [];
+    for (const node of nodes) {
+      if (!node.isConnected || node.dataset.cseHidden) continue;
+      node.dataset.cseHidden = '1';
+      node.setAttribute('data-cse-hidden', '1');
+      node.style.display = 'none';
+    }
+  }
+
+  function recordResourceRestore(node, kind) {
+    if (node.dataset.cseRestoreRecorded) return;
+    node.dataset.cseRestoreRecorded = '1';
+    node.dataset.cseRestoreOrigin = node.style.cssText;
+    app.resourceRestores.push({ node, origin: node.dataset.cseRestoreOrigin, kind });
+  }
+
+  function restoreResources() {
+    for (const record of app.resourceRestores.reverse()) {
+      const node = record.node;
+      if (!node?.isConnected) continue;
+      node.style.cssText = record.origin || '';
+      node.removeAttribute('data-cse-resource-hidden');
+      delete node.dataset.cseRestoreRecorded;
+      delete node.dataset.cseRestoreOrigin;
+    }
+    app.resourceRestores = [];
+  }
+
+  function stageNode(node) {
+    if (!isRelevantNode(node)) return;
+    const content = document.querySelector('#content_views') || document.querySelector('#article_content');
+    if (content && (content.contains(node) || node.contains(content))) {
+      enqueueCode(node);
+      enqueueButtons('copy');
+      enqueueArticleChunks();
+    }
+    if (state.settings.cleaner) {
+    for (const marker of collectNodes(node, AD_SELECTORS.common.join(','))) markDelayedOverlay(marker);
+    }
+    if (node.matches?.('.comment-box, .comment-list-box, #pcCommentBox, #commentPage, #btnMoreComment, .btn-readmore, .btn-read-reply, .comment_read_more_box button')) {
+      enqueueComments(node);
+    }
+    if (node.closest?.('#pcCommentBox, #commentPage, .comment-list-box')) enqueueComments(node);
+    if (node.matches?.('.resource-desc, .forbid, label.unfold-font, .cont.first-show.forbid > div.open') ||
+        node.querySelector?.('.resource-desc, .forbid, label.unfold-font, .cont.first-show.forbid > div.open')) {
+      enqueueResources(node);
+    }
+    if (node.matches?.(AD_SELECTORS.searchMask.join(',')) || node.querySelector?.(AD_SELECTORS.searchMask.join(','))) {
+      enqueueSearch(node);
+    }
+    if (node.matches?.('#articleContentId, h1.title-article, .article-title-box h1') && state.settings.exportMarkdown) {
+      app.pendingExport = true;
       scheduleScan();
     }
   }
 
-  function ensureUi() {
-    if (uiRoot) return uiRoot;
-    installStyle(`${PREFIX}-ui-style`, UI_CSS);
-    uiRoot = document.createElement('div');
-    uiRoot.className = `${PREFIX}-scope`;
-    uiRoot.innerHTML = `
-      <div id="${PREFIX}-overlay" aria-hidden="true"></div>
-      <section id="${PREFIX}-panel" role="dialog" aria-modal="true" aria-labelledby="${PREFIX}-title">
-        <header class="${PREFIX}-head">
-          <span class="${PREFIX}-brand" aria-hidden="true">${SCRIPT_ICON}</span>
-          <h2 class="${PREFIX}-title" id="${PREFIX}-title">${META.name}</h2>
-          <span class="${PREFIX}-ver">v${VERSION}</span>
-          <span class="${PREFIX}-spacer"></span>
-          <button class="${PREFIX}-icon-btn" type="button" data-close aria-label="关闭面板">×</button>
-        </header>
-        <nav class="${PREFIX}-tabs" role="tablist" aria-label="CSDN 阅读增强分类">
-          <button class="${PREFIX}-tab ${PREFIX}-on" id="${PREFIX}-tab-overview" type="button" role="tab" aria-controls="${PREFIX}-page-overview" aria-selected="true" data-tab="overview" tabindex="0">概览</button>
-          <button class="${PREFIX}-tab" id="${PREFIX}-tab-reading" type="button" role="tab" aria-controls="${PREFIX}-page-reading" aria-selected="false" data-tab="reading" tabindex="-1">阅读</button>
-          <button class="${PREFIX}-tab" id="${PREFIX}-tab-site" type="button" role="tab" aria-controls="${PREFIX}-page-site" aria-selected="false" data-tab="site" tabindex="-1">站点</button>
-          <button class="${PREFIX}-tab" id="${PREFIX}-tab-settings" type="button" role="tab" aria-controls="${PREFIX}-page-settings" aria-selected="false" data-tab="settings" tabindex="-1">设置</button>
-        </nav>
-        <div class="${PREFIX}-body">
-          <section class="${PREFIX}-page ${PREFIX}-on" id="${PREFIX}-page-overview" role="tabpanel" aria-labelledby="${PREFIX}-tab-overview" data-page="overview">
-            <div class="${PREFIX}-section">
-              <p class="${PREFIX}-setting-desc">当前页面：${routeLabel(state.runtime.route)}。所有功能改动即时生效。</p>
-              <span class="${PREFIX}-page-tag">${state.runtime.route === 'article' ? '阅读模式' : state.runtime.route === 'search' ? '搜索模式' : state.runtime.route === 'resource' ? '资源模式' : '待命'}</span>
-              <div class="${PREFIX}-kpis">
-                <div class="${PREFIX}-kpi"><div class="${PREFIX}-kpi-label">净化命中</div><div class="${PREFIX}-kpi-value" data-kpi="cleaned">${state.runtime.cleaned}</div><div class="${PREFIX}-kpi-meta">个干扰块</div></div>
-                <div class="${PREFIX}-kpi"><div class="${PREFIX}-kpi-label">展开项</div><div class="${PREFIX}-kpi-value" data-kpi="expanded">${state.runtime.expanded}</div><div class="${PREFIX}-kpi-meta">代码 / 评论</div></div>
-                <div class="${PREFIX}-kpi"><div class="${PREFIX}-kpi-label">导出入口</div><div class="${PREFIX}-kpi-value" data-kpi="export">${state.runtime.exportReady ? '就绪' : '未找到'}</div><div class="${PREFIX}-kpi-meta">标题栏按钮</div></div>
-                <div class="${PREFIX}-kpi"><div class="${PREFIX}-kpi-label">运行状态</div><div class="${PREFIX}-kpi-value" data-kpi="status">${state.runtime.status}</div><div class="${PREFIX}-kpi-meta">${state.runtime.lastError || '无异常'}</div></div>
-              </div>
-            </div>
-            <div class="${PREFIX}-section">
-              <button class="${PREFIX}-nav-card" type="button" data-jump="reading"><span class="${PREFIX}-nav-icon">${iconBook}</span><div><div class="${PREFIX}-nav-title">阅读增强</div><div class="${PREFIX}-nav-desc">净化、版式、展开、复制和媒体工具</div></div></button>
-              <button class="${PREFIX}-nav-card" type="button" data-jump="site"><span class="${PREFIX}-nav-icon">${iconGlobe}</span><div><div class="${PREFIX}-nav-title">站点工具</div><div class="${PREFIX}-nav-desc">登录守卫、外链直达、搜索水印</div></div></button>
-              <button class="${PREFIX}-nav-card" type="button" data-jump="settings"><span class="${PREFIX}-nav-icon">${iconGear}</span><div><div class="${PREFIX}-nav-title">设置与导出</div><div class="${PREFIX}-nav-desc">总开关、目录保留与 Markdown 导出</div></div></button>
-            </div>
-          </section>
-          <section class="${PREFIX}-page" id="${PREFIX}-page-reading" role="tabpanel" aria-labelledby="${PREFIX}-tab-reading" data-page="reading" hidden>
-            <div class="${PREFIX}-section">${featureRows(['cleaner', 'focusLayout', 'keepSidebar', 'hideLeftBlogAside', 'hideLeftNav', 'hideRightDirectory', 'hideComments', 'hideBottomToolbar', 'hideBottomRecommend', 'hideAiToolbar', 'autoExpand', 'expandComments', 'copyTools', 'commentCopy', 'mediaTools'])}</div>
-          </section>
-          <section class="${PREFIX}-page" id="${PREFIX}-page-site" role="tabpanel" aria-labelledby="${PREFIX}-tab-site" data-page="site" hidden>
-            <div class="${PREFIX}-section">${featureRows(['compactToolbar', 'loginGuard', 'searchWatermark', 'resourceExpand', 'resourceSidebarClean', 'redirectLinks'])}</div>
-          </section>
-          <section class="${PREFIX}-page" id="${PREFIX}-page-settings" role="tabpanel" aria-labelledby="${PREFIX}-tab-settings" data-page="settings" hidden>
-            <div class="${PREFIX}-section">
-              <div class="${PREFIX}-setting"><div class="${PREFIX}-copy"><div class="${PREFIX}-setting-title">启用脚本</div><div class="${PREFIX}-setting-desc">总开关；关闭后停止扫描并移除当前增强。</div></div><label class="${PREFIX}-switch" aria-label="启用脚本"><input type="checkbox" data-setting="enabled" ${state.settings.enabled ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
-              <div class="${PREFIX}-setting"><div class="${PREFIX}-copy"><div class="${PREFIX}-setting-title">导出 Markdown</div><div class="${PREFIX}-setting-desc">立即从正文生成当前文章 Markdown。</div></div><button class="${PREFIX}-btn ${PREFIX}-primary" type="button" data-action="export">导出</button></div>
-              <div class="${PREFIX}-setting"><div class="${PREFIX}-copy"><div class="${PREFIX}-setting-title">版本与许可</div><div class="${PREFIX}-setting-desc">v${VERSION} · ${META.license} · <a href="${META.repository}" target="_blank" rel="noreferrer">仓库</a></div></div><span class="${PREFIX}-page-tag">MIT</span></div>
-            </div>
-          </section>
-        </div>
-        <footer class="${PREFIX}-footer">
-          <button class="${PREFIX}-btn" type="button" data-close>关闭</button>
-          <button class="${PREFIX}-btn ${PREFIX}-primary" type="button" data-save>保存设置</button>
-        </footer>
-        <div id="${PREFIX}-toasts" aria-live="polite" aria-atomic="true"></div>
-      </section>
-    `;
-    document.body.appendChild(uiRoot);
-    bindPanel();
-    return uiRoot;
+  function isRelevantNode(node) {
+    if (!(node instanceof Element)) return false;
+    if (node.closest(`#${PREFIX}-panel, #${PREFIX}-toasts, .${PREFIX}-login-tip`)) return false;
+    const tag = node.tagName;
+    if (tag === 'STYLE' || tag === 'SCRIPT' || tag === 'LINK' || tag === 'META') return false;
+    return true;
   }
 
-  function featureRows(keys) {
-    return keys.map((key) => {
-      const [label, desc] = FEATURE_LABELS[key];
-      return `
-      <div class="${PREFIX}-setting">
-        <div class="${PREFIX}-copy"><div class="${PREFIX}-setting-title">${label}</div><div class="${PREFIX}-setting-desc">${desc}</div></div>
-        <label class="${PREFIX}-switch" aria-label="${label}">
-          <input type="checkbox" data-setting="${key}" ${state.settings[key] ? 'checked' : ''}>
-          <i aria-hidden="true"></i>
-        </label>
-      </div>`;
-    }).join('');
+  function markDelayedOverlay(node) {
+    if (!node.isConnected || node.dataset.cseHidden) return;
+    node.dataset.cseHidden = '1';
+    node.setAttribute('data-cse-hidden', '1');
+    node.style.display = 'none';
   }
 
-  function bindPanel() {
-    const root = uiRoot;
-    const panel = root.querySelector(`#${PREFIX}-panel`);
-    const overlay = root.querySelector(`#${PREFIX}-overlay`);
-    root.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', closePanel));
-    overlay.addEventListener('click', closePanel);
-    panel.addEventListener('keydown', onPanelKeydown);
-    root.querySelectorAll('[data-tab]').forEach((tab) => {
-      tab.addEventListener('click', () => activateTab(tab));
-      tab.addEventListener('keydown', (event) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-        event.preventDefault();
-        const tabs = [...root.querySelectorAll('[data-tab]')];
-        const next = tabs[(tabs.indexOf(tab) + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
-        activateTab(next);
-        next.focus();
-      });
-    });
-    root.querySelector('[data-action="export"]').addEventListener('click', () => {
-      if (!isArticlePage()) { toast('请在 CSDN 文章页执行导出', 'err'); return; }
-      exportMarkdown(document.getElementById(`${PREFIX}-export-button`) || document.createElement('button'));
-    });
-    root.querySelectorAll('[data-jump]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const tab = root.querySelector(`[data-tab="${button.dataset.jump}"]`);
-        if (tab) activateTab(tab);
-      });
-    });
-    root.querySelector('[data-save]').addEventListener('click', () => {
-      const patch = {};
-      root.querySelectorAll('[data-setting]').forEach((input) => { patch[input.dataset.setting] = input.checked; });
-      saveSettings(patch);
-      toast('设置已保存，当前页面即时生效', 'ok');
-      syncRuntime();
-    });
+  function scheduleScan(delay = LIMITS.scanDelay) {
+    if (document.hidden || !state.settings.enabled) return;
+    const now = Date.now();
+    if (!app.scanFirstAt) app.scanFirstAt = now;
+    clearTimeout(app.scanTimer);
+    const invocation = ++app.invocation;
+    const wait = Math.max(0, Math.min(delay, LIMITS.scanMaxWait - (now - app.scanFirstAt)));
+    app.scanTimer = setTimeout(() => {
+      app.scanTimer = 0;
+      if (app.scanning || invocation !== app.invocation) return;
+      app.scanning = true;
+      app.scanFirstAt = 0;
+      try {
+        scanPending(invocation);
+      } finally {
+        setTimeout(() => {
+          app.scanning = false;
+          if (document.hidden) return;
+          if (invocation === app.invocation && hasPendingWork()) scheduleScan();
+        }, 0);
+      }
+    }, wait);
   }
 
-  function activateTab(tab) {
-    const root = uiRoot;
-    root.querySelectorAll('[data-tab]').forEach((node) => {
-      const active = node === tab;
-      node.classList.toggle(`${PREFIX}-on`, active);
-      node.setAttribute('aria-selected', String(active));
-      node.tabIndex = active ? 0 : -1;
-    });
-    root.querySelectorAll('[data-page]').forEach((page) => {
-      const active = page.dataset.page === tab.dataset.tab;
-      page.classList.toggle(`${PREFIX}-on`, active);
-      page.hidden = !active;
-    });
-  }
-
-  function openPanel() {
-    ensureUi();
-    lastFocus = document.activeElement;
-    panelOpen = true;
-    uiRoot.classList.toggle(`${PREFIX}-light`, !document.documentElement.matches('[data-color-mode="dark"], .dark'));
-    uiRoot.querySelector(`#${PREFIX}-overlay`).classList.add(`${PREFIX}-open`);
-    uiRoot.querySelector(`#${PREFIX}-panel`).classList.add(`${PREFIX}-open`);
-    syncKpis();
-    uiRoot.querySelector('[data-close]').focus();
-  }
-
-  function closePanel() {
-    if (!uiRoot || !panelOpen) return;
-    panelOpen = false;
-    uiRoot.querySelector(`#${PREFIX}-overlay`).classList.remove(`${PREFIX}-open`);
-    uiRoot.querySelector(`#${PREFIX}-panel`).classList.remove(`${PREFIX}-open`);
-    if (lastFocus?.focus) lastFocus.focus();
-  }
-
-  function onPanelKeydown(event) {
-    if (event.key === 'Escape') { event.preventDefault(); closePanel(); return; }
-    if (event.key !== 'Tab') return;
-    const panel = event.currentTarget;
-    const nodes = [...panel.querySelectorAll('button,input,[tabindex]:not([tabindex="-1"])')].filter((node) => !node.disabled && node.getClientRects().length);
-    if (!nodes.length) return;
-    const first = nodes[0];
-    const last = nodes[nodes.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-  }
-
-  function syncRuntime() {
-    if (!state.settings.enabled) {
-      runtimeStyle?.remove();
-      runtimeStyle = null;
-      earlyStyle?.remove();
-      document.getElementById(`${PREFIX}-export-button`)?.remove();
-      document.querySelectorAll(`.${PREFIX}-comment-copy`).forEach((node) => node.remove());
-      document.querySelectorAll('[data-cse-resource-hidden="1"],[data-cse-resource-label="1"],[data-cse-resource-expanded]').forEach((node) => {
-        node.removeAttribute('data-cse-resource-hidden');
-        node.removeAttribute('data-cse-resource-label');
-        node.removeAttribute('data-cse-resource-expanded');
-      });
-      syncCopySelection();
-      state.runtime.status = 'idle';
-      observer?.disconnect();
-      observer = null;
-      return;
+  function scanPending() {
+    if (app.route === ROUTES.ARTICLE) {
+      enqueueArticleChunks();
+      enqueueButtons('copy');
+      if (state.settings.exportMarkdown && !document.getElementById(`${PREFIX}-export-button`)) mountExportButton();
+      processComments();
+      processCode();
+      processCopy();
+      processLatex();
+      processRawLatex();
+      processCommentCopy();
+      processImageViewer();
     }
-    installStartupStyle();
-    ensureCleaner();
-    if (isArticlePage()) {
-      ensureCopyTools();
-      ensureMediaTools();
-      ensureExportButton();
-      ensureExpand();
-      ensureComments();
-      ensureCommentCopy();
+    if (app.route === ROUTES.SEARCH) processSearch();
+    if (app.route === ROUTES.DOWNLOAD || app.route === ROUTES.WENKU) processResources();
+    if (app.pendingExport && state.settings.exportMarkdown && !document.getElementById(`${PREFIX}-export-button`)) {
+      mountExportButton();
     }
-    if (isSearchPage() && state.settings.searchWatermark) removeSearchMasks();
-    if (isResourcePage()) ensureResourceTools();
-    syncCopySelection();
-    syncCommentCopyVisibility();
-    if (!observer) startWatcher();
-    scheduleScan();
+    app.pendingExport = false;
+    state.runtime.cleaned = countVisibleHostBlocks();
+    refreshPanel();
   }
 
-  function buildRuntimeCss() {
-    const articleLayoutCss = isArticlePage()
-      ? Object.entries(ARTICLE_LAYOUT_CSS)
-        .filter(([key]) => state.settings[key])
-        .map(([, css]) => css)
-        .join('\n')
-      : '';
-    const resourceCss = isResourcePage()
-      ? Object.entries(RESOURCE_CSS)
-        .filter(([key]) => state.settings[key])
-        .map(([, css]) => css)
-        .join('\n')
-      : '';
-    const purifierCss = isArticlePage() ? ARTICLE_PURIFIER_CSS
-      : isResourcePage() ? RESOURCE_PURIFIER_CSS
-        : COMMON_PURIFIER_CSS;
-    return [
-      HOST_CSS,
-      state.settings.cleaner ? purifierCss : '',
-      state.settings.focusLayout && isArticlePage() ? FOCUS_CSS : '',
-      state.settings.autoExpand && isArticlePage() ? EXPAND_CSS : '',
-      state.settings.copyTools && isArticlePage() ? COPY_CSS : '',
-      state.settings.loginGuard ? LOGIN_CSS : '',
-      state.settings.searchWatermark && isSearchPage() ? SEARCH_CSS : '',
-      state.settings.keepSidebar && isArticlePage() ? SIDEBAR_CSS : '',
-      articleLayoutCss,
-      resourceCss,
-      isResourcePage() ? RESOURCE_ATTR_CSS : '',
-      state.settings.compactToolbar ? TOOLBAR_CSS : ''
-    ].filter(Boolean).join('\n');
+  function countVisibleHostBlocks() {
+    let count = 0;
+    const selectors = [...AD_SELECTORS.common, ...AD_SELECTORS.articleAds, ...AD_SELECTORS.articleRecommend];
+    for (const selector of selectors) {
+      try { count += document.querySelectorAll(selector).length; } catch { /* host selector changed */ }
+    }
+    return count;
   }
 
-  function syncKpis() {
-    if (!uiRoot) return;
-    const set = (key, value) => {
-      const node = uiRoot.querySelector(`[data-kpi="${key}"]`);
-      if (node) node.textContent = value;
-    };
-    set('cleaned', state.runtime.cleaned);
-    set('expanded', state.runtime.expanded);
-    set('export', state.runtime.exportReady ? '就绪' : '未找到');
-    set('status', state.runtime.status);
+  function refreshPanel() {
+    if (!app.panel) return;
+    app.panel.querySelector('[data-kpi="route"]').textContent = routeLabel(app.route);
+    app.panel.querySelector('[data-kpi="clean"]').textContent = String(state.runtime.cleaned);
+    app.panel.querySelector('[data-kpi="expand"]').textContent = String(state.runtime.expanded);
+    app.panel.querySelector('[data-kpi="export"]').textContent = state.runtime.exportReady ? '就绪' : '未就绪';
+    app.panel.querySelector('[data-status]').textContent = state.runtime.lastError || (state.settings.enabled ? '运行中' : '已关闭');
+  }
+
+  function routeLabel(route) {
+    return {
+      [ROUTES.ARTICLE]: '文章页',
+      [ROUTES.BLOG]: '博客页',
+      [ROUTES.SEARCH]: '搜索页',
+      [ROUTES.DOWNLOAD]: '下载页',
+      [ROUTES.WENKU]: '文库页',
+      [ROUTES.DEVPESS]: '社区页',
+      [ROUTES.LINK]: '中转页',
+      [ROUTES.PASSPORT]: '登录页',
+      [ROUTES.OTHER]: '其他页'
+    }[route] || '其他页';
   }
 
   function toast(message, tone = 'info') {
     if (!document.body) return;
-    ensureUi();
-    const holder = uiRoot.querySelector(`#${PREFIX}-toasts`);
+    let holder = document.getElementById(`${PREFIX}-toasts`);
+    if (!holder) {
+      holder = document.createElement('div');
+      holder.id = `${PREFIX}-toasts`;
+    holder.className = `${PREFIX}-scope`;
+    holder.setAttribute('aria-live', 'polite');
+    holder.setAttribute('aria-atomic', 'true');
+      document.body.appendChild(holder);
+    }
     let node = holder.querySelector(`.${PREFIX}-toast`);
     if (!node) {
       node = document.createElement('div');
@@ -1347,32 +1722,176 @@
     node.className = `${PREFIX}-toast ${PREFIX}-${tone}`;
     node.textContent = message;
     requestAnimationFrame(() => node.classList.add(`${PREFIX}-show`));
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { node.classList.remove(`${PREFIX}-show`); }, LIMITS.toast);
+    clearTimeout(app.toastTimer);
+    app.toastTimer = setTimeout(() => node.classList.remove(`${PREFIX}-show`), LIMITS.toast);
+  }
+
+  function openPanel() {
+    if (app.panel) {
+      app.panel.classList.add(`${PREFIX}-open`);
+      refreshPanel();
+      return;
+    }
+    installPanelCss();
+    app.panel = document.createElement('section');
+    app.panel.id = `${PREFIX}-panel`;
+    app.panel.className = `${PREFIX}-scope ${PREFIX}-open`;
+    app.panel.toggleAttribute('inert', false);
+    app.panel.setAttribute('role', 'dialog');
+    app.panel.setAttribute('aria-modal', 'true');
+    app.panel.setAttribute('aria-labelledby', `${PREFIX}-title`);
+    app.panel.innerHTML = `
+      <header class="${PREFIX}-head">
+        <span class="${PREFIX}-brand">${SCRIPT_ICON}</span>
+        <h2 id="${PREFIX}-title" class="${PREFIX}-title">${META.name}</h2>
+        <span class="${PREFIX}-ver">v${VERSION}</span>
+        <span class="${PREFIX}-spacer"></span>
+        <button type="button" class="${PREFIX}-icon" data-close aria-label="关闭">×</button>
+      </header>
+      <div class="${PREFIX}-kpis">
+        <div class="${PREFIX}-kpi"><span>页面</span><strong data-kpi="route">-</strong></div>
+        <div class="${PREFIX}-kpi"><span>命中</span><strong data-kpi="clean">0</strong></div>
+        <div class="${PREFIX}-kpi"><span>展开</span><strong data-kpi="expand">0</strong></div>
+        <div class="${PREFIX}-kpi"><span>导出</span><strong data-kpi="export">未就绪</strong></div>
+      </div>
+      <div class="${PREFIX}-body">
+        <div class="${PREFIX}-section">
+          <div class="${PREFIX}-setting"><div><b>启用脚本</b><p>关闭后移除本脚本产生的样式与按钮。</p></div><label class="${PREFIX}-switch"><input type="checkbox" data-setting="enabled" ${state.settings.enabled ? 'checked' : ''}><i></i></label></div>
+        </div>
+        <div class="${PREFIX}-section ${PREFIX}-options">
+          ${Object.entries(FEATURE_META).map(([key, [title, desc]]) => `<div class="${PREFIX}-setting"><div><b>${title}</b><p>${desc}</p></div><label class="${PREFIX}-switch"><input type="checkbox" data-setting="${key}" ${state.settings[key] ? 'checked' : ''}><i></i></label></div>`).join('')}
+        </div>
+      </div>
+      <footer class="${PREFIX}-foot">
+        <span data-status>运行中</span>
+        <button type="button" class="${PREFIX}-btn" data-reset>恢复默认</button>
+        <button type="button" class="${PREFIX}-btn ${PREFIX}-primary" data-save>保存并应用</button>
+      </footer>
+    `;
+    document.body.appendChild(app.panel);
+    installPanelCss();
+    app.panel.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closePanel();
+    });
+    app.panel.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('[data-close]')) closePanel();
+      if (target.closest('[data-save]')) {
+        const patch = {};
+        app.panel.querySelectorAll('[data-setting]').forEach((input) => { patch[input.dataset.setting] = input.checked; });
+        if (!state.settings.enabled && patch.enabled) {
+          document.querySelectorAll('[data-cse-hidden], [data-cse-resource-hidden]').forEach((node) => {
+            node.removeAttribute('data-cse-hidden');
+            node.removeAttribute('data-cse-resource-hidden');
+          });
+        }
+        saveSettings(patch);
+        restart();
+        toast('设置已应用', 'ok');
+      }
+      if (target.closest('[data-reset]')) {
+        saveSettings({ ...DEFAULT_SETTINGS });
+        app.panel.remove();
+        app.panel = null;
+        restart();
+        openPanel();
+        toast('已恢复默认设置', 'ok');
+      }
+    });
+    refreshPanel();
+  }
+
+  function closePanel() {
+    app.panel?.classList.remove(`${PREFIX}-open`);
+    app.panel?.setAttribute('inert', '');
+  }
+
+  function restart() {
+    disposeCapabilities();
+    clearEnhancementMarks();
+    app.route = ROUTES.OTHER;
+    syncPage(true);
+  }
+
+  function installPanelCss() {
+    if (document.getElementById(`${PREFIX}-panel-style`)) return;
+    setStyle(`${PREFIX}-panel-style`, String.raw`
+      .${PREFIX}-scope {
+        color-scheme: dark;
+        --cse-panel-bg:#0b1014; --cse-panel-bg-2:#101820; --cse-panel-bg-3:#17242e;
+        --cse-panel-bd:#263641; --cse-panel-bd-strong:#506575;
+        --cse-panel-fg:#e9eef2; --cse-panel-fg-2:#a3b1bb; --cse-panel-fg-3:#788892;
+        --cse-panel-accent:#5bd68f; --cse-panel-accent-2:#3fbd76; --cse-panel-accent-fg:#07120c;
+        --cse-panel-good:#5bd68f; --cse-panel-warn:#e5b35b; --cse-panel-bad:#ff7b72;
+        font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Noto Sans SC",sans-serif;
+      }
+      .${PREFIX}-scope, .${PREFIX}-scope * { box-sizing: border-box; }
+      @media (prefers-color-scheme: light) {
+        .${PREFIX}-scope:not(.${PREFIX}-dark) {
+          color-scheme: light;
+          --cse-panel-bg:#f7faf8; --cse-panel-bg-2:#ffffff; --cse-panel-bg-3:#eef4f1;
+          --cse-panel-bd:#d5e0da; --cse-panel-bd-strong:#7f8e87;
+          --cse-panel-fg:#101820; --cse-panel-fg-2:#4d5f68; --cse-panel-fg-3:#5f6f78;
+          --cse-panel-accent:#147a4b; --cse-panel-accent-2:#0f633d; --cse-panel-accent-fg:#ffffff;
+          --cse-panel-good:#1f7a4d; --cse-panel-warn:#8a5a00; --cse-panel-bad:#b83c3c;
+        }
+      }
+      .${PREFIX}-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--cse-panel-bd); }
+      .${PREFIX}-brand { width:30px; height:30px; display:inline-flex; color:var(--cse-panel-accent); }
+      .${PREFIX}-brand svg { width:24px; height:24px; }
+      .${PREFIX}-title { margin:0; font-size:15px; font-weight:650; }
+      .${PREFIX}-ver { padding:1px 7px; border:1px solid var(--cse-panel-bd); border-radius:999px; color:var(--cse-panel-fg-2); font-size:11px; }
+      .${PREFIX}-spacer { flex:1; }
+      .${PREFIX}-icon { width:30px; height:30px; border:0; border-radius:6px; background:transparent; color:var(--cse-panel-fg-2); cursor:pointer; font-size:18px; }
+      .${PREFIX}-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:14px 16px; border-bottom:1px solid var(--cse-panel-bd); }
+      .${PREFIX}-kpi { min-width:0; padding:10px; border:1px solid var(--cse-panel-bd); border-radius:10px; background:var(--cse-panel-bg-2); }
+      .${PREFIX}-kpi span { display:block; color:var(--cse-panel-fg-3); font-size:11px; }
+      .${PREFIX}-kpi strong { display:block; color:var(--cse-panel-fg); font:650 18px/1.2 ui-monospace,Consolas,monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .${PREFIX}-body { min-height:180px; overflow:auto; }
+      .${PREFIX}-section { padding:14px 16px; }
+      .${PREFIX}-section + .${PREFIX}-section { border-top:1px solid var(--cse-panel-bd); }
+      .${PREFIX}-options { display:grid; gap:0; }
+      .${PREFIX}-setting { display:flex; align-items:center; gap:16px; min-height:48px; padding:8px 0; }
+      .${PREFIX}-setting + .${PREFIX}-setting { border-top:1px solid var(--cse-panel-bd); }
+      .${PREFIX}-setting b { font-weight:650; }
+      .${PREFIX}-setting p { margin:2px 0 0; color:var(--cse-panel-fg-2); font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+      .${PREFIX}-switch { position:relative; width:40px; height:22px; flex:none; cursor:pointer; }
+      .${PREFIX}-switch input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+      .${PREFIX}-switch i { display:block; width:40px; height:22px; border-radius:11px; background:var(--cse-panel-bd-strong); position:relative; }
+      .${PREFIX}-switch i::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:var(--cse-panel-bg-2); transition:transform .22s; }
+      .${PREFIX}-switch input:checked + i { background:var(--cse-panel-accent); }
+      .${PREFIX}-switch input:checked + i::after { transform:translateX(18px); }
+      .${PREFIX}-foot { display:flex; align-items:center; gap:8px; padding:12px 16px; border-top:1px solid var(--cse-panel-bd); background:var(--cse-panel-bg-2); }
+      .${PREFIX}-foot span { flex:1; color:var(--cse-panel-fg-2); font-size:12px; }
+      .${PREFIX}-btn { display:inline-flex; align-items:center; justify-content:center; min-height:32px; padding:5px 11px; border:1px solid var(--cse-panel-bd-strong); border-radius:6px; background:var(--cse-panel-bg-3); color:var(--cse-panel-fg); font:inherit; font-size:12px; cursor:pointer; }
+      .${PREFIX}-btn.${PREFIX}-primary { border-color:var(--cse-panel-accent); background:var(--cse-panel-accent); color:var(--cse-panel-accent-fg); }
+      #${PREFIX}-toasts { position:fixed; z-index:2147483002; left:50%; bottom:24px; display:flex; pointer-events:none; transform:translateX(-50%); }
+      .${PREFIX}-toast { padding:9px 13px; border:1px solid var(--cse-panel-bd); border-radius:10px; background:var(--cse-panel-bg-3); color:var(--cse-panel-fg); opacity:0; transition:opacity .2s; }
+      .${PREFIX}-toast.${PREFIX}-ok { border-color:var(--cse-panel-good); }
+      .${PREFIX}-toast.${PREFIX}-err { border-color:var(--cse-panel-bad); }
+      #${PREFIX}-panel { position:fixed; z-index:2147483000; top:max(24px,5vh); left:50%; transform:translateX(-50%); width:min(560px,calc(100vw - 24px)); max-height:min(84vh,760px); display:flex; flex-direction:column; overflow:hidden; background:var(--cse-panel-bg); color:var(--cse-panel-fg); border:1px solid var(--cse-panel-bd); border-radius:14px; box-shadow:0 24px 80px rgba(0,0,0,.34); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .22s,visibility .22s; }
+      #${PREFIX}-panel.${PREFIX}-open { opacity:1; visibility:visible; pointer-events:auto; }
+      .${PREFIX}-toast.${PREFIX}-show { opacity:1; }
+      .${PREFIX}-comment-copy { display:inline-flex; margin-top:6px; padding:2px 8px; border:1px solid var(--cse-panel-bd-strong); border-radius:6px; background:transparent; color:var(--cse-panel-fg-2); font:500 11px/1.4 -apple-system,BlinkMacSystemFont,"Microsoft YaHei UI",sans-serif; cursor:pointer; }
+      .${PREFIX}-latex-raw { display:inline; margin:0 2px; padding:1px 4px; border:1px dashed var(--cse-panel-accent); border-radius:4px; background:var(--cse-panel-bg-2); color:var(--cse-panel-accent); font:12px/1.5 "Cascadia Code",Consolas,monospace; cursor:copy; }
+      .${PREFIX}-login-tip { position:fixed; z-index:2147483003; top:64px; left:50%; transform:translateX(-50%); border:1px solid var(--cse-panel-accent); border-radius:10px; background:var(--cse-panel-bg); color:var(--cse-panel-fg); padding:9px 16px; font:13px/1.5 -apple-system,BlinkMacSystemFont,"Microsoft YaHei UI",sans-serif; cursor:pointer; }
+      .${PREFIX}-scope :where(button,input,a,[tabindex]):focus-visible { outline:2px solid var(--cse-panel-accent); outline-offset:2px; }
+      @media (prefers-reduced-motion: reduce) { .${PREFIX}-scope *, .${PREFIX}-scope *::before, .${PREFIX}-scope *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+      @media (max-width:520px) { .${PREFIX}-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .${PREFIX}-scope button { min-height:44px; } }
+    `);
   }
 
   function registerMenu() {
     if (typeof GM_registerMenuCommand !== 'function') return;
-    const toggle = (key, label) => GM_registerMenuCommand(`${state.settings[key] ? '关闭' : '开启'}${label}`, () => {
-      saveSettings({ [key]: !state.settings[key] });
-      syncRuntime();
-      toast(`${label}已${state.settings[key] ? '开启' : '关闭'}`, 'ok');
-    });
     GM_registerMenuCommand('打开 CSDN 增强面板', openPanel);
-    GM_registerMenuCommand('导出当前文章 Markdown', () => {
-      if (!isArticlePage()) { toast('当前不是 CSDN 文章页', 'err'); return; }
-      exportMarkdown(document.getElementById(`${PREFIX}-export-button`) || document.createElement('button'));
+    GM_registerMenuCommand('一键导出 Markdown', () => {
+      if (app.route !== ROUTES.ARTICLE) {
+        toast('仅在文章页可导出', 'err');
+        return;
+      }
+      const button = document.getElementById(`${PREFIX}-export-button`);
+      if (button) exportArticle(button);
     });
-    toggle('cleaner', '界面净化');
-    toggle('copyTools', '复制恢复');
-    toggle('exportMarkdown', 'Markdown 导出');
-    toggle('loginGuard', '登录守卫');
-    toggle('searchWatermark', '搜索水印清理');
-    toggle('commentCopy', '复制评论');
-    toggle('keepSidebar', '保留阅读侧栏');
   }
-
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) scheduleScan();
-  });
 })();
