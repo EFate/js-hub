@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub 加速 & 增强助手
 // @namespace    js-hub/github-accelerate
-// @version      1.5.13
+// @version      1.5.14
 // @description  GitHub 镜像加速下载 + Release 增强显示：多源节点发现（双聚合接口 + 内置公益镜像池兜底 + 自建节点，统一管理测速）、直链交付（只管发射，兼容 Gopeed）；并对 Release 文件分组排序、显示下载量、精确时间、折叠日志。
 // @author       EFate
 // @copyright    2026 EFate
@@ -58,7 +58,7 @@
      * ==================================================================== */
 
     const NS = 'ghBoost';
-    const VERSION = '1.5.13';
+    const VERSION = '1.5.14';
     const VERSION_LABEL = 'v' + VERSION;
     const AUTHOR = 'EFate';
     const TAG = '[' + NS + ']';
@@ -396,7 +396,8 @@
     };
     /* ======================================================================
      * L2-b · FOUNDATION —— 增强显示工具（纯函数，无 DOM 依赖）
-     *   纯函数解析逻辑，判定顺序严格保留「先 64 位后 32 位」。
+     *   规则表驱动：显式边界匹配「先 64 位后 32 位」，先识别元数据/文档/源码，
+     *   再识别平台专属包与 OS 特征；排序按「组 → 架构 → 包类型」分层。
      *   只做「文件名 → 平台/架构/分组」与「当前环境 → OS/架构」的纯计算，
      *   不触碰 DOM；DOM 编排全部在 L5-c 的 Enhancer 中。
      * ==================================================================== */
@@ -416,87 +417,167 @@
             { value: 'x86', label: 'x86' },
             { value: 'arm32', label: 'arm32' }
         ],
+        ARCH_LABELS: {
+            x86_64: 'x64', arm64: 'arm64', x86: 'x86', arm32: 'arm32',
+            universal: 'universal', riscv64: 'riscv64', mips64: 'mips64',
+            mips: 'mips', ppc: 'ppc'
+        },
+        MISMATCH_SCORE: { arm64: 20, x86_64: 15, x86: 10, arm32: 5 },
+
+        /* 文件名解析规则表：统一显式边界，避免 harmony / darwin / warm 等子串误命中。 */
+        ARCH_PATTERNS: [
+            ['arm64', /(?:^|[^a-z0-9])(?:aarch64|arm64(?:e)?|armv8a?|apple[-_ ]?silicon)(?=$|[^a-z0-9])/],
+            ['x86_64', /(?:^|[^a-z0-9])(?:x86[-_]?64|amd64|x64|win64|linux64|mac64)(?=$|[^a-z0-9])/],
+            ['riscv64', /(?:^|[^a-z0-9])riscv64(?:gc)?(?=$|[^a-z0-9])/],
+            ['arm32', /(?:^|[^a-z0-9])(?:armv[5-8](?:l|b)?|armhf|armel|arm32|armeabi(?:[-_]v7a)?|arm)(?=$|[^a-z0-9])/],
+            ['x86', /(?:^|[^a-z0-9])(?:x86|i[3-6]86|ia32|win32|32[-_]?bit)(?=$|[^a-z0-9])/],
+            ['mips64', /(?:^|[^a-z0-9])mips64(?=$|[^a-z0-9])/],
+            ['mips', /(?:^|[^a-z0-9])mips(?:el|le)?(?=$|[^a-z0-9])/],
+            ['ppc', /(?:^|[^a-z0-9])(?:ppc64(?:le)?|ppc)(?=$|[^a-z0-9])/],
+            ['universal', /(?:^|[^a-z0-9])universal(?=$|[^a-z0-9])/]
+        ],
+        META_PATTERNS: [
+            /\.(?:sig|minisig|asc|pem|gpg|blockmap)$/,
+            /\.(?:sha(?:1|224|256|384|512)|md5)(?:sums?)?$/,
+            /\.(?:checksums?|sums)(?:\.txt)?$/,
+            /^(?:sha(?:1|224|256|384|512)|md5)sums?(?:\.txt)?$/,
+            /\.(?:pdb|dsym|debug|sym|map)$/,
+            /\.dsym\.zip$/,
+            /\.(?:json|ya?ml|toml|ini|cfg)$/
+        ],
+        DOC_PATTERNS: [
+            /\.(?:md|markdown|rst|adoc|txt|rtf|pdf)$/,
+            /^install(?:[-_.].*)?\.(?:sh|ps1|bat|cmd)$/,
+            /^(?:license|licence|copying|notice|authors|readme|changelog|changes)(?:[-_.].*)?$/,
+            /^third[_-]?party[_-]?licenses?/
+        ],
+        ARCHIVE_EXT_RE: /\.(?:zip|tar\.gz|tgz|tar\.xz|txz|tar\.bz2|tbz2|tar\.zst|7z)$/,
+        SOURCE_NAME_RE: /(?:^|[^a-z0-9])(?:source|sources|src)(?=$|[^a-z0-9])/,
+        HARMONY_EXT_RE: /\.(?:hap|hsp)$/,
+        HARMONY_NAME_RE: /(?:^|[^a-z0-9])(?:harmonyos|openharmony|ohos|hmos)(?=$|[^a-z0-9])/,
+        MAC_EXT_RE: /\.(?:dmg|pkg)$|\.app\.(?:tar\.(?:gz|xz|zst|bz2)|zip)$/,
+        MAC_NAME_RE: /(?:^|[^a-z0-9])(?:mac|macos|osx|darwin|macintosh)(?=$|[^a-z0-9])/,
+        WIN_EXT_RE: /\.(?:exe|msi|msix|msixbundle|appx|appxbundle|msu)$/,
+        WIN_NAME_RE: /(?:^|[^a-z0-9])(?:win|windows|win32|win64|win10|win11)(?=$|[^a-z0-9])/,
+        LINUX_NAME_RE: /(?:^|[^a-z0-9])(?:linux|ubuntu|debian|fedora|rhel|centos|alpine|archlinux|manjaro|opensuse|suse|mint)(?=$|[^a-z0-9])/,
+        ANDROID_NAME_RE: /(?:^|[^a-z0-9])android(?=$|[^a-z0-9])/,
+        IOS_NAME_RE: /(?:^|[^a-z0-9])(?:ios|iphone|ipad)(?=$|[^a-z0-9])/,
+        PORTABLE_NAME_RE: /(?:^|[^a-z0-9])(?:portable|standalone)(?=$|[^a-z0-9])/,
+        INSTALLER_NAME_RE: /(?:^|[^a-z0-9])(?:setup|installer)(?=$|[^a-z0-9])/,
+        INSTALLER_EXT_RE: /\.(?:exe|msi|msix|msixbundle|appx|appxbundle|dmg|pkg|deb|rpm|apk|aab|apks|xapk|ipa|tipa|hap|hsp|appimage|flatpak|snap|run)$/,
+
+        normalizeName(name) {
+            return String(name == null ? '' : name).trim().toLowerCase();
+        },
+
+        mapHintArch(architecture, bitness) {
+            const arch = String(architecture || '').toLowerCase();
+            const bits = String(bitness || '').toLowerCase();
+            if (!arch) return null;
+            if (/arm64|aarch64/.test(arch)) return 'arm64';
+            if (/arm32|armv7|armhf/.test(arch)) return 'arm32';
+            if (/x86_64|amd64|x64/.test(arch)) return 'x86_64';
+            if (/(?:^|[^a-z0-9])arm(?:$|[^a-z0-9])/.test(arch)) return bits === '32' ? 'arm32' : 'arm64';
+            if (/(?:^|[^a-z0-9])(?:x86|i[3-6]86)(?:$|[^a-z0-9])/.test(arch)) return bits === '64' ? 'x86_64' : 'x86';
+            return null;
+        },
+
+        mapRendererArch(renderer) {
+            const name = String(renderer || '').toLowerCase();
+            if (!name) return null;
+            if (/apple\s*(?:m\d|gpu|silicon)|adreno|mali|qualcomm|snapdragon|powervr/.test(name)) return 'arm64';
+            if (/intel|amd|nvidia|radeon|geforce/.test(name)) return 'x86_64';
+            return null;
+        },
 
         getCurrentOS() {
-            const ua = navigator.userAgent.toLowerCase();
-            const platform = String(
-                (navigator.userAgentData && navigator.userAgentData.platform) ||
-                navigator.platform ||
-                ''
-            ).toLowerCase();
-            if (ua.includes('harmony') || ua.includes('openharmony') || ua.includes('arkweb') || ua.includes('ohos') || platform.includes('harmony')) return 'harmony';
-            if (ua.includes('win')) return 'windows';
-            if (ua.includes('mac')) return 'mac';
-            if (ua.includes('android')) return 'android';
-            if (ua.includes('iphone') || ua.includes('ipad')) return 'ios';
-            if (ua.includes('linux')) return 'linux';
+            const ua = String(navigator.userAgent || '').toLowerCase();
+            const hintPlatform = String((navigator.userAgentData && navigator.userAgentData.platform) || '').toLowerCase();
+            const platform = String(hintPlatform || navigator.platform || '').toLowerCase();
+            const hay = ua + ' ' + platform;
+            if (/harmony|openharmony|arkweb|ohos/.test(hay)) return 'harmony';
+            if (/android/.test(hay)) return 'android';
+            const macLike = /macintosh|mac os x|macos|darwin/.test(hay) || /^mac/.test(platform);
+            const touchMac = macLike && Number(navigator.maxTouchPoints) > 1;
+            if (/(?:iphone|ipad|ipod)/.test(ua) || /^ios$/.test(hintPlatform)
+                || (macLike && (/mobile/.test(ua) || touchMac))) return 'ios';
+            if (macLike) return 'mac';
+            if (/windows|win32|win64/.test(ua) || /^win/.test(platform)) return 'windows';
+            if (/cros|chrome os|linux/.test(hay)) return 'linux';
             return 'unknown';
         },
 
         getCurrentArch() {
-            // 优先 User-Agent Client Hints
-            if (navigator.userAgentData && navigator.userAgentData.arch) {
-                const a = String(navigator.userAgentData.arch).toLowerCase();
-                if (a.includes('arm64') || a.includes('aarch64')) return 'arm64';
-                if (a === 'arm' || a.includes('arm32') || a.includes('armv7')) return 'arm32';
-                if (a.includes('x86_64') || a === 'amd64' || a === 'x64') return 'x86_64';
-                if (a.includes('x86') || a.includes('i386') || a.includes('i686')) return 'x86';
+            const hints = navigator.userAgentData;
+            const hinted = this.mapHintArch(
+                hints && (hints.architecture || hints.arch),
+                hints && hints.bitness
+            );
+            if (hinted) return hinted;
+            const platform = String(navigator.platform || '').toLowerCase();
+            const ua = String(navigator.userAgent || '').toLowerCase();
+            const hay = platform + ' ' + ua;
+            if (/aarch64|arm64|apple silicon/.test(hay)) return 'arm64';
+            if (/armv[5-7]|armhf|armeabi|arm32/.test(hay)) return 'arm32';
+            if (/armv8/.test(hay)) {
+                const os = this.getCurrentOS();
+                return (os === 'android' || os === 'harmony' || os === 'ios') ? 'arm64' : 'arm32';
             }
-            const p = String(navigator.platform || '').toLowerCase();
-            const ua = navigator.userAgent.toLowerCase();
-            if (p.includes('aarch64') || p.includes('arm64') || ua.includes('aarch64') || ua.includes('arm64')) return 'arm64';
-            if (p.includes('win64') || p.includes('x64') || p.includes('x86_64') || ua.includes('win64') || ua.includes('x86_64') || ua.includes('wow64')) return 'x86_64';
-            if (p.includes('arm') || ua.includes('armv7') || ua.includes('armhf')) return 'arm32';
-            if (p.includes('i386') || p.includes('i686') || ua.includes('i386') || ua.includes('i686')) return 'x86';
+            if (/win64|x64|x86_64|amd64|wow64/.test(hay)) return 'x86_64';
+            if (/i[3-6]86/.test(hay)) return 'x86';
             const os = this.getCurrentOS();
-            if (os === 'mac' || os === 'harmony') return 'arm64';   // Apple Silicon 与鸿蒙手机/平板均以 ARM64 为主
+            if (os === 'mac') return /intel|ppc/.test(platform) ? 'x86_64' : 'arm64';
+            if (os === 'ios' || os === 'harmony' || os === 'android') return 'arm64';
             return 'x86_64';
         },
 
-        // 从文件名解析架构；判定顺序关键：先 64 位后 32 位（arm64 含 arm、x86_64 含 x86）
         parseFileArch(name) {
-            const n = String(name).toLowerCase();
-            if (n.includes('aarch64') || n.includes('arm64') || n.includes('armv8')) return 'arm64';
-            if (n.includes('x86_64') || n.includes('x64') || n.includes('amd64')) return 'x86_64';
-            if (n.includes('riscv64') || n.includes('riscv')) return 'riscv64';
-            if (n.includes('armv7') || n.includes('armeabi-v7a') || n.includes('armhf') || n.includes('armv6') || n.includes('armel') || n.includes('armeabi') || /\barm\b/.test(n)) return 'arm32';
-            if (n.includes('i386') || n.includes('i686') || n.includes('ia32') || n.includes('x86') || n.includes('32-bit') || n.includes('32bit')) return 'x86';
-            if (n.includes('mips64') || n.includes('mipsel') || n.includes('mips')) return 'mips';
-            if (n.includes('ppc64') || n.includes('ppc')) return 'ppc';
-            if (n.includes('universal')) return 'universal';
+            const n = this.normalizeName(name);
+            for (const [arch, pattern] of this.ARCH_PATTERNS) {
+                if (pattern.test(n)) return arch;
+            }
+            return null;
+        },
+
+        isMetaFile(n) { return this.META_PATTERNS.some((re) => re.test(n)); },
+        isDocFile(n) { return this.DOC_PATTERNS.some((re) => re.test(n)); },
+        isSourceNamedArchive(n) { return this.SOURCE_NAME_RE.test(n) && this.ARCHIVE_EXT_RE.test(n); },
+        isHarmonyFile(n) { return this.HARMONY_EXT_RE.test(n) || this.HARMONY_NAME_RE.test(n); },
+        isIosFile(n) { return /\.(?:ipa|tipa)$/.test(n) || this.IOS_NAME_RE.test(n); },
+        isLinuxNamedApk(n) {
+            return n.endsWith('.apk') && /(?:^|[^a-z0-9])(?:linux|alpine)(?=$|[^a-z0-9])/.test(n);
+        },
+        isAndroidFile(n) { return /\.(?:apk|aab|apks|xapk)$/.test(n) || this.ANDROID_NAME_RE.test(n); },
+        isMacFile(n) { return this.MAC_EXT_RE.test(n) || this.MAC_NAME_RE.test(n); },
+        isWindowsFile(n) { return this.WIN_EXT_RE.test(n) || this.WIN_NAME_RE.test(n); },
+        isPortableWindowsArchive(n) { return this.ARCHIVE_EXT_RE.test(n) && this.PORTABLE_NAME_RE.test(n); },
+        isGenericSourceArchive(n) { return /(?:\.tar\.gz|\.tgz)$/.test(n) && !this.parseFileArch(n); },
+
+        linuxPackageGroup(n) {
+            if (n.endsWith('.deb')) return { id: 'linux-deb', name: 'Debian', showTag: true };
+            if (n.endsWith('.rpm')) return { id: 'linux-rpm', name: 'RedHat', showTag: true };
+            if (n.endsWith('.appimage')) return { id: 'linux-appimage', name: 'AppImage', showTag: true };
+            if (n.endsWith('.flatpak') || n.endsWith('.flatpakref')) return { id: 'linux-flatpak', name: 'Flatpak', showTag: true };
+            if (n.endsWith('.pacman') || /\.pkg\.tar\.(?:xz|zst)$/.test(n)) return { id: 'linux-arch', name: 'Arch', showTag: true };
+            if (n.endsWith('.snap') || this.LINUX_NAME_RE.test(n)) return { id: 'linux-other', name: 'Linux', showTag: true };
             return null;
         },
 
         parseFileGroup(name) {
-            const n = String(name).toLowerCase();
-            if (n.endsWith('.sig') || n.endsWith('.sha256') || n.endsWith('.pem') || n.endsWith('.blockmap')) {
-                return { id: 'meta', showTag: false };
-            }
-            if (n.includes('source') || (n.endsWith('.tar.gz') && !n.endsWith('.app.tar.gz') && !n.includes('linux') && !n.includes('mac') && !n.includes('win') && !n.includes('harmony') && !n.includes('ohos'))) {
-                return { id: 'source', showTag: false };
-            }
-            if (n.endsWith('.hap') || n.endsWith('.hsp')) return { id: 'harmony', name: '鸿蒙', showTag: true };
-            if (n.endsWith('.exe') || n.endsWith('.msi') || n.includes('-win') || n.includes('_win')) {
-                return { id: 'windows', name: 'Win', showTag: true };
-            }
-            if (n.endsWith('.dmg') || n.endsWith('.pkg') || n.endsWith('.app.tar.gz') || n.includes('-mac') || n.includes('_mac') || n.includes('darwin')) {
-                return { id: 'mac', name: 'Mac', showTag: true };
-            }
-            if (n.endsWith('.apk') || n.endsWith('.aab')) {
-                return { id: 'android', name: 'Android', showTag: true };
-            }
-            if (n.endsWith('.ipa')) {
-                return { id: 'ios', name: 'iOS', showTag: true };
-            }
-            if (n.includes('harmonyos') || n.includes('openharmony') || n.includes('-ohos') || n.includes('_ohos')) {
-                return { id: 'harmony', name: '鸿蒙', showTag: true };
-            }
-            if (n.endsWith('.deb')) return { id: 'linux-deb', name: 'Debian', showTag: true };
-            if (n.endsWith('.rpm')) return { id: 'linux-rpm', name: 'RedHat', showTag: true };
-            if (n.endsWith('.appimage')) return { id: 'linux-appimage', name: 'AppImage', showTag: true };
-            if (n.endsWith('.flatpak')) return { id: 'linux-flatpak', name: 'Flatpak', showTag: true };
-            if (n.endsWith('.pacman') || n.endsWith('.pkg.tar.zst')) return { id: 'linux-arch', name: 'Arch', showTag: true };
-            if (n.includes('-linux') || n.includes('_linux') || n.endsWith('.tar.xz')) return { id: 'linux-other', name: 'Linux', showTag: true };
+            const n = this.normalizeName(name);
+            if (this.isMetaFile(n)) return { id: 'meta', showTag: false };
+            if (this.isDocFile(n)) return { id: 'docs', showTag: false };
+            if (this.isSourceNamedArchive(n)) return { id: 'source', showTag: false };
+            if (this.isHarmonyFile(n)) return { id: 'harmony', name: '鸿蒙', showTag: true };
+            if (this.isIosFile(n)) return { id: 'ios', name: 'iOS', showTag: true };
+            if (this.isLinuxNamedApk(n)) return { id: 'linux-other', name: 'Linux', showTag: true };
+            if (this.isAndroidFile(n)) return { id: 'android', name: 'Android', showTag: true };
+            if (this.isMacFile(n)) return { id: 'mac', name: 'Mac', showTag: true };
+            if (this.isWindowsFile(n)) return { id: 'windows', name: 'Win', showTag: true };
+            const linuxGroup = this.linuxPackageGroup(n);
+            if (linuxGroup) return linuxGroup;
+            if (this.isPortableWindowsArchive(n)) return { id: 'windows', name: 'Win', showTag: true };
+            if (this.isGenericSourceArchive(n)) return { id: 'source', showTag: false };
             return { id: 'other', showTag: false };
         },
 
@@ -505,7 +586,7 @@
             windows: 'gh-group-win', mac: 'gh-group-mac', harmony: 'gh-group-harmony',
             'linux-deb': 'gh-group-linux-deb', 'linux-rpm': 'gh-group-linux-rpm',
             'linux-arch': 'gh-group-linux-arch', 'linux-appimage': 'gh-group-linux-appimage',
-            'linux-flatpak': 'gh-group-linux-flatpak'
+            'linux-flatpak': 'gh-group-linux-flatpak', docs: 'gh-group-docs'
         },
         getGroupClass(id) {
             return this.GROUP_CLASS[id]
@@ -516,62 +597,75 @@
             const g = this.getGroupClass(id);
             return g === 'gh-group-other' ? '' : g.replace('gh-group', 'gh-tag');
         },
+        getArchLabel(arch) {
+            return this.ARCH_LABELS[arch] || arch || '';
+        },
 
         // 非当前 OS 时的组间排序基准分（当前 OS 组 = 10000 + 包管理器加分）
         GROUP_BASE: {
             windows: 9000, mac: 8000, 'linux-deb': 7000, 'linux-rpm': 6000,
             'linux-appimage': 5200, 'linux-flatpak': 5000, 'linux-arch': 4500,
-            'linux-other': 4000, harmony: 3800, android: 3500, ios: 3000, other: 2000,
-            meta: -1000, source: -2000
+            'linux-other': 4000, harmony: 3800, android: 3500, ios: 3000,
+            other: 2000, docs: 1500, meta: -1000, source: -2000
         },
 
-        // 非所选架构时的兜底偏好分（所选架构 +500，通用 +60）
-        ARCH_SCORE: { universal: 60, x86_64: 50, arm64: 20, x86: 10, arm32: 5 },
+        // 架构分层：明确匹配 > universal > 未标注默认包 > 可兼容的 32 位包 > 明确不匹配（0 分）
+        scoreArch(fileArch, currentArch) {
+            if (!fileArch) return 400;
+            if (fileArch === currentArch) return 1000;
+            if (fileArch === 'universal') return 700;
+            if (currentArch === 'x86_64' && fileArch === 'x86') return 120;
+            if (currentArch === 'arm64' && fileArch === 'arm32') return 120;
+            return this.MISMATCH_SCORE[fileArch] || 0;
+        },
+
+        scoreFileKind(name, groupId) {
+            if (groupId === 'meta' || groupId === 'source' || groupId === 'docs') return 0;
+            let score = 0;
+            if (this.INSTALLER_EXT_RE.test(name)) score += 50;
+            else if (this.ARCHIVE_EXT_RE.test(name)) score += 25;
+            if (this.INSTALLER_NAME_RE.test(name)) score += 15;
+            if (this.PORTABLE_NAME_RE.test(name)) score += 10;
+            if (/(?:^|[^a-z0-9])(?:debug|symbols|symbol)(?=$|[^a-z0-9])/.test(name)) score -= 10;
+            return score;
+        },
 
         calculateMatchScore(fileName, currentOS, groupId, currentArch) {
-            let groupScore;
-            const name = String(fileName).toLowerCase();
+            const name = this.normalizeName(fileName);
             const isCurrentOS = (groupId === currentOS) || groupId.startsWith(currentOS + '-');
-
+            let groupScore = isCurrentOS ? 10000 : (this.GROUP_BASE[groupId] != null ? this.GROUP_BASE[groupId] : 0);
             if (isCurrentOS) {
-                groupScore = 10000;
                 if (groupId === 'linux-deb') groupScore += 300;
                 else if (groupId === 'linux-rpm') groupScore += 200;
                 else if (groupId === 'linux-appimage' || groupId === 'linux-flatpak') groupScore += 100;
-            } else {
-                groupScore = this.GROUP_BASE[groupId] != null ? this.GROUP_BASE[groupId] : 0;
             }
-
-            // 架构匹配：用户所选架构权重最高，远超兜底默认偏好
-            let innerScore = 0;
-            const fileArch = this.parseFileArch(fileName);
-            if (fileArch === currentArch) innerScore += 500;
-            else innerScore += this.ARCH_SCORE[fileArch] || 0;
-
-            if (name.endsWith('.exe') || name.endsWith('.dmg') || name.endsWith('.appimage') || name.endsWith('.flatpak') || name.endsWith('.apk') || name.endsWith('.hap') || name.endsWith('.hsp')) innerScore += 10;
-            if (name.endsWith('.zip') || name.endsWith('.7z')) innerScore += 5;
-
-            return groupScore + innerScore;
+            const archScore = this.scoreArch(this.parseFileArch(name), currentArch);
+            const kindScore = this.scoreFileKind(name, groupId);
+            // 先按组排序，再在组内比较架构与包类型，避免非当前组的架构分跨组倒挂。
+            return groupScore * 10000 + archScore + kindScore;
         },
 
         isAuxiliaryFile(name) {
-            const n = String(name).toLowerCase();
-            if (/\.sha\d*sum$/.test(n)) return true;
-            if (/\.md5sum$/.test(n)) return true;
-            if (/\.checksums?$/.test(n)) return true;
-            if (/\.sums$/.test(n)) return true;
-            if (/\.(bsdiff|delta|patch)$/.test(n)) return true;
-            return false;
+            const n = this.normalizeName(name);
+            return /\.(?:sha(?:1|224|256|384|512)|md5)(?:sums?)?$/.test(n)
+                || /\.(?:sha\d*sums?|md5sums?|checksums?|sums|sig|minisig|asc|pem|gpg|blockmap|pdb|dsym|debug|sym|map|patch|diff|delta|bsdiff)(?:\.txt)?$/.test(n)
+                || /^(?:sha\d*sums?|md5sums?|checksums?|sums)(?:\.txt)?$/.test(n);
         },
 
         getFileNameFromLink(link) {
-            const href = link.getAttribute('href');
+            const href = link && link.getAttribute ? (link.getAttribute('href') || '') : '';
             if (href) {
-                const seg = decodeURIComponent(href.split('/').pop().split('?')[0]);
-                if (seg) return seg;
+                let pathname = href;
+                try { pathname = new URL(href, location.href).pathname; }
+                catch { pathname = href.split(/[?#]/)[0]; }
+                const raw = pathname.split('/').filter(Boolean).pop() || '';
+                if (raw) {
+                    try { return decodeURIComponent(raw); }
+                    catch { return raw; }
+                }
             }
-            const span = link.querySelector('.Truncate-text');
-            return span ? span.textContent.trim() : link.textContent.trim();
+            const span = link && link.querySelector ? (link.querySelector('.Truncate-text') || link) : null;
+            return span && span.textContent ? span.textContent.trim() : '';
         },
 
         getRepoInfo() {
@@ -581,9 +675,10 @@
         },
 
         formatCount(num) {
-            if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'm';
-            if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
-            return String(num);
+            const value = Number(num) || 0;
+            if (value >= 1000000) return (value / 1000000).toFixed(1).replace(/\.0$/, '') + 'm';
+            if (value >= 1000) return (value / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+            return String(value);
         }
     };
 
@@ -1251,9 +1346,76 @@
     const Enhancer = {
         _os: null,           // 用户手动覆盖的 OS
         _arch: null,         // 用户手动覆盖的架构
+        _detectedArch: null, // UA-CH / 渲染器补充探测到的真实架构
         _boxes: [],          // 已登记处理的 release details
+        _rowIds: new WeakMap(),
+        _nextRowId: 1,
 
         active(key) { return !!Settings.get().enhance[key]; },
+
+        rowId(row) {
+            let id = this._rowIds.get(row);
+            if (!id) {
+                id = 'r' + (this._nextRowId++);
+                this._rowIds.set(row, id);
+            }
+            return id;
+        },
+
+        currentArch() {
+            return this._arch || this._detectedArch || Arch.getCurrentArch();
+        },
+
+        applyDetectedArch(arch) {
+            if (!arch || this._arch || arch === (this._detectedArch || Arch.getCurrentArch())) return;
+            this._detectedArch = arch;
+            document.querySelectorAll('.gh-arch-select').forEach((select) => { select.value = arch; });
+            this.pruneBoxes();
+            this._boxes.forEach((details) => {
+                if (this.active('groupSort')) this.formatAndSort(details);
+            });
+        },
+
+        readRendererArch() {
+            if (typeof WebGLRenderingContext === 'undefined') return null;
+            try {
+                const canvas = document.createElement('canvas');
+                const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+                if (!gl) return null;
+                const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+                const renderer = debugInfo
+                    ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)
+                    : gl.getParameter(gl.RENDERER);
+                const loseContext = gl.getExtension('WEBGL_lose_context');
+                if (loseContext && loseContext.loseContext) loseContext.loseContext();
+                return Arch.mapRendererArch(renderer);
+            } catch {
+                return null;
+            }
+        },
+
+        async refineArch() {
+            let arch = null;
+            try {
+                const hints = navigator.userAgentData;
+                if (hints && typeof hints.getHighEntropyValues === 'function') {
+                    const values = await hints.getHighEntropyValues(['architecture', 'bitness']);
+                    arch = Arch.mapHintArch(values && values.architecture, values && values.bitness);
+                }
+            } catch {
+                arch = null;
+            }
+            if (!arch) arch = this.readRendererArch();
+            this.applyDetectedArch(arch);
+        },
+
+        isAssetDetails(details) {
+            if (!details || details.closest('.markdown-body')) return false;
+            if (details.classList.contains('gh-meta-files-wrapper') || details.classList.contains('gh-group-aux-wrapper')) return false;
+            if (details.querySelector('a[href*="/releases/download/"], a[href*="/archive/"]')) return true;
+            const summary = details.querySelector('summary');
+            return !!(summary && /(?:assets?|downloads?|资产|附件|资源)/i.test(summary.textContent || ''));
+        },
 
         /** 行内 meta 容器（平台标签 / 下载量共同挂载点），幂等创建 */
         ensureMetaContainer(row) {
@@ -1281,11 +1443,8 @@
             if (!(this.active('groupSort') || this.active('downloadCount'))) return;
 
             document.querySelectorAll('details').forEach((details) => {
-                const summary = details.querySelector('summary');
-                if (summary && /Assets/i.test(summary.textContent)) {
-                    const tag = this.findTagName(details);
-                    if (tag) this.processBox(details, repo, tag);
-                }
+                if (!this.isAssetDetails(details)) return;
+                this.processBox(details, repo, this.findTagName(details));
             });
         },
         // SPA 重扫由 L7 Watcher 统一驱动
@@ -1325,15 +1484,27 @@
         },
 
         findTagName(details) {
-            const m = location.pathname.match(/\/releases\/tag\/([^/?]+)/);
-            if (m) return decodeURIComponent(m[1]);
-            const box = details.closest('section, .Box, .js-details-container, div[data-test-selector="release-card"]');
-            if (box) {
-                const link = box.querySelector('a[href*="/releases/tag/"]');
-                if (link) {
-                    const mm = link.getAttribute('href').match(/\/releases\/tag\/([^/?]+)/);
-                    if (mm) return decodeURIComponent(mm[1]);
-                }
+            const decode = (value) => {
+                try { return decodeURIComponent(value); }
+                catch { return value; }
+            };
+            const tagInHref = (href) => {
+                const match = String(href || '').match(/\/releases\/tag\/([^?#]+?)\/?(?:[?#].*)?$/);
+                return match ? decode(match[1]) : null;
+            };
+            const pathTag = tagInHref(location.pathname + location.search);
+            if (pathTag) return pathTag;
+            let node = details.parentElement;
+            while (node && node !== document.body) {
+                const tags = new Set();
+                node.querySelectorAll('a[href*="/releases/tag/"]').forEach((link) => {
+                    if (details.contains(link) || link.closest('.markdown-body')) return;
+                    const tag = tagInHref(link.getAttribute('href'));
+                    if (tag) tags.add(tag);
+                });
+                if (tags.size === 1) return tags.values().next().value;
+                if (tags.size > 1) return null;
+                node = node.parentElement;
             }
             return null;
         },
@@ -1392,8 +1563,8 @@
             if (!titleSpan) return;
             let dlBtn = titleSpan.querySelector('.gh-fetch-dl-btn');
 
-            // 下载量按钮：以真实 DOM 为幂等依据，宿主重渲染后能自动补回。
-            if (this.active('downloadCount')) {
+            // 下载量按钮：以真实 DOM 为幂等依据，宿主重渲染后能自动补回；缺少 tag 时只做分组排序。
+            if (this.active('downloadCount') && tag && repo) {
                 if (!dlBtn) {
                     dlBtn = document.createElement('button');
                     dlBtn.type = 'button';
@@ -1420,8 +1591,8 @@
                     titleSpan.appendChild(dlBtn);
                 }
                 if (details._assets) this.injectCounts(details, details._assets);
-            } else if (dlBtn) {
-                dlBtn.remove();
+            } else {
+                if (dlBtn) dlBtn.remove();
                 details.querySelectorAll('.gh-dl-count').forEach((el) => el.remove());
             }
 
@@ -1434,7 +1605,7 @@
                 }
                 if (!titleSpan.querySelector('.gh-arch-select')) {
                     titleSpan.appendChild(this.buildSelect(
-                        'gh-arch-select', Arch.ARCH_OPTIONS, this._arch || Arch.getCurrentArch(),
+                        'gh-arch-select', Arch.ARCH_OPTIONS, this.currentArch(),
                         (v) => { this._arch = v; }));
 
                     const help = document.createElement('button');
@@ -1457,87 +1628,97 @@
         },
 
         /* ---- 分组排序核心 ---- */
-        formatAndSort(details) {
-            const rows = Array.from(details.querySelectorAll('li')).filter((r) =>
-                r.querySelector('a[href*="/releases/download/"], a[href*="/archive/"], a[href*="/attestations/"]'));
-            if (!rows.length) return;
-
-            // 容器记忆：首次排序时记下文件列表容器（ul）。
-            // 若直接用 rows[0].parentNode，当某 release 全是校验/附属文件时，
-            // 首轮排序后行都被挪进 wrapper，二次重排会把 parent 认成 wrapper，
-            // 结果整组被写进 wrapper 内部而非列表里。记忆的容器失效（页面重建）才重新探测。
+        listParent(details, rows) {
             const remembered = details._listParent;
-            const parent = (remembered && details.contains(remembered)
+            if (remembered && details.contains(remembered)
                 && !remembered.classList.contains('gh-group-aux-wrapper')
-                && !remembered.classList.contains('gh-meta-files-wrapper'))
-                ? remembered
-                : rows[0].parentNode;
-            details._listParent = parent;
-            const os = this._os || Arch.getCurrentOS();
-            const arch = this._arch || Arch.getCurrentArch();
+                && !remembered.classList.contains('gh-meta-files-wrapper')) return remembered;
+            details._listParent = rows[0].parentNode;
+            return details._listParent;
+        },
 
-            // 幂等签名：行数 或 用户所选 OS/架构 任一变化才重排，避免 MutationObserver 死循环，
-            // 同时保证切换 OS/架构下拉时文件顺序会真正重新排序（仅比较行数会导致切换失效）。
-            const hrefSig = rows
-                .map((r) => {
-                    const link = r.querySelector('a[href*="/releases/download/"], a[href*="/archive/"], a[href*="/attestations/"]');
-                    return link ? (link.getAttribute('href') || '') : '';
-                })
-                .sort()
-                .join('|');
-            const sig = os + '|' + arch + '|' + hrefSig;
-            if (details.dataset.ghSortSig === sig) return;
-            details.dataset.ghSortSig = sig;
-
+        classifyRows(rows, os, arch) {
             rows.forEach((row) => {
                 const link = row.querySelector('a[href*="/releases/download/"], a[href*="/archive/"], a[href*="/attestations/"]');
                 let group = { id: 'other', showTag: false };
-                let score = -10000;
+                let score = -1000000;
+                let fileName = '';
                 if (link) {
                     const href = link.getAttribute('href') || '';
-                    const fn = Arch.getFileNameFromLink(link);
+                    fileName = Arch.getFileNameFromLink(link);
                     group = href.includes('/archive/') ? { id: 'source', showTag: false }
                         : href.includes('/attestations/') ? { id: 'meta', showTag: false }
-                        : Arch.parseFileGroup(fn);
-                    score = Arch.calculateMatchScore(fn, os, group.id, arch);
+                        : Arch.parseFileGroup(fileName);
+                    score = Arch.calculateMatchScore(fileName, os, group.id, arch);
                 }
                 row.dataset.matchScore = String(score);
                 row._group = group;
                 row._link = link;
+                row._file = fileName;
+                row._arch = fileName ? Arch.parseFileArch(fileName) : null;
             });
+        },
 
-            rows.forEach((r) => r.remove());
-            parent.querySelectorAll('.gh-meta-files-wrapper, .gh-group-aux-wrapper').forEach((w) => w.remove());
-            rows.sort((a, b) => parseInt(b.dataset.matchScore) - parseInt(a.dataset.matchScore));
+        sortState(rows, os, arch) {
+            // 内容 + 节点身份签名：宿主替换同一 href 的节点、切换 OS/架构或增删文件都会触发重排；
+            // 脚本自身重排后签名保持稳定，Watcher 下一轮扫描可以直接返回，避免 DOM 抖动。
+            const sig = os + '|' + arch + '|' + rows
+                .map((r) => this.rowId(r) + ':' + ((r._link && r._link.getAttribute('href')) || ''))
+                .sort()
+                .join('|');
+            const beforeOrder = rows.map((r) => this.rowId(r)).join(',');
+            const styled = rows.every((r) => this.isRowStyled(r, sig));
+            return { sig, beforeOrder, styled };
+        },
 
-            const normal = rows.filter((r) => r._group.id !== 'meta');
-            const meta = rows.filter((r) => r._group.id === 'meta');
+        isRowStyled(row, sig) {
+            if (row.dataset.ghSortSig !== sig) return false;
+            if (!row.classList.contains(Arch.getGroupClass(row._group.id))) return false;
+            const platformTag = row.querySelector('.gh-platform-tag');
+            if (row._group.showTag) {
+                if (!platformTag || platformTag.textContent !== row._group.name
+                    || !platformTag.classList.contains(Arch.getTagClass(row._group.id))) return false;
+            } else if (platformTag) return false;
+            const archTag = row.querySelector('.gh-arch-tag');
+            if (row._arch) {
+                if (!archTag || archTag.textContent !== Arch.getArchLabel(row._arch)) return false;
+            } else if (archTag) return false;
+            return true;
+        },
 
-            const styleRow = (row) => {
-                row.style.borderTop = '';
-                row.style.borderLeft = '';
-                row.style.backgroundColor = '';
-                row.className = row.className.replace(/gh-group-\S+/g, '');
-                row.classList.add(Arch.getGroupClass(row._group.id));
+        styleRow(row, sig) {
+            row.style.borderTop = '';
+            row.style.borderLeft = '';
+            row.style.backgroundColor = '';
+            Array.from(row.classList)
+                .filter((c) => c.startsWith('gh-group-'))
+                .forEach((c) => row.classList.remove(c));
+            row.classList.add(Arch.getGroupClass(row._group.id));
+            const mc = this.ensureMetaContainer(row);
+            mc.querySelectorAll('.gh-platform-tag, .gh-arch-tag').forEach((t) => t.remove());
+            if (row._group.showTag) {
+                const tag = document.createElement('span');
+                tag.className = 'Label gh-platform-tag ' + Arch.getTagClass(row._group.id) + ' mr-2';
+                tag.textContent = row._group.name;
+                mc.appendChild(tag);
+            }
+            if (row._arch) {
+                const archTag = document.createElement('span');
+                archTag.className = 'Label gh-arch-tag mr-2';
+                archTag.textContent = Arch.getArchLabel(row._arch);
+                mc.appendChild(archTag);
+            }
+            row.dataset.ghSortSig = sig;
+        },
 
-                let mc = this.ensureMetaContainer(row);
-                row.querySelectorAll('.gh-platform-tag').forEach((t) => t.remove());
-                if (row._group.showTag) {
-                    const tag = document.createElement('span');
-                    tag.className = 'Label gh-platform-tag ' + Arch.getTagClass(row._group.id) + ' mr-2';
-                    tag.textContent = row._group.name;
-                    mc.appendChild(tag);
-                }
-            };
-
+        appendGroupedRows(parent, sorted, styleRow) {
             let gid = null, seg = [];
             const flush = () => {
                 if (!seg.length) return;
                 const g = seg[0]._group.id;
                 const main = [], aux = [];
                 seg.forEach((r) => {
-                    const n = r._link ? Arch.getFileNameFromLink(r._link) : '';
-                    (Arch.isAuxiliaryFile(n) ? aux : main).push(r);
+                    (Arch.isAuxiliaryFile(r._file || '') ? aux : main).push(r);
                 });
                 main.forEach((r) => { parent.appendChild(r); styleRow(r); });
                 if (aux.length) {
@@ -1551,6 +1732,8 @@
                 }
                 seg = [];
             };
+            const normal = sorted.filter((r) => r._group.id !== 'meta');
+            const meta = sorted.filter((r) => r._group.id === 'meta');
             normal.forEach((r) => { if (r._group.id !== gid) flush(); gid = r._group.id; seg.push(r); });
             flush();
 
@@ -1558,42 +1741,86 @@
                 const w = document.createElement('details');
                 w.className = 'gh-meta-files-wrapper';
                 const s = document.createElement('summary');
-                s.textContent = '签名 / 校验文件 (' + meta.length + ')';
+                s.textContent = '签名 / 校验 / 元数据 (' + meta.length + ')';
                 w.appendChild(s);
                 meta.forEach((r) => { w.appendChild(r); styleRow(r); });
                 parent.appendChild(w);
             }
+        },
 
+        moveShowAllToEnd(parent) {
             const showAll = Array.from(parent.children).find((c) =>
                 !c.querySelector('a[href*="/releases/download/"], a[href*="/archive/"]') &&
                 !c.classList.contains('gh-meta-files-wrapper') &&
                 !c.classList.contains('gh-group-aux-wrapper') &&
-                /show all/i.test(c.textContent));
+                /show all|显示全部|显示所有/i.test(c.textContent || ''));
             if (showAll) parent.appendChild(showAll);
+        },
+
+        formatAndSort(details) {
+            const rows = Array.from(details.querySelectorAll('li')).filter((r) =>
+                r.querySelector('a[href*="/releases/download/"], a[href*="/archive/"], a[href*="/attestations/"]'));
+            if (!rows.length) return;
+            const parent = this.listParent(details, rows);
+            const os = this._os || Arch.getCurrentOS();
+            const arch = this.currentArch();
+            this.classifyRows(rows, os, arch);
+            const state = this.sortState(rows, os, arch);
+            if (details.dataset.ghSortSig === state.sig
+                && details.dataset.ghRowOrder === state.beforeOrder
+                && state.styled) return;
+
+            const originalIndex = new Map(rows.map((r, i) => [r, i]));
+            const sorted = rows.slice().sort((a, b) =>
+                (parseInt(b.dataset.matchScore, 10) - parseInt(a.dataset.matchScore, 10))
+                || (originalIndex.get(a) - originalIndex.get(b)));
+            rows.forEach((r) => r.remove());
+            parent.querySelectorAll('.gh-meta-files-wrapper, .gh-group-aux-wrapper').forEach((w) => w.remove());
+            this.appendGroupedRows(parent, sorted, (row) => this.styleRow(row, state.sig));
+            this.moveShowAllToEnd(parent);
+            const afterOrder = Array.from(details.querySelectorAll('li'))
+                .filter((r) => r.querySelector('a[href*="/releases/download/"], a[href*="/archive/"], a[href*="/attestations/"]'))
+                .map((r) => this.rowId(r))
+                .join(',');
+            details.dataset.ghSortSig = state.sig;
+            details.dataset.ghRowOrder = afterOrder;
         },
 
         /* ---- 下载量：GitHub API ---- */
         async fetchCounts(repo, tag) {
             const res = await gmRequest({
-                url: 'https://api.github.com/repos/' + repo.owner + '/' + repo.repo + '/releases/tags/' + encodeURIComponent(tag),
+                url: 'https://api.github.com/repos/' + encodeURIComponent(repo.owner) + '/' + encodeURIComponent(repo.repo) + '/releases/tags/' + encodeURIComponent(tag),
                 headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'GitHub-Boost-Helper/1.0.0' },
                 timeout: 12000
             });
             const data = typeof res.response === 'string' ? JSON.parse(res.response) : res.response;
-            return data.assets || [];
+            if (!data || !Array.isArray(data.assets)) {
+                throw new Error((data && data.message) || '响应缺少 assets');
+            }
+            return data.assets;
         },
 
         injectCounts(details, assets) {
             if (!assets) return;
+            const exact = new Map();
+            const folded = new Map();
+            assets.forEach((asset) => {
+                if (!asset || !asset.name) return;
+                exact.set(asset.name, asset);
+                const key = String(asset.name).toLowerCase();
+                if (!folded.has(key)) folded.set(key, asset);
+            });
             const rows = Array.from(details.querySelectorAll('li')).filter((r) =>
                 r.querySelector('a[href*="/releases/download/"], a[href*="/archive/"]'));
             rows.forEach((row) => {
                 const link = row.querySelector('a[href*="/releases/download/"], a[href*="/archive/"]');
                 if (!link) return;
                 const fn = Arch.getFileNameFromLink(link);
-                const asset = assets.find((a) => a.name === fn);
-                if (asset && !row.querySelector('.gh-dl-count')) {
-                    const span = document.createElement('span');
+                const asset = exact.get(fn) || folded.get(fn.toLowerCase());
+                if (!asset) return;
+                let span = row.querySelector('.gh-dl-count');
+                if (!span) {
+                    span = document.createElement('span');
                     span.className = 'color-fg-muted flex-shrink-0 d-flex flex-items-center mr-2 gh-dl-count';
                     span.style.whiteSpace = 'nowrap';
                     span.innerHTML =
@@ -1602,6 +1829,9 @@
                         '<path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"></path>' +
                         '</svg><span>' + Arch.formatCount(asset.download_count) + '</span>';
                     this.ensureMetaContainer(row).appendChild(span);
+                } else {
+                    const label = span.querySelector('span');
+                    if (label) label.textContent = Arch.formatCount(asset.download_count);
                 }
             });
         },
@@ -1624,8 +1854,10 @@
                     '      <tr><td><strong>x86_64</strong></td><td>amd64、x64</td><td>大多数 Windows/Linux PC</td><td>桌面与服务器最常见</td></tr>' +
                     '      <tr><td><strong>ARM32</strong></td><td>armv7、armeabi-v7a</td><td>老安卓手机、树莓派早期</td><td>32 位 ARM</td></tr>' +
                     '      <tr><td><strong>ARM64</strong></td><td>aarch64、arm64</td><td>新安卓 / 鸿蒙手机、平板、Apple Silicon、树莓派 3/4/5</td><td>移动设备主流</td></tr>' +
+                    '      <tr><td><strong>Universal</strong></td><td>universal</td><td>macOS 通用包等</td><td>同时兼容 x64 与 ARM64，排序次于明确匹配当前架构的包</td></tr>' +
                     '    </tbody>' +
                     '  </table>' +
+                    '  <p class="gh-arch-help-tip">排序依次考虑：所选系统 / 所选架构明确匹配 / universal / 未标注架构的默认包 / 不匹配架构。未标注架构的文件以发布说明为准。</p>' +
                     '</div>';
                 overlay.querySelector('.gh-arch-help-close').addEventListener('click', () => { overlay.style.display = 'none'; });
                 overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.style.display = 'none'; });
@@ -1953,6 +2185,9 @@ html[data-color-mode="light"]{
 
     .gh-group-other { border-left: 4px solid transparent !important; }
 
+    .gh-group-docs { border-left: 4px solid var(--borderColor-default, #30363d) !important; }
+    .gh-group-docs a[href*="/releases/download/"], .gh-group-docs a[href*="/archive/"] { color: var(--fgColor-muted, #8b949e) !important; }
+
     .gh-platform-tag { background-color: transparent !important; }
     .gh-platform-tag.gh-tag-win { color: var(--color-accent-emphasis, #1f6feb) !important; border-color: var(--color-accent-emphasis, #1f6feb) !important; }
     .gh-platform-tag.gh-tag-mac { color: var(--color-done-emphasis, #8957e5) !important; border-color: var(--color-done-emphasis, #8957e5) !important; }
@@ -1964,6 +2199,13 @@ html[data-color-mode="light"]{
     .gh-platform-tag.gh-tag-linux-appimage { color: #20c997 !important; border-color: #20c997 !important; }
     .gh-platform-tag.gh-tag-linux-flatpak { color: #0abda0 !important; border-color: #0abda0 !important; }
     .gh-platform-tag.gh-tag-linux-other { color: var(--color-attention-emphasis, #9e6a03) !important; border-color: var(--color-attention-emphasis, #9e6a03) !important; }
+    .gh-platform-tag.gh-tag-docs { color: var(--fgColor-muted, #8b949e) !important; border-color: var(--borderColor-default, #30363d) !important; }
+    .gh-arch-tag {
+      background-color: transparent !important;
+      color: var(--fgColor-muted, #8b949e) !important;
+      border-color: var(--borderColor-default, #30363d) !important;
+      font-variant-numeric: tabular-nums;
+    }
 
     .gh-os-select, .gh-arch-select {
       appearance: auto; cursor: pointer; font-size: 12px; font-weight: 500; line-height: 20px;
@@ -3014,6 +3256,7 @@ html[data-color-mode="light"]{
         Injector.onDownload = (u, n) => View.download(u, n);   // 装配层注入下载入口（解除 L5→L6 依赖）
         try { Enhancer.scan(); } catch (e) { Log.warn('Enhancer 异常', e); }
         Watcher.start();   // 唯一的 SPA 监听者：驱动 Injector / Enhancer 重扫
+        Enhancer.refineArch().catch((e) => Log.warn('架构探测异常', e));
 
         // 仅缓存过期才拉节点：旧版每次开页都发「后台刷新」请求，徒增网络压力
         if (NodeStore.isStale() && Settings.get().refreshOnStart) {

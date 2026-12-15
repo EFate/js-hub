@@ -1,5 +1,26 @@
 # 更新日志
 
+## v1.5.14（2026-12-15）
+
+### 🐛 修复
+
+- **x64 设备不再把 ARM 包排在前面**：未标注架构的桌面安装包（如 Arke 的 `setup.exe` / `exe`）按默认兼容包处理，优先级高于明确不匹配的 `arm64` / `arm32` 包；重新定义排序为「明确匹配当前架构 → universal → 未标注默认包 → 可兼容 32 位包 → 不匹配包」，且组间排序不再被架构分倒挂。
+- **Release 资产识别补全**：
+  - Windows：`.exe/.msi/.msix/.appx` 及 `portable.zip` 等便携归档统一识别为 Windows；`x64_portable.zip` 现在会显示 `Win` + `x64` 标签并排在当前 OS 组内。
+  - HarmonyOS：`.hap` / `.hsp` 与 `HarmonyOS` / `OpenHarmony` / `OHOS` / `HMOS` 特征继续归入鸿蒙；`ohos_arm64_unsigned.hap` 明确显示「鸿蒙」+ `arm64`。
+  - 架构解析：`_arm.apk` 等以下划线分隔的 ARM32 包不再漏识别；`armv8`/`armv8a` 归为 `arm64`，`armv8l` 归为 `arm32`；全部架构关键词改为显式边界匹配，避免 `harmony`、`darwin` 等词误命中。
+  - 辅助文件归档：`.minisig`、`.sha256`、`.pdb`、`latest.json`、`SHA256SUMS.txt` 等统一折叠进「签名 / 校验 / 元数据」区；`.md`、`install.sh`、`install-*.sh`、许可证等归入文档并沉底，不再误标平台或架构；通用 `.tar.gz`/`.tgz` 源码包继续归入源码区。
+- **设备识别修正**：macOS `MacIntel` 浏览器默认按 x64 排序（此前误回落到 arm64）；`darwin` 不再被误判为 Windows；iPadOS 桌面模式识别为 iOS；Chromium 的 UA-CH 高熵架构或 WebGL 渲染器可校正 Windows ARM / Apple Silicon 等冻结 UA 环境下的真实架构，且不覆盖用户的手动选择。
+- **宿主重渲染与自愈**：行节点被 React / Turbo 替换但 href 不变时，会重新补齐分组与平台/架构标签，标签文本或分组被改动时也会自愈；元数据折叠区不再被误当成资产区注入下拉或下载量按钮；缺少 release tag 的列表卡片仍可排序，仅跳过下载量按钮；重复指向同一 tag 的链接或含 `/` 的 tag 也能正确解析，GitHub API 返回异常时给出明确失败状态。
+
+### ⚡ 性能
+
+- 排序签名改为「节点身份 + 内容集合 + OS/架构」：重复扫描无变化时直接提前返回，保留单 MutationObserver、事件驱动与空闲零重扫策略；解析层改为规则表驱动，降低分支复杂度。
+
+### 🧪 回归
+
+- 新增 `test/release-assets.js`，使用 HGHubX v3.8.2 与 Arke v0.13.1 的真实资产清单覆盖架构排序、平台/架构标签、元数据折叠、手动切换、宿主重渲染、macOS Intel / iPadOS / UA-CH 架构修正、重复 tag 链接、边界架构别名与无 tag 列表页。
+
 ## v1.5.13（2026-12-08）
 
 ### ✨ 新增

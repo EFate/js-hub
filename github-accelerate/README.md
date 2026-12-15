@@ -2,7 +2,7 @@
 
 ## GitHub 加速助手（github-accelerate.js）
 
-版本：`1.5.13`
+版本：`1.5.14`
 
 一款基于 Tampermonkey / Violentmonkey 的 GitHub 下载加速与 Release 页面增强脚本。安装后 GitHub 页面右下角会出现「加速」快捷入口，全部功能通过面板统一管理。
 
@@ -56,12 +56,19 @@
 
 | 能力 | 作用 |
 |------|------|
-| 文件分组排序 | 按 Windows / macOS / HarmonyOS / Linux / Android / iOS 分组，按当前系统与架构排序、高亮推荐安装包，支持手动切换 OS / 架构 |
+| 文件分组排序 | 按 Windows / macOS / HarmonyOS / Linux / Android / iOS 六大主流平台分组；按当前系统与架构排序，明确匹配架构 > universal > 未标注默认包 > 不匹配包；显示平台与架构标签，支持手动切换 OS / 架构 |
 | 显示下载量 | 调用 GitHub API 显示每个文件的下载次数（未登录约 60 次/小时，超限稍后重试即可） |
 | 精确时间 | 将「2 days ago」替换为「2026-08-30 14:22:05」，默认关闭 |
 | 更新日志折叠 | 为更新日志添加折叠控件，默认展开 |
 
 Release 中的 `.hap`、`.hsp` 会识别为鸿蒙安装包；文件名含 `HarmonyOS`、`OpenHarmony` 或 `OHOS` 的资产也会归入鸿蒙分组。鸿蒙浏览器会自动推荐鸿蒙包，也可在 OS 下拉中手动切换。
+
+资产识别同时覆盖常见别名与辅助文件：
+
+- 架构：`x64`、`amd64`、`x86_64`、`aarch64`、`arm64`、`armv8`/`armv8a`、`armv7`、`armv8l`、`armeabi-v7a`、`armhf`、`_arm`、`universal` 等，并在平台标签旁显示识别到的架构标签；
+- 辅助归档：`.minisig`、`.sha256`、`.pdb`、`latest.json`、`SHA256SUMS.txt` 等自动折叠到元数据区，不再混入安装包列表；`.md`、`install.sh`、许可证等文档沉底显示；
+- Windows 便携包（如 `x64_portable.zip`）会识别为 Windows；通用 `.tar.gz`/`.tgz` 源码包归入源码并沉底；`install-*.sh` 等安装脚本归入文档；
+- macOS Intel 浏览器默认按 x64 排序；支持 UA-CH 或 WebGL 渲染器时，会自动校正 Windows ARM / Apple Silicon 等 UA 冻结环境下的真实架构（手动选择优先），iPadOS 桌面模式识别为 iOS。
 
 ### 使用说明
 
@@ -85,7 +92,7 @@ Release 中的 `.hap`、`.hsp` 会识别为鸿蒙安装包；文件名含 `Harmo
 
 | 开关 | 默认 | 说明 |
 |------|------|------|
-| 文件分组排序 | 开 | 按平台分组、按当前系统架构排序、高亮推荐包，附 OS / 架构手动切换 |
+| 文件分组排序 | 开 | 按平台分组、按当前系统/架构与包类型排序，附平台/架构标签与手动切换 |
 | 显示下载量 | 开 | 走 GitHub API，受未登录限流约束，点击按钮获取或刷新 |
 | 相对时间替换 | 关 | 将相对时间替换为精确格式 |
 | 更新日志折叠 | 开 | 更新日志可折叠，默认展开 |
